@@ -6,7 +6,7 @@ A live 3D model of world trade. Turn the globe, close a strait, and watch ships 
 
 ## Run it
 
-You need Node 20.19 or newer and a browser with WebGL 2. All data is in the repository, so nothing is downloaded at run time.
+You need Node 22.12 or newer and a browser with WebGL 2. All data is in the repository, so nothing is downloaded at run time.
 
 ```bash
 npm install
