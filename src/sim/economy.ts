@@ -14,7 +14,7 @@ const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
 export class Economy {
   readonly n: number; readonly po: Int32Array; readonly pd: Int32Array; readonly ps: Int32Array;
   /** normal shipment, $M per day */ readonly t0: Float32Array; readonly sh0: Float32Array;
-  readonly ship: Float32Array; readonly av: Float32Array; readonly blocked: Float32Array; private lead: Float32Array; private seaW: Float32Array;
+  readonly ship: Float32Array; readonly av: Float32Array; readonly blocked: Float32Array; private lead: Float32Array; private lead0: Float64Array; private seaW: Float32Array;
   readonly tariffTo: Float32Array; readonly tariff: Float32Array;
   private ring: Float32Array; private trapped: Float32Array; private cls: Uint8Array; private fA: Float32Array; private fB: Float32Array; private km0: Float32Array; private km: Float32Array;
   readonly x0: Float64Array; readonly x: Float64Array; readonly D: Float64Array; readonly phi: Float64Array; readonly cap: Float64Array;
@@ -82,7 +82,7 @@ export class Economy {
     for (let i = 0; i < rs; i++) this.gdp0[(i / S) | 0] += this.va[i] * this.x0[i];
     this.ord = db(rs); this.lost = db(rs); this.eff = db(rs); this.frt = db(rs); this.arr = db(rs); this.leadT = db(rs);
     this.ring = new Float32Array(RING * n);
-    this.onNetwork(false); this.ship.set(this.t0);
+    this.onNetwork(false); this.ship.set(this.t0); this.lead0 = db(rs); for (let i = rs; i < n; i++) this.lead0[this.pd[i] * S + this.ps[i]] += this.sh0[i] * (this.lead[i] - 1);
     for (let i = 0; i < n; i++) { // steady state: the pipeline is already full
       if (i < rs || this.ps[i] >= G) continue;
       const L = this.lead[i], k = Math.floor(L), fr = L - k;
@@ -170,7 +170,7 @@ export class Economy {
         this.x[D0 + j] *= lim; g += this.va[D0 + j] * this.x[D0 + j];
         this.phi[D0 + j] = this.D[D0 + j] > 1e-9 ? this.x[D0 + j] / this.D[D0 + j] : 1;
       }
-      this.gdp[d] = g / this.gdp0[d]; this.income[d] += (this.gdp[d] / this.cpi[d] - this.income[d]) / P.incomeDays;
+      this.gdp[d] = g / this.gdp0[d]; this.income[d] += (this.gdp[d] - P.priceLoss * (this.cpi[d] - 1) - this.income[d]) / P.incomeDays;
       for (let s = 0; s < S; s++) {
         const i = D0 + s; let u = 0; for (let j = 0; j < S; j++) u += a[i * S + j] * this.x[D0 + j];
         const cons = this.fd0[i] * Math.pow(this.price[i], -P.demandElasticity[s]) * (1 + P.incomeMultiplier * (this.income[d] - 1));
@@ -190,11 +190,14 @@ export class Economy {
       const c = this.cost[po[i] * S + ps[i]], fr = (this.fA[i] + this.fB[i] * this.km[i]) * rateF[this.cls[i]] - this.fA[i] - this.fB[i] * this.km0[i];
       frt[k] += w * (c * (1 + this.tariff[i]) + fr);
     }
+    const need = new Float64Array(S);
     for (let k = 0; k < rs; k++) {
       const s = k % S; this.sub[k] += (P.substitution[s] * Math.max(0, lost[k]) - this.sub[k]) / P.substitutionDays;
       if (s < G) {
-const gap = this.target[k] - this.stock[k] + P.pipelineRefill * (this.want[k] * leadT[k] - this.pipe[k]);
-        ord[k] = clamp(this.want[k] + gap / P.restockDays, 0, P.maxOverOrder * Math.max(this.want[k], this.q0[k] * 0.3));
+        const gap = this.target[k] - this.stock[k] + P.pipelineRefill * (this.want[k] * leadT[k] - this.pipe[k]);
+        const base = Math.max(this.want[k], this.q0[k] * 0.3), wish = Math.max(0, this.want[k] + gap / P.restockDays);
+        const late = Math.max(0, lost[k]) / 0.01 + Math.max(0, leadT[k] - this.lead0[k]) / P.onScheduleDays; // rebuild stock only when deliveries are back to normal
+        ord[k] = Math.min(wish, (1 + (P.maxRestock - 1) * clamp(1 - late, 0, 1)) * base); need[s] += Math.min(wish, P.maxOverOrder * base);
       } else ord[k] = this.want[k];
     }
     this.D.fill(0);
@@ -204,7 +207,7 @@ const gap = this.target[k] - this.stock[k] + P.pipelineRefill * (this.want[k] * 
       this.ship[i] = q; this.D[po[i] * S + ps[i]] += q;
     }
     // shipments, limited by what suppliers actually made
-    let tr = 0, tr0 = 0; const made = new Float64Array(S), need = new Float64Array(S);
+    let tr = 0, tr0 = 0; const made = new Float64Array(S);
     for (let i = 0; i < n; i++) {
       const s = ps[i], o = po[i] * S + s, q = this.ship[i] * (this.D[o] > 0 ? Math.min(1, this.x[o] / this.D[o]) : 0);
       this.ship[i] = q; made[s] += q;
@@ -219,7 +222,6 @@ const gap = this.target[k] - this.stock[k] + P.pipelineRefill * (this.want[k] * 
     this.tradeIndex = tr / tr0;
 
     // prices
-    for (let k = 0; k < rs; k++) need[k % S] += ord[k];
     for (let s = 0; s < G; s++) {
       const r = clamp(made[s] / need[s], 0.4, 1.05), tgt = clamp(Math.pow(r, -P.scarcity[s]), 0.75, P.maxWorldPrice);
       this.worldPrice[s] += (tgt - this.worldPrice[s]) / P.worldPriceDays;

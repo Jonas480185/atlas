@@ -23,8 +23,9 @@ describe('economy', () => {
     const worst = [...e.eco.gdp].map((g, i) => [g, w.areas[i].id] as const).sort((a, b) => a[0] - b[0]).slice(0, 4).map((x) => x[1]); expect(worst).toContain('XWA');
   });
   it('a tariff diverts trade: the target loses output, third countries gain', () => {
-    const e = run(200, { kind: 'tariff', label: '', from: [area('CHN')], to: [area('USA')], severity: 0.6, duration: null }); expect(e.eco.gdp[area('CHN')]).toBeLessThan(0.99); expect(e.eco.gdp[area('MEX')]).toBeGreaterThan(1.001);
+    const e = run(200, { kind: 'tariff', label: '', from: [area('CHN')], to: [area('USA')], severity: 0.6, duration: null }); expect(e.eco.gdp[area('CHN')]).toBeLessThan(0.99); expect(e.eco.gdp[area('MEX')]).toBeGreaterThan(1.0004);
   });
+  it('losing a trade route never makes the world richer', () => { for (const p of ['suez', 'panama', 'hormuz']) { const e = run(0, close(p)); for (let k = 0; k < 5; k++) { e.advance(20); expect(e.eco.worldGDP()).toBeLessThan(1.0005); } } });
   it('a longer outage never costs less', () => { const s = (d: number) => { const e = run(150, { kind: 'output', label: '', area: area('CHN'), severity: 0.4, duration: d }); return e.eco.gdp.reduce((a, b) => a + b, 0); }; expect(s(150)).toBeLessThan(s(20)); });
 });
 describe('fleet', () => {

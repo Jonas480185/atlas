@@ -2,7 +2,7 @@
 import json
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import map_coordinates, gaussian_filter
+from scipy.ndimage import map_coordinates, gaussian_filter, distance_transform_edt
 from common import RAW, OUT
 Image.MAX_IMAGE_PIXELS = None
 
@@ -37,10 +37,32 @@ s = Image.fromarray((lum * 255).astype("u1"))
 s.save(f"{OUT}/textures/night-8k.webp", quality=82, method=4)
 s.resize((4096, 2048), Image.LANCZOS).save(f"{OUT}/textures/night-4k.webp", quality=85, method=4)
 
+# coast: signed distance to the surveyed shoreline, 128 on the coast, 16 steps per 8k texel. Elevation alone would
+# drown the Netherlands, and a distance field stays sharp when magnified.
+polys = lambda g: g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+im = Image.new("L", (2 * W, 2 * H), 0); d = ImageDraw.Draw(im)
+Q = lambda r: [((c[0] + 180) * 2 * W / 360 - .5, (90 - c[1]) * 2 * H / 180 - .5) for c in r]
+for f in json.load(open(f"{RAW}/ne/ne_50m_land.geojson"))["features"]:
+    for p in polys(f["geometry"]):
+        d.polygon(Q(p[0]), fill=1)
+        for hole in p[1:]:
+            d.polygon(Q(hole), fill=0)
+m = np.pad(np.asarray(im), 32, mode="edge").astype(bool); sd = np.zeros((2 * H, 2 * W), "f4"); T = 2048
+for y in range(0, 2 * H, T):
+    for x in range(0, 2 * W, T):
+        t = m[y:y + T + 64, x:x + T + 64]
+        v = (distance_transform_edt(t) if t.any() else np.zeros(t.shape)) - (distance_transform_edt(~t) if not t.all() else np.zeros(t.shape))
+        if t.all(): v = np.full(t.shape, 99.)
+        if not t.any(): v = np.full(t.shape, -99.)
+        sd[y:y + T, x:x + T] = (v - np.sign(v) * .5)[32:-32, 32:-32]
+sd = np.clip(sd, -16, 16).reshape(H, 2, W, 2).mean((1, 3)) / 2
+s = Image.fromarray((128 + sd * 16).round().clip(0, 255).astype("u1"))
+s.save(f"{OUT}/textures/coast-8k.webp", quality=88, method=4)
+s.resize((4096, 2048), Image.LANCZOS).save(f"{OUT}/textures/coast-4k.webp", quality=92, method=4)
+
 # country ids (0 = sea), index order shared with geo.json
 fs = json.load(open(f"{RAW}/ne/ne_50m_admin_0_countries.geojson"))["features"]
 im = Image.new("L", (W, H), 0); d = ImageDraw.Draw(im)
-polys = lambda g: g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
 P = lambda r: [((c[0] + 180) * W / 360 - .5, (90 - c[1]) * H / 180 - .5) for c in r]
 for i, f in enumerate(fs):
     for p in polys(f["geometry"]):

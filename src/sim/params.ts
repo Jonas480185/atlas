@@ -34,8 +34,12 @@ export const P = {
   spareCapacity: [0.02, 0.02, 0.05, 0.08, 0.05, 0.08, 0.1, 0.12, 0.06, 0.1, 0.1, 0.1, 0.1, 0.1],
   /** days over which buyers close a gap between target and actual stock */
   restockDays: 60,
-  /** ceiling on panic ordering, multiple of current use */
+  /** panic ordering, multiple of current use. This moves prices ... */
   maxOverOrder: 1.035,
+  /** ... but extra goods are only made once a buyer's own supply runs on schedule again, up to this multiple */
+  maxRestock: 1.025,
+  /** 'on schedule': fewer extra days in the pipeline than this, averaged over all sources; and lost sources below 1% */
+  onScheduleDays: 0.1,
   /** share of a longer pipeline that buyers actively refill by over-ordering */
   pipelineRefill: 0.15,
 
@@ -51,7 +55,9 @@ export const P = {
   /** own-price elasticity of final demand */
   demandElasticity: [0.25, 0.2, 0.4, 0.3, 0.25, 0.4, 0.5, 0.8, 0.8, 0.7, 0.9, 0.3, 0.4, 0.3],
   /** share of lost income that households stop spending, and the lag */
-  incomeMultiplier: 0.55, incomeDays: 45,
+  incomeMultiplier: 0.45, incomeDays: 45,
+  /** a higher price is mostly someone else's income (shippers, producers); this share of it is a real loss to buyers */
+  priceLoss: 0.35,
 
   /** fleet use at baseline and steepness of the freight rate curve, by vessel class */
   baseRate: 1, freightSteepness: [8.5, 5, 5, 4.5, 6], freightDays: 14, maxFreight: 8,

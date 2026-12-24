@@ -67,9 +67,9 @@ export class Engine {
     f.passMt.forEach((v, p) => { if (f.passMt0[p] > 0.25) { const r = v / f.passMt0[p]; this.say('pass' + p, r, [1.3, 1.8], 'info', `Cargo past ${w.net.passages[p].name} up ${pc(r)}%`, { passage: p }); } });
     for (let d = 0; d < w.R - 1; d++) {
       if (eco.gdp0[d] * 365 < 6e4) continue; const n = w.areas[d].name;
-      this.say('gdp' + d, 1 - eco.gdp[d], [0.015, 0.05, 0.1, 0.2], 'bad', `${n}: output ${pc(eco.gdp[d], 1)}% below normal`, { area: d });
+      this.say('gdp' + d, 1 - eco.gdp[d], [0.01, 0.03, 0.08, 0.2], 'bad', `${n}: output ${pc(eco.gdp[d], 1)}% below normal`, { area: d });
       for (let s = 1; s < w.G; s++) { const k = d * w.S + s; if (eco.q0[k] * 365 < 4000) continue; const r = eco.cover(d, s); this.say(`st${k}`, 1 - r, [0.4, 0.7], 'bad', `${n}: ${w.sectors[s].toLowerCase()} stocks at ${Math.round(r * 100)}% of normal`, { area: d }); }
-      this.say('cpi' + d, eco.cpi[d], [1.02, 1.05, 1.1], 'bad', `${n}: consumer prices ${pc(eco.cpi[d], 1)}% above normal`, { area: d });
+      this.say('cpi' + d, eco.cpi[d], [1.03, 1.06, 1.12], 'bad', `${n}: consumer prices ${pc(eco.cpi[d], 1)}% above normal`, { area: d });
     }
   }
   snapshot(): Snapshot {

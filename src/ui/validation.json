@@ -1,0 +1,32 @@
+[
+ {
+  "check": "Red Sea 2024, Suez traffic, × normal",
+  "simulated": "0.53",
+  "observed": "0.53"
+ },
+ {
+  "check": "Red Sea 2024, traffic round the Cape, × normal",
+  "simulated": "1.85",
+  "observed": "1.81"
+ },
+ {
+  "check": "Red Sea 2024, peak container rate, × normal",
+  "simulated": "1.62",
+  "observed": "2 to 3.5"
+ },
+ {
+  "check": "Suez grounding 2021, ships queued",
+  "simulated": "410",
+  "observed": "370 to 420"
+ },
+ {
+  "check": "Hormuz 2026, energy price in month 1, × normal",
+  "simulated": "1.36",
+  "observed": "1.45"
+ },
+ {
+  "check": "Hormuz 2026, energy price in month 2, × normal",
+  "simulated": "1.43",
+  "observed": "1.65"
+ }
+]

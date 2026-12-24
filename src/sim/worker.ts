@@ -55,7 +55,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
     else if (m.type === 'edit') { eng.edit(m.id, { ...(m.severity != null && { severity: m.severity }), ...(m.duration !== undefined && { duration: m.duration }) }); flush(true, true); }
     else if (m.type === 'remove') { eng.remove(m.id); flush(true, true); }
     else if (m.type === 'select') { sel = m.area; if (sel != null) post({ type: 'detail', detail: eng.detail(sel) }); }
-    else if (m.type === 'skip') { eng.advance(m.days); flush(true, true); post({ type: 'clock', day: eng.time, rate: speed }); }
+    else if (m.type === 'skip') { for (let k = 0; k < m.days; k++) { eng.advance(1); flush(false); } flush(true, true); post({ type: 'clock', day: eng.time, rate: speed }); }
     else if (m.type === 'reset') { start(); if (sel != null) post({ type: 'detail', detail: eng.detail(sel) }); }
   } catch (e) { post({ type: 'error', message: e instanceof Error ? e.message : String(e) }); }
 };
