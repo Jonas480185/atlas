@@ -3,9 +3,9 @@ import { Vessels } from '../globe/vessels';
 import type { Pick } from '../globe/Globe';
 import { Diverge, fmt, Line } from './charts';
 import { closePassage } from './scenarios';
-import { addEvents, getGlobe, select, setPlaying, useAtlas } from './store';
+import { addEvents, getGlobe, leave, ride, select, setPlaying, useAtlas } from './store';
 
-const Head = ({ t, sub }: { t: string; sub: string }) => <div className="ihead"><button className="text" onClick={() => select(null)}>Back to the world</button><h2>{t}</h2><p>{sub}</p></div>;
+const Head = ({ t, sub }: { t: string; sub: string }) => <div className="ihead"><button className="text" onClick={() => { select(null); useAtlas.setState({ drawer: true }); }}>World figures</button><h2>{t}</h2><p>{sub}</p></div>;
 const usd = (b: number) => (b >= 1000 ? `$${(b / 1000).toFixed(1)}tn` : b >= 10 ? `$${Math.round(b)}bn` : `$${b.toFixed(1)}bn`);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], ym = (v: number) => `${MON[(v % 100) - 1]} ${Math.floor(v / 100)}`;
 
@@ -40,10 +40,10 @@ function Port({ i }: { i: number }) {
   return (<><Head t={`Port of ${g.name}`} sub={w.areas[g.area].name} /><section><div className="form"><label><span>Closed for</span><input type="range" min={2} max={120} step={1} value={days} onChange={(e) => setDays(+e.target.value)} /><b>{days} days</b></label><button className="solid" onClick={() => addEvents([{ kind: 'port', gateway: i, severity: 1, duration: days, label: `Port of ${g.name} closed` }])}>Close the port</button></div><p className="hint">Part of its cargo moves to other ports in {w.areas[g.area].name}. The rest waits.</p></section></>);
 }
 function Ship({ id }: { id: number }) {
-  const { world, snap, perMarker } = useAtlas(), w = world!, [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 400); return () => clearInterval(t); }, []);
+  const { world, snap, perMarker, riding } = useAtlas(), w = world!, [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 400); return () => clearInterval(t); }, []);
   const g = getGlobe(), T = g?.ships.tracks[id]; if (!T || !g) return null; const v = T.v, day = g.day, L = T.cum[T.cum.length - 1], s = Vessels.along(v, L, day), waits = v.stop >= 0 && s >= v.stop - 0.5 && !(day >= v.resume); void snap;
   const go = (i: number) => select({ kind: 'port', port: i });
-  return (<><Head t={`${w.classes[v.cls]}, ${v.laden ? 'laden' : 'in ballast'}`} sub={`One marker stands for about ${perMarker.toFixed(1)} ships`} /><section>
+  return (<><Head t={`${w.classes[v.cls]}, ${v.laden ? 'laden' : 'in ballast'}`} sub={`One marker stands for about ${perMarker.toFixed(1)} ships`} /><section><div className="act"><button className="solid" onClick={() => (riding ? leave() : ride(id))}>{riding ? 'Step off' : 'Ride along'}</button></div></section><section>
     <table><tbody><tr><td>From</td><td><button className="link" onClick={() => go(v.from)}>{w.gateways[v.from].name}</button></td></tr><tr><td>To</td><td><button className="link" onClick={() => go(v.to)}>{w.gateways[v.to].name}</button></td></tr><tr><td>Status</td><td className={waits || v.status === 2 ? 'bad' : ''}>{waits ? 'Waiting at anchor' : v.status === 2 ? 'Rerouted' : 'Sailing'}</td></tr><tr><td>Speed</td><td>{waits ? 0 : (v.speed / 44.45).toFixed(1)} knots</td></tr><tr><td>Distance left</td><td>{fmt.n((L - s) / 1.852)} nautical miles</td></tr><tr><td>Days at sea</td><td>{Math.max(0, day - v.departed).toFixed(0)}</td></tr></tbody></table>
     <p className="hint">Ships are illustrative. They follow real cargo volumes between real ports, not named vessels.</p></section></>);
 }

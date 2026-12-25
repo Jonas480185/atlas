@@ -44,12 +44,13 @@ export class Engine {
     const caught = this.freight.update(this.events, this.time); this.eco.onNetwork(caught); this.eco.onPolicy(this.events); this.fleet.reroute(this.time); this.lastNet = this.time;
   }
   /** Advances by dt days; the economy moves in whole days. */
+  /** Everything happens on a quarter-day grid, so a run does not depend on how the clock is cut up. */
   advance(dt: number) {
     const end = this.time + dt;
     while (this.time < end - 1e-9) {
-      const next = Math.min(end, Math.floor(this.time + 1e-9) + 1); this.time = next;
-      for (const e of [...this.events]) if (e.duration != null && this.time >= e.start + e.duration) this.remove(e.id);
-      if (this.events.some((e) => e.kind === 'passage' && e.duration != null && e.severity >= 0.97) && this.time - this.lastNet >= 5) this.apply();
+      const grid = (Math.floor(this.time * 4 + 1e-6) + 1) / 4; if (grid > end + 1e-9) { this.time = end; break; } this.time = grid;
+      for (const e of [...this.events]) if (e.duration != null && this.time >= e.start + e.duration - 1e-6) this.remove(e.id);
+      if (this.events.some((e) => e.kind === 'passage' && e.duration != null && e.severity >= 0.97) && this.time - this.lastNet >= 5 - 1e-6) this.apply();
       if (Math.abs(this.time - Math.round(this.time)) < 1e-6) { this.eco.step(); this.report(); }
       this.fleet.tick(this.time);
     }

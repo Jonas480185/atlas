@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SimEvent } from '../sim/events';
-import { SCENARIOS } from './scenarios';
-import { addEvents, editEvent, getGlobe, removeEvent, reset, select, useAtlas } from './store';
+import { editEvent, removeEvent, reset, select, useAtlas } from './store';
 
 function Active({ e, day }: { e: SimEvent; day: number }) {
   const [sev, setSev] = useState(e.severity), [dur, setDur] = useState(e.duration == null ? '' : String(e.duration)), tar = e.kind === 'tariff';
@@ -17,12 +16,9 @@ function Active({ e, day }: { e: SimEvent; day: number }) {
   );
 }
 export function Events() {
-  const snap = useAtlas((s) => s.snap)!, w = useAtlas((s) => s.world)!, news = useAtlas((s) => s.news), live = new Set(snap.events.map((e) => e.label)), [all, setAll] = useState(false);
+  const snap = useAtlas((s) => s.snap)!, w = useAtlas((s) => s.world)!, news = useAtlas((s) => s.news), [all, setAll] = useState(false);
   return (<>
     {snap.events.length > 0 && <section><h2>In force<button className="text" onClick={reset}>Start over</button></h2><ul className="evs">{snap.events.map((e) => <Active key={e.id} e={e} day={snap.day} />)}</ul></section>}
     {news.length > 0 && <section><h2>What followed</h2><ol className="news">{(all ? news : news.slice(0, 7)).map((n, i) => <li key={news.length - i} className={n.tone}><time>Day {Math.floor(n.day)}</time>{n.area != null || n.passage != null ? <button onClick={() => (n.passage != null ? select({ kind: 'passage', passage: n.passage }) : select({ kind: 'area', area: n.area!, iso: w.areas[n.area!].id, name: w.areas[n.area!].name }))}>{n.text}</button> : <span>{n.text}</span>}</li>)}</ol>{news.length > 7 && <button className="text" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${news.length}`}</button>}</section>}
-    <section><h2>{live.size ? 'Add another event' : 'Trigger an event'}</h2>
-      <ul className="scen">{SCENARIOS.map((s) => { const ev = s.events(w), on = ev.every((e) => live.has(e.label)); return <li key={s.id}><button disabled={on} onClick={() => { addEvents(ev); select(null); getGlobe()?.ctl.fly(s.view, 2.2); }}><strong>{s.name}</strong><span>{on ? 'In force' : s.note}</span></button></li>; })}</ul>
-      <p className="hint">Events combine. For anything else, type it above, or pick a strait, port or country on the globe.</p></section>
   </>);
 }

@@ -10,6 +10,11 @@ describe('economy', () => {
   it('stays at rest without events', () => {
     const e = run(200); for (const g of e.eco.gdp) expect(Math.abs(g - 1)).toBeLessThan(2e-4); expect(Math.abs(e.eco.worldCPI() - 1)).toBeLessThan(1e-4); expect(e.eco.tradeIndex).toBeCloseTo(1, 3);
   });
+  it('rebuilds an earlier day exactly, however the clock was cut up', () => {
+    const live = new Engine(w, 600), again = new Engine(w, 600), ev = close('suez', 40); while (live.time < 7.3 - 1e-9) live.advance(Math.min(0.037, 7.3 - live.time)); live.add(ev); while (live.time < 30 - 1e-9) live.advance(Math.min(0.21, 30 - live.time));
+    for (const t of [1, 2, 3, 4, 5, 6, 7, 7.3]) again.advance(t - again.time); again.add(ev); for (let t = 8; t <= 30; t++) again.advance(t - again.time);
+    live.eco.gdp.forEach((g, i) => expect(again.eco.gdp[i]).toBeCloseTo(g, 9)); expect(again.fleet.rerouted).toBe(live.fleet.rerouted); expect(again.fleet.ships.map((s) => s.nodes.length)).toEqual(live.fleet.ships.map((s) => s.nodes.length));
+  });
   it('is deterministic', () => { const a = run(40, close('suez')), b = run(40, close('suez')); expect([...a.eco.gdp]).toEqual([...b.eco.gdp]); expect(a.fleet.ships.map((s) => s.eta)).toEqual(b.fleet.ships.map((s) => s.eta)); });
   it('never produces NaN or negative stocks under a severe combination', () => {
     const e = run(200, close('suez'), close('hormuz'), close('malacca'), { kind: 'blockade', label: '', area: area('CHN'), severity: 1, duration: null });
