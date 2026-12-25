@@ -56,7 +56,7 @@ open data  ─►  baked binaries ─►  routing ─► freight ─► economy 
 - **Rendering.** About a dozen draw calls. Land and sea are a cube-sphere quadtree that refines towards the camera and is displaced by real height and depth data. Thirteen straits and harbours load a sharper patch on approach. Output goes through HDR bloom and tone mapping, and resolution drops when frames run long.
 - **Time travel.** Every action is logged. The model runs on a fixed quarter-day grid, so replaying the log rebuilds any earlier day exactly; a test checks this.
 
-What is not to scale: heights are exaggerated 4 to 16 times, ships are drawn far larger than life, and the Suez and Panama canals are widened to about 5 km so that ships fit in them. The clouds are a composite of seven days in spring 2024, not live weather.
+What is not to scale: mountains are exaggerated about 4 to 16 times and the sea floor 1.5 to 7 times, ships are drawn far larger than life, and the Suez and Panama canals are widened to about 5 km so that ships fit in them. The clouds are a composite of seven days in spring 2024, not live weather.
 
 The equations, assumptions and known weaknesses are in [docs/MODEL.md](docs/MODEL.md). Every behavioural constant is in [`src/sim/params.ts`](src/sim/params.ts), and the app shows the main ones under "How it works".
 
