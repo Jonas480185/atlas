@@ -18,7 +18,7 @@ export function Tools() {
   return (<>
     <nav className="tools" aria-label="Events to place">{TOOLS.map((t) => <button key={t.id} aria-pressed={active === t.id} onPointerDown={(e) => down(e, t.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { from.current = null; setDrag(null); arm(null); }} onClick={() => { if (!suppress.current) arm(tool === t.id ? null : t.id); }}><Icon d={ICON[t.id]} /><span>{t.name}</span></button>)}
       <button className="more" aria-pressed={tray} aria-expanded={tray} onClick={() => { arm(null); useAtlas.setState({ tray: !tray }); }}><Icon d="M4 6h16M4 12h16M4 18h10" /><span>Scenarios</span></button></nav>
-    {T && <><div className={`ghost ${drag ? 'on' : ''}`} ref={ghost}><Icon d={ICON[T.id]} /></div>{over && <div className="snap" style={{ transform: `translate(${over.x}px,${over.y}px)` }}><i /><b>{T.id === 'tariff' ? (first ? `${first.name} taxes ${over.name}` : `${over.name} raises a tariff`) : `${T.name}: ${over.name}`}</b></div>}
+    {T && <><div className={`ghost ${drag ? 'on' : ''}`} ref={ghost}><Icon d={ICON[T.id]} /></div>{over && !(T.id === 'tariff' && first?.i === over.i) && <div className="snap" style={{ transform: `translate(${over.x}px,${over.y}px)` }}><i /><b>{T.id === 'tariff' ? (first ? `${first.name} taxes ${over.name}` : `${over.name} raises a tariff`) : `${T.name}: ${over.name}`}</b></div>}
       <p className="prompt" role="status">{T.id === 'tariff' && first ? `Now pick the country ${first.name} puts the tariff on` : T.hint}<button className="text" onClick={() => arm(null)}>Cancel</button></p></>}
     {tray && <Tray />}{void world}
   </>);

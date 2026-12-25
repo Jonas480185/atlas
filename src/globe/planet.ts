@@ -22,7 +22,7 @@ void main(){
   sea+=srgb(vec3(.30,.85,.80))*.13*smoothstep(-.13,-.01,sd)*(1.-smoothstep(60.,500.,m)); // bright water along the coast
   float rel=dot(n,normalize(uSun+N*.5))-dot(N,normalize(uSun+N*.5)); sea*=1.+clamp(rel,-.5,.5)*2.4;
   sea*=mix(.10,1.,day)*shade;
-  vec3 raw=landColour(uv,N); sea+=max(raw-srgb(vec3(.30,.33,.36)),0.)*vec3(.10,.42,.45)*day; sea*=mix(1.,.62+.42*noise(N*34.)+.30*noise(N*130.)+.12*noise(N*520.),1.-smoothstep(.15,1.1,uAlt)); vec3 lnd=raw; float close=1.-smoothstep(.04,.34,uAlt); if(close>.01){ float k0=1.-pk*.7; vec3 q1=N*1100.,q2=N*4300.; float a0=noise(q1),b0=noise(q2); vec3 dn=vec3(noise(q1+vec3(.4,0,0))-a0,noise(q1+vec3(0,.4,0))-a0,noise(q1+vec3(0,0,.4))-a0)*1.0+vec3(noise(q2+vec3(.4,0,0))-b0,noise(q2+vec3(0,.4,0))-b0,noise(q2+vec3(0,0,.4))-b0)*.8; float rough=smoothstep(.02,.30,1.-dot(n,N))*.9+.22; n=normalize(n-(dn-N*dot(dn,N))*close*k0*rough); lnd*=1.+close*k0*(a0-.5)*.28; } float dif=max(dot(n,uSun),0.), wrap=max((dot(n,uSun)+.35)/1.35,0.);
+  vec3 raw=landColour(uv,N,land); sea+=max(raw-srgb(vec3(.30,.33,.36)),0.)*vec3(.10,.42,.45)*day; if(land<1.&&uAlt<1.1&&uAlt>.01) sea*=mix(1.,.62+.42*noise(N*34.)+.30*noise(N*130.)+.12*noise(N*520.),(1.-smoothstep(.15,1.1,uAlt))*smoothstep(.01,.04,uAlt)); vec3 lnd=raw; float close=1.-smoothstep(.04,.34,uAlt); if(close*land>.01){ float k0=1.-pk*.7; vec3 q1=N*1100.,q2=N*4300.; float a0=noise(q1); vec3 dn=slope(q1)*.38+slope(q2)*.30; float rough=smoothstep(.02,.30,1.-dot(n,N))*.9+.22; n=normalize(n-(dn-N*dot(dn,N))*close*k0*rough); lnd*=1.+close*k0*(a0-.5)*.28; } float dif=max(dot(n,uSun),0.), wrap=max((dot(n,uSun)+.35)/1.35,0.);
   vec2 g=uv*uIdRes-.5,b=floor(g),f=g-b; vec4 t=vec4(0.); float hov=0.,sel=0.;
   for(int j=0;j<2;j++)for(int i=0;i<2;i++){ float id=idAt(b+vec2(i,j)),w=(i==0?1.-f.x:f.x)*(j==0?1.-f.y:f.y); vec4 l=texelFetch(uLut,ivec2(int(id),0),0); t+=vec4(l.rgb*l.a,l.a)*w; float a=floor(texelFetch(uLut,ivec2(int(id),1),0).r*255.+.5); hov+=w*float(a==uHover&&id>0.); sel+=w*float(a==uSel&&id>0.); }
   lnd=mix(lnd,srgb(t.a>0.?t.rgb/t.a:vec3(0.))*(.20+1.15*dot(lnd,vec3(.3,.6,.1))),t.a*min(1.,uTint*2.2)*smoothstep(.10,.8,uAlt));
@@ -37,7 +37,7 @@ void main(){
 const waterV = /* glsl */ `attribute vec3 o,ax,ay; varying vec3 vN,vP; ${COMMON}
 void main(){ vec3 n=normalize(o+ax*position.x+ay*position.y); vN=n; vP=n*(1.00025+ring(n)*.0034*min(1.,uAlt)-position.z*.00002); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 const waterF = /* glsl */ `varying vec3 vN,vP; ${COMMON} ${SEAM}
-vec3 waves(vec3 p,float f,float t){ float e=.35; float a=noise(p*f+t); return vec3(noise(p*f+vec3(e,0,0)+t)-a,noise(p*f+vec3(0,e,0)+t)-a,noise(p*f+vec3(0,0,e)+t)-a)/e; }
+vec3 waves(vec3 p,float f,float t){ return slope(p*f+t)*.9; }
 void main(){
   vec3 N=normalize(vN),V=normalize(uCam-vP); vec2 uv=uvPix(N); float sd=texture2D(uCoast,uv).r-.502; vec2 q=inPatch(uv); float pk=patchK(q); if(pk>0.) sd=mix(sd,plane(q,3.)-.502,pk);
   float aa=max(fwidth(sd)*.7,.004), wet=1.-smoothstep(-aa,aa,sd); if(wet<.01) discard;

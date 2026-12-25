@@ -2,7 +2,11 @@
 
 A live 3D model of world trade. Turn the globe, close a strait, and watch ships reroute, deliveries slow down and economies respond.
 
-![The Suez Canal closed for 32 days: traffic moves to the Cape of Good Hope](docs/suez-closed.webp)
+![The Suez Canal closed: countries rise with the size of their loss](docs/suez-closed.webp)
+
+| The Strait of Hormuz, shut | Riding along with a container ship |
+|---|---|
+| ![A barrier across the strait with tankers queueing behind it](docs/hormuz.webp) | ![A container ship at sea, seen from close behind](docs/ride-along.webp) |
 
 ## Run it
 
@@ -28,11 +32,14 @@ Add `?q=low` to the address for smaller textures and a smaller fleet, or `?q=hig
 
 ## Use it
 
-- **Trigger an event** from the list, or pick a strait, port or country on the globe and act on it there. Events combine, and you can change their strength and length while they run.
+- **Drag an event onto the globe.** Take a token from the left edge and drop it on a strait, port or country. Clicking the token and then the target works too. A tariff needs two countries: who raises it, then who it hits.
+- **Turn the ring** that appears at the event to change its strength. Arrow keys work when it has focus, Delete ends the event. Events combine.
+- **Pick a scenario**, or start **the story of Suez**, a guided sequence of about 70 seconds whose figures come from the running model.
+- **Go back in time** by dragging along the timeline. Ships, colours and figures return to that day. "Change history from here" drops what came after and runs on.
+- **Ride along** with a ship: click one, then "Ride along". Time slows down while you are aboard.
 - **Type a command**; press `/` to start. Examples: `close hormuz 95% 60 days`, `close shanghai 2 weeks`, `tariff us china 60%`, `embargo india china`, `cut taiwan electronics 50%`, `go rotterdam`.
-- **Read the result** in the world panel, the delivery times, the list of what followed, and the country colours (output, prices or stocks).
-- **Select a country** to see its trade arcs, the passages it depends on, and its industries. **Select a passage** to compare it with real ship counts since 2019.
-- Drag to turn, scroll to zoom, right-drag to tilt, space to pause, Escape to go back.
+- **Read the result** in the figures along the top (click them for the full set), the running list of consequences, and the countries. A country rises with the size of its change: magenta for a loss, teal for a gain.
+- Drag to turn, scroll to zoom towards the pointer, right-drag to tilt, space to pause, Escape to go back. "View" holds clouds, sunlight and sound, which is off at the start.
 
 ## How it works
 
@@ -46,7 +53,10 @@ open data  ─►  baked binaries ─►  routing ─► freight ─► economy 
 - **Routing.** Each of 35,430 cargo flows takes its cheapest route, by vessel type. When a passage shuts, waiting competes with the detour. A short blockage makes ships queue; a long one sends them round.
 - **Economy.** A daily input-output model of 92 economies and 14 sectors with stocks, rationing, supplier switching, tariffs and price pass-through.
 - **Fleet.** About 4,200 markers sail real flows, each standing for several ships. The worker only announces departures and course changes. Positions are a function of the clock, so no positions are streamed between threads.
-- **Rendering.** Six draw calls. The globe is one shader with sea depth, relief, city lights and country colours. Resolution drops when frames run long.
+- **Rendering.** About a dozen draw calls. Land and sea are a cube-sphere quadtree that refines towards the camera and is displaced by real height and depth data. Thirteen straits and harbours load a sharper patch on approach. Output goes through HDR bloom and tone mapping, and resolution drops when frames run long.
+- **Time travel.** Every action is logged. The model runs on a fixed quarter-day grid, so replaying the log rebuilds any earlier day exactly; a test checks this.
+
+What is not to scale: heights are exaggerated 4 to 16 times, ships are drawn far larger than life, and the Suez and Panama canals are widened to about 5 km so that ships fit in them. The clouds are a composite of seven days in spring 2024, not live weather.
 
 The equations, assumptions and known weaknesses are in [docs/MODEL.md](docs/MODEL.md). Every behavioural constant is in [`src/sim/params.ts`](src/sim/params.ts), and the app shows the main ones under "How it works".
 
@@ -59,7 +69,7 @@ The baseline is measured. The response to an event is a model: read it for mecha
 | Red Sea 2024, Suez traffic, × normal | 0.53 | 0.53 (the share diverting is an input) |
 | Red Sea 2024, Cape traffic, × normal | 1.85 | 1.81 |
 | Red Sea 2024, peak container rate, × normal | 1.62 | about 2 to 3.5 |
-| Suez grounding 2021, ships queued | 410 | about 370 to 420 |
+| Suez grounding 2021, ships queued | 442 | about 370 to 420 |
 | Hormuz 2026, energy price month 1, × normal | 1.36 | 1.45 (used for tuning) |
 | Hormuz 2026, energy price month 2, × normal | 1.43 | 1.65 |
 
@@ -72,11 +82,12 @@ Atlas understates price spikes, and output effects have not been checked against
 | [OECD ICIO](https://www.oecd.org/en/data/datasets/inter-country-input-output-tables.html), 2026 edition, year 2023, via [Zenodo 25008797](https://zenodo.org/records/25008797) (L. B. Bhusal) | Who buys what from whom | CC BY 4.0; OECD terms |
 | [CEPII BACI](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37) V202501, year 2023 | Tonnes traded | Etalab open licence |
 | [IMF PortWatch](https://portwatch.imf.org), 2019 to November 2026 | Ports and observed passage traffic | IMF terms |
-| [Natural Earth](https://www.naturalearthdata.com) 1:50m | Coasts, borders, names | Public domain |
+| [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/) 2004 and [GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api) VIIRS mosaics, March and April 2024 | Satellite colour, close-ups, clouds | Free with credit |
+| [Natural Earth](https://www.naturalearthdata.com) 1:10m and 1:50m | Coasts, borders, names | Public domain |
 | [NASA Black Marble](https://science.nasa.gov/earth/earth-observatory/) 2016 | City lights | Free with credit |
 | [Mapzen terrain tiles](https://registry.opendata.aws/terrain-tiles/) (SRTM, GMTED, ETOPO1) | Relief and sea depth | Attribution |
 | [World Bank](https://data.worldbank.org) | Population | CC BY 4.0 |
 
 Borders and names follow Natural Earth and imply no position on any dispute.
 
-The baked files in `public/` come from `pipeline/`. To rebuild them you need about 1.2 GB of disk, Python 3 and `numpy pandas numba scipy shapely pillow rdata`. Run `fetch.sh`, then `network.py`, `economy.py` and `textures.py`, all from inside `pipeline/`. Each Python step was run to produce the committed files; `fetch.sh` collects the individual downloads into one script and has not been run from start to finish.
+The baked files in `public/` come from `pipeline/`. To rebuild them you need about 1.2 GB of disk, Python 3 and `numpy pandas numba scipy shapely pillow rdata`. Run `fetch.sh` and `fetch_imagery.sh`, then `network.py`, `economy.py`, `textures.py` and `imagery.py`, all from inside `pipeline/`. Each Python step was run to produce the committed files; `fetch.sh` collects the individual downloads into one script and has not been run from start to finish.

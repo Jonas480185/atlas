@@ -14,7 +14,7 @@ import { WorldPanel } from './WorldPanel';
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null), labels = useRef<HTMLDivElement>(null), started = useRef(false), { status, step, error, sel, model, toast, drawer, caption, tool, riding } = useAtlas();
   useEffect(() => { if (!started.current) { started.current = true; void boot(canvas.current!, labels.current!); } }, []);
-  useEffect(() => { const fit = () => { const m = innerWidth < 860, o = drawer && !caption; getGlobe()?.setInset(m || caption ? 0 : 96, !m && o ? 372 : 0, m ? 96 : 40, caption ? 0 : m ? (o ? innerHeight * 0.46 : 150) : 78); }; fit(); addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, [status, drawer, caption]);
+  useEffect(() => { const fit = () => { const m = innerWidth < 860, o = drawer && !caption; getGlobe()?.setInset(m || caption ? 0 : 96, !m && o ? 372 : 0, m ? 96 : 40, caption ? innerHeight * 0.2 : m ? (o ? innerHeight * 0.46 : 150) : 78); }; fit(); addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, [status, drawer, caption]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement, s = useAtlas.getState(); if (/INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;

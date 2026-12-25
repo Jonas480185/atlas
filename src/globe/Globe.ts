@@ -20,7 +20,7 @@ const MAJOR = ['suez', 'panama', 'hormuz', 'malacca', 'mandeb', 'gibraltar', 'go
 export class Globe {
   private gl: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(32, 1, 0.01, 20); ctl: Controller; planet: Planet; private solids: Solids; marks: Markers; private post: Post; private lanes: Lanes; private arcs: Arcs; private policy: Arcs; private route: Arcs; ships: Vessels;
   private res = new Vector2(); private camPos = new Vector3(); private last = performance.now(); private raf = 0; private labels: Label[] = []; private countries: Country[] = []; private dirty = true; private lastCam = new Vector3(); private labelClock = 0;
-  day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private slow = 0; private fast = 0; fps = 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
+  day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private slow = 0; private fast = 0; fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
   onFrame: (() => void) | null = null; labelsOn = true; private replayDay: number | null = null; private routeOf: unknown = null; private armed = false; private leaning = 0;
   onPick: (p: Pick) => void = () => {}; onHover: (p: Pick, x: number, y: number) => void = () => {};
   constructor(readonly canvas: HTMLCanvasElement, readonly root: HTMLElement, readonly w: World, n: number, calm: boolean, readonly hi: boolean) {
@@ -132,9 +132,9 @@ export class Globe {
   }
   // --- loop
   private frame() {
-    const now = performance.now(), raw = (now - this.last) / 1000, dt = Math.min(0.1, raw); this.last = now; this.fps += (1 / Math.max(raw, 1e-3) - this.fps) * 0.05;
+    const now = performance.now(), raw = (now - this.last) / 1000, dt = Math.min(0.1, raw); this.last = now; this.mean += (Math.min(raw, 2) - this.mean) * 0.08; this.fps = 1 / this.mean;
     // drop resolution when frames run long, restore it when there is headroom
-    if (raw > 0.024 && raw < 0.5) { this.fast = 0; if (++this.slow > 45 && this.dpr > 0.8) { this.dpr = Math.max(0.8, this.dpr * 0.85); this.slow = 0; this.resize(); } } else { this.slow = Math.max(0, this.slow - 2); if (raw < 0.0175 && ++this.fast > 600 && this.dpr < Math.min(devicePixelRatio, 2)) { this.dpr = Math.min(devicePixelRatio, 2, this.dpr * 1.12); this.fast = 0; this.resize(); } }
+    if (raw > 0.024 && raw < 1.5) { this.fast = 0; if (++this.slow > 45 && this.dpr > 0.6) { this.dpr = Math.max(0.6, this.dpr * 0.85); this.slow = 0; this.resize(); } } else { this.slow = Math.max(0, this.slow - 2); if (raw < 0.0175 && ++this.fast > 600 && this.dpr < Math.min(devicePixelRatio, 2)) { this.dpr = Math.min(devicePixelRatio, 2, this.dpr * 1.12); this.fast = 0; this.resize(); } }
     if (this.rate > 0) { this.day += this.rate * dt; this.target += this.rate * dt; const e = this.target - this.day; this.day += e * Math.min(1, dt * 3); }
     const S = this.ships, ride = !!this.ctl.ride; S.update(this.day, now / 1000); this.ctl.update(Math.min(0.25, raw)); this.camPos.copy(this.cam.position); this.cam.updateMatrixWorld(); const alt = this.cam.position.length() - 1, u = this.planet.u;
     // the sun hangs off to one side, so relief always throws shade and the night side stays in view

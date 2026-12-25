@@ -28,7 +28,6 @@ nx, ny = -dx / n, dy / n
 b = np.where(h < 0, 127 - 127 * np.sqrt(np.clip(-h / 8000, 0, 1)), 128 + 127 * np.sqrt(np.clip(h / 6500, 0, 1)))
 rgb = np.stack([(nx * .5 + .5) * 255, (ny * .5 + .5) * 255, b], -1).round().clip(0, 255).astype("u1")
 s = Image.fromarray(rgb)
-s.save(f"{OUT}/textures/surface-8k.webp", quality=88, method=4)
 s.resize((4096, 2048), Image.LANCZOS).save(f"{OUT}/textures/surface-4k.webp", quality=90, method=4)
 nt = np.asarray(Image.open(f"{RAW}/img/night.jpg").convert("RGB").resize((W, H), Image.LANCZOS), dtype="f4")
 lum = nt @ np.array([.5, .4, .1], "f4")
@@ -71,7 +70,6 @@ for i, f in enumerate(fs):  # enclaves after their surroundings
     if f["properties"]["ADM0_A3"] in ("LSO", "SMR", "VAT", "SWZ", "GMB", "ARM", "AZE"):
         for p in polys(f["geometry"]):
             d.polygon(P(p[0]), fill=i + 1)
-im.save(f"{OUT}/textures/ids-8k.png", optimize=True)
 im.resize((4096, 2048), Image.NEAREST).save(f"{OUT}/textures/ids-4k.png", optimize=True)
 
 lines = []
