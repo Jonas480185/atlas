@@ -22,9 +22,9 @@ Drop an event on the globe and ships at sea change course. Freight gets dearer, 
 
 | Singapore, with ships alongside | Aboard a container ship |
 |---|---|
-| ![Cranes, container stacks and tanks on the quay, ships passing](docs/harbour.webp) | ![A container ship at sea under a cloudy sky](docs/ride-along.webp) |
+| <img src="docs/harbour.webp" width="410" alt="Cranes, container stacks and tanks on the quay, ships passing"> | <img src="docs/ride-along.webp" width="410" alt="A container ship at sea under a cloudy sky"> |
 | **The Strait of Hormuz, shut** | **Three months without Suez** |
-| ![A barrier across the strait with tankers queueing behind it](docs/hormuz.webp) | ![Countries rise with the size of their loss](docs/suez-closed.webp) |
+| <img src="docs/hormuz.webp" width="410" alt="A barrier across the strait with tankers queueing behind it"> | <img src="docs/suez-closed.webp" width="410" alt="Countries rise with the size of their loss"> |
 
 All pictures show the running app. No account, no tracking, no server: the page loads its own files and nothing else.
 
