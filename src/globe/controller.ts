@@ -39,7 +39,7 @@ export class Controller {
     this.to.lon -= (x * k) / Math.max(0.25, Math.cos(this.to.lat * D)); this.to.lat = clamp(this.to.lat + y * k, -78, 80);
   }
   zoom(f: number, x?: number, y?: number) {
-    if (this.ride) { this.ride.r = clamp(this.ride.r * f, 0.0022, 0.06); return; } const d = clamp(1 + (this.to.dist - 1) * f, 1.012, 6.5), g = x != null && y != null && d < 3 ? this.ground(x, y) : null;
+    if (this.ride) { this.ride.r = clamp(this.ride.r * f, 0.0022, 0.06); return; } const d = clamp(1 + (this.to.dist - 1) * f, 1.0045, 6.5), g = x != null && y != null && d < 3 ? this.ground(x, y) : null;
     if (g) { const k = clamp(1 - (d - 1) / (this.to.dist - 1), -0.35, 0.35), dl = ((((g[0] - this.cur.lon) % 360) + 540) % 360) - 180; if (Math.abs(dl) < 60) { this.to.lon += dl * k; this.to.lat = clamp(this.to.lat + (g[1] - this.cur.lat) * k, -78, 80); } }
     this.to.dist = d; this.to.tilt = this.own ? Math.min(this.to.tilt, this.maxTilt()) : this.lean(d); if (d > 3) { this.own = false; this.to.heading = Math.round(this.to.heading / 360) * 360; }
   }
@@ -71,7 +71,7 @@ export class Controller {
     if (pos.length() < 1.0008) pos.setLength(1.0008); this.cam.position.copy(pos); this.cam.up.copy(this.upv.copy(this.cam.up).lerp(n, Math.min(1, e + dt * 4)).normalize()); this.look.copy(s.p).addScaledVector(n, r.r * 0.06); this.cam.lookAt(this.look);
     this.cur.lon = Math.atan2(n.x, n.z) / D; this.cur.lat = Math.asin(clamp(n.y, -1, 1)) / D; this.cur.dist = pos.length(); this.lens(); return true;
   }
-  private lens() { const h = this.cam.position.length() - 1; this.cam.near = clamp(h * 0.25, 0.0002, 0.5); this.cam.far = 14; this.cam.updateProjectionMatrix(); }
+  private lens() { const h = this.cam.position.length() - 1; this.cam.near = clamp(h * 0.25, 0.0002, 0.5); this.cam.far = 16; this.cam.updateProjectionMatrix(); }
   private k = new Vector3(); private g = new Vector3(); private n = new Vector3(); private u = new Vector3();
   private place() {
     const v = this.cur, a = [0, 0, 0]; toXYZ(v.lon, v.lat, a); this.g.set(a[0], a[1], a[2]);

@@ -12,24 +12,30 @@ void main(){ vec3 n=normalize(o+ax*position.x+ay*position.y); vN=n; vec2 uv=uvOf
   float id=floor(texelFetch(uIds,ivec2(clamp(uv,0.,.99999)*uIdRes),0).r*255.+.5); if(id>0.) h*=1.-smoothstep(.02,.2,texelFetch(uLut,ivec2(int(id),2),0).r)*.92*smoothstep(.12,.5,uAlt);
   h+=ring(n)*.0022*min(1.,uAlt); vP=n*(1.+h-position.z*.01); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 const terrainF = /* glsl */ `varying vec3 vN,vP; ${COMMON} ${SEAM} ${LAND}
+// rectangular plots whose grid turns from district to district: id, distance to the nearest edge, and how well a pixel resolves them
+void plots(vec2 p,vec2 shape,out vec2 id,out float edge,out float fine){ vec2 px=fwidth(p); fine=1.-smoothstep(.12,.55,max(px.x,px.y)); vec2 w=p*.085; w+=.35*vec2(noise(vec3(w*1.3,3.)),noise(vec3(w*1.3,8.))); vec2 D=floor(w); float a=hash(vec3(D,4.))*1.57; vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*p/shape; id=floor(q)+D*17.; vec2 f=fract(q); f=min(f,1.-f); vec2 wf=fract(w); wf=min(wf,1.-wf); edge=min(min(f.x,f.y),min(wf.x,wf.y)*9.); }
 void main(){
   vec3 N=normalize(vN),V=normalize(uCam-vP); vec2 uv=uvPix(N); float sd=texture2D(uCoast,uv).r-.502; vec2 q=inPatch(uv); float pk=patchK(q); if(pk>0.) sd=mix(sd,plane(q,3.)-.502,pk);
   float aa=max(fwidth(sd)*.7,.004), land=smoothstep(-aa,aa,sd); vec3 n=normalAt(uv,N,1.15); float sun=dot(N,uSun), day=smoothstep(-.16,.26,sun);
   float cl=uCloudK*cloudAt(uv+vec2(dot(uSun,normalize(vec3(N.z,0.,-N.x))),-dot(uSun,cross(N,normalize(vec3(N.z,0.,-N.x)))))*.0022*vec2(-1.,1.)); float shade=1.-.42*cl;
   // sea floor, tinted by the water above it
   float c=textureLod(uRelief,uv,0.).r; if(pk>0.) c=mix(c,plane(q,2.),pk); float m=max(-metres(c),0.);
-  vec3 sea=mix(srgb(vec3(.115,.43,.48)),srgb(vec3(.06,.285,.40)),smoothstep(3.,110.,m)); sea=mix(sea,srgb(vec3(.045,.215,.345)),smoothstep(120.,1900.,m)); sea=mix(sea,srgb(vec3(.03,.145,.255)),smoothstep(1800.,4600.,m)); sea=mix(sea,srgb(vec3(.018,.085,.17)),smoothstep(4300.,7000.,m));
-  sea+=srgb(vec3(.30,.85,.80))*.13*smoothstep(-.13,-.01,sd)*(1.-smoothstep(60.,500.,m)); // bright water along the coast
+  vec3 sea=mix(srgb(vec3(.10,.38,.44)),srgb(vec3(.055,.27,.39)),smoothstep(3.,110.,m)); sea=mix(sea,srgb(vec3(.045,.215,.345)),smoothstep(120.,1900.,m)); sea=mix(sea,srgb(vec3(.03,.145,.255)),smoothstep(1800.,4600.,m)); sea=mix(sea,srgb(vec3(.018,.085,.17)),smoothstep(4300.,7000.,m));
+  sea+=srgb(vec3(.30,.85,.80))*mix(.045,.13,smoothstep(.02,.5,uAlt))*smoothstep(-.13,-.01,sd)*(1.-smoothstep(60.,500.,m)); // bright water along the coast
   float rel=dot(n,normalize(uSun+N*.5))-dot(N,normalize(uSun+N*.5)); sea*=1.+clamp(rel,-.5,.5)*2.4;
   sea*=mix(.10,1.,day)*shade;
-  vec3 raw=landColour(uv,N,land); sea+=max(raw-srgb(vec3(.30,.33,.36)),0.)*vec3(.10,.42,.45)*day; if(land<1.&&uAlt<1.1&&uAlt>.01) sea*=mix(1.,.62+.42*noise(N*34.)+.30*noise(N*130.)+.12*noise(N*520.),(1.-smoothstep(.15,1.1,uAlt))*smoothstep(.01,.04,uAlt)); vec3 lnd=raw; float close=1.-smoothstep(.04,.34,uAlt); if(close*land>.01){ float k0=1.-pk*.7; vec3 q1=N*1100.,q2=N*4300.; float a0=noise(q1); vec3 dn=slope(q1)*.38+slope(q2)*.30; float rough=smoothstep(.02,.30,1.-dot(n,N))*.9+.22; n=normalize(n-(dn-N*dot(dn,N))*close*k0*rough); lnd*=1.+close*k0*(a0-.5)*.28; } float dif=max(dot(n,uSun),0.), wrap=max((dot(n,uSun)+.35)/1.35,0.);
+  vec3 raw=landColour(uv,N,land); sea+=max(raw-srgb(vec3(.30,.33,.36)),0.)*vec3(.10,.42,.45)*day; if(land<1.&&uAlt<1.1&&uAlt>.01) sea*=mix(1.,.62+.42*noise(N*34.)+.30*noise(N*130.)+.12*noise(N*520.),(1.-smoothstep(.15,1.1,uAlt))*smoothstep(.01,.04,uAlt)); vec3 lnd=raw; float nt=texture2D(uNight,uv).r, street=0., lit=0.; if(uAlt<.30&&land>.01){ // fields, hedges and built-up ground, from vegetation, slope and city lights
+    float k=(1.-smoothstep(.05,.30,uAlt))*(1.-pk*.35), flatK=smoothstep(.90,.985,dot(n,N)), green=smoothstep(.0,.05,raw.g-raw.r*.80), town=smoothstep(.36,.80,nt); vec2 gp=vec2((uv.x-.5)*2.*PI*sqrt(max(1.-N.y*N.y,.01)),(uv.y-.5)*PI);
+    float hedge,road,fine; vec2 id; plots(gp*1500.,vec2(1.,1.7),id,hedge,fine); float h=hash(vec3(id,1.)); vec3 field=raw*mix(vec3(.66,.80,.58),vec3(1.38,1.20,.88),h)*(.90+.20*noise(N*21000.)); field=mix(raw,field*mix(1.,.62+.38*smoothstep(.02,.07,hedge),fine),fine); lnd=mix(lnd,field,k*flatK*green*(1.-town)*.70);
+    plots(gp*11500.,vec2(1.,1.45),id,road,fine); h=hash(vec3(id,5.)); float park=step(.90,h); vec3 block=mix(vec3(.13,.125,.115),vec3(.36,.335,.30),h*.7+.3*hash(vec3(floor(gp*52000.),2.))); block=mix(block,raw*.95,park*.85); street=(1.-smoothstep(.03,.11,road))*fine; block=mix(vec3(.225,.215,.20),mix(block,vec3(.085,.088,.092),street),fine); lnd=mix(lnd,mix(block,block*.55+raw*.42,1.-fine),k*town*.86); street*=k*town; lit=k; }
+  float close=1.-smoothstep(.04,.34,uAlt); if(close*land>.01){ float k0=1.-pk*.7; vec3 q1=N*1100.,q2=N*4300.; float a0=noise(q1); vec3 dn=slope(q1)*.38+slope(q2)*.30; float rough=smoothstep(.02,.30,1.-dot(n,N))*.9+.22; n=normalize(n-(dn-N*dot(dn,N))*close*k0*rough); lnd*=1.+close*k0*(a0-.5)*.28; } float dif=max(dot(n,uSun),0.), wrap=max((dot(n,uSun)+.35)/1.35,0.);
   vec2 g=uv*uIdRes-.5,b=floor(g),f=g-b; vec4 t=vec4(0.); float hov=0.,sel=0.;
   for(int j=0;j<2;j++)for(int i=0;i<2;i++){ float id=idAt(b+vec2(i,j)),w=(i==0?1.-f.x:f.x)*(j==0?1.-f.y:f.y); vec4 l=texelFetch(uLut,ivec2(int(id),0),0); t+=vec4(l.rgb*l.a,l.a)*w; float a=floor(texelFetch(uLut,ivec2(int(id),1),0).r*255.+.5); hov+=w*float(a==uHover&&id>0.); sel+=w*float(a==uSel&&id>0.); }
   lnd=mix(lnd,srgb(t.a>0.?t.rgb/t.a:vec3(0.))*(.20+1.15*dot(lnd,vec3(.3,.6,.1))),t.a*min(1.,uTint*2.2)*smoothstep(.10,.8,uAlt));
   vec3 warm=mix(vec3(1.,.50,.26),vec3(1.,.965,.90),smoothstep(-.02,.38,sun)); lnd*=(warm*(dif*1.05+wrap*.28)*shade*smoothstep(-.12,.10,sun)+vec3(.055,.075,.105)*(.35+.65*day));
   lnd+=srgb(vec3(.95,.90,.76))*(hov*.10+sel*.16);
-  float nt=texture2D(uNight,uv).r; vec3 lamp=srgb(vec3(1.,.70,.36))*pow(nt,1.25)*4.2*(1.-smoothstep(-.12,.12,sun))*(1.-.5*cl);
-  vec3 col=mix(sea,lnd,land)+lamp*mix(.2,1.,land);
+  float bulbs=lit>0.?.10+street*.62+1.5*smoothstep(.72,.9,noise(N*30000.))*step(.1,nt):1.; vec3 lamp=srgb(vec3(1.,.70,.36))*pow(nt,1.25)*mix(4.2,1.15*bulbs,lit)*(1.-smoothstep(-.12,.12,sun))*(1.-.5*cl);
+  vec3 col=mix(sea,lnd,land)+lamp*mix(mix(.2,.05,lit>0.?1.:1.-smoothstep(.05,.3,uAlt)),1.,land);
   col+=vec3(1.,.10,.42)*ring(N)*mix(.35,1.5,smoothstep(.05,.9,uAlt));
   float fr=pow(1.-max(dot(N,V),0.),3.); vec3 air=mix(vec3(.85,.34,.16),vec3(.20,.46,.86),smoothstep(-.05,.35,sun)); col=mix(col,air*(.04+.95*day),fr*.62*smoothstep(.05,.8,uAlt)*(.12+.88*day));
   gl_FragColor=vec4(col,1.); }`;
@@ -47,7 +53,7 @@ void main(){
   float fr=.02+.98*pow(1.-max(dot(n,V),0.),5.); vec3 sky=mix(vec3(.80,.36,.18),vec3(.24,.52,.86),smoothstep(-.02,.35,sun))*(.03+.75*day);
   float cl=uCloudK*cloudAt(uv); float spec=pow(max(dot(n,H),0.),mix(90.,420.,near))*mix(.9,2.6,near)+pow(max(dot(N,H),0.),26.)*.06; vec3 warm=mix(vec3(1.,.45,.20),vec3(1.,.92,.78),smoothstep(0.,.4,sun));
   float a=clamp(fr*.8,0.,.85); vec3 col=sky*a+warm*spec*day*(1.-.8*cl);
-  float foam=near*smoothstep(-.10,-.012,sd)*smoothstep(.52,.80,noise(N*7000.+uTime*.35)+.25*sin(sd*90.+uTime*1.4)); col+=vec3(.75,.88,.90)*foam*.5*(.08+day); a=max(a,foam*.5);
+  float foam=0.; if(near>0.&&sd>-.2){ float sh=-sd, surf=1.-smoothstep(.0,.035,sh), sets=pow(.5+.5*sin(sh*120.+uTime*.9+noise(N*1500.)*2.5),7.)*(1.-smoothstep(.02,.15,sh))*smoothstep(.3,.7,noise(N*1100.+uTime*.05)); foam=near*(surf*.75+sets*.26)*mix(.30,1.,smoothstep(.3,.7,noise(N*15000.+uTime*.4)*.55+noise(N*5200.)*.45)); } col+=vec3(.75,.88,.90)*foam*.55*(.06+day); a=max(a,foam*.55);
   col+=vec3(1.,.12,.46)*ring(N)*mix(.25,1.1,smoothstep(.05,.9,uAlt));
   gl_FragColor=vec4(col*wet,a*wet); }`;
 
@@ -62,9 +68,9 @@ export class Planet {
     const land = new Mesh(this.tiles.g, new ShaderMaterial({ vertexShader: terrainV, fragmentShader: terrainF, uniforms: this.u, side: DoubleSide })), sea = new Mesh(this.tiles.g, new ShaderMaterial({ vertexShader: waterV, fragmentShader: waterF, uniforms: this.u, transparent: true, premultipliedAlpha: true, depthWrite: true }));
     land.frustumCulled = sea.frustumCulled = false; sea.renderOrder = 1; this.group.add(land, sea);
     this.clouds = new Mesh(new SphereGeometry(1.0125, hi ? 192 : 96, hi ? 96 : 48), new ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: /* glsl */ `varying vec3 vP; ${COMMON} ${SEAM} void main(){ vec3 N=normalize(vP),V=normalize(uCam-vP); vec2 uv=uvPix(N); float c=cloudAt(uv); if(c<.02) discard; float e=noise(N*90.)*.5+noise(N*220.)*.3; c=clamp(c*1.05-.25*e*(1.-c),0.,1.);
-        vec3 E=normalize(vec3(N.z,0.,-N.x)); float up=cloudAt(uv+vec2(dot(uSun,E),-dot(uSun,cross(N,E)))*.0016), sun=dot(N,uSun), day=smoothstep(-.12,.25,sun); vec3 warm=mix(vec3(1.,.42,.22),vec3(1.),smoothstep(-.02,.32,sun)); vec3 col=warm*(.30+.72*clamp(1.+(c-up)*1.1,.4,1.35))*(.025+.98*day);
-        float a=c*.62*uCloudK*(1.-.55*pow(1.-max(dot(N,V),0.),4.)); gl_FragColor=vec4(col,a); }` })); this.clouds.renderOrder = 6; this.group.add(this.clouds);
+      fragmentShader: /* glsl */ `varying vec3 vP; ${COMMON} ${SEAM} void main(){ vec3 N=normalize(vP),V=normalize(uCam-vP); vec2 uv=uvPix(N); float c=cloudAt(uv); if(c<.02) discard; float e=noise(N*90.)*.5+noise(N*220.)*.3; c=clamp(c*1.05-.25*e*(1.-c),0.,1.); float body=noise(N*30.)*.45+noise(N*74.)*.33+noise(N*170.)*.22;
+        vec3 E=normalize(vec3(N.z,0.,-N.x)); float up=cloudAt(uv+vec2(dot(uSun,E),-dot(uSun,cross(N,E)))*.0016), sun=dot(N,uSun), day=smoothstep(-.12,.25,sun); vec3 warm=mix(vec3(1.,.42,.22),vec3(1.),smoothstep(-.02,.32,sun)); vec3 col=warm*(.30+.72*clamp(1.+(c-up)*1.1,.4,1.35))*(.025+.98*day)*mix(1.,.50+.92*body,c); vec3 cell=floor(N*20.); float bolt=step(.988,hash(cell+floor(uTime*5.+hash(cell)*9.)))*smoothstep(.55,.95,c)*smoothstep(.35,.65,body)*(1.-smoothstep(-.25,-.05,sun)); col+=vec3(.55,.70,1.)*bolt*2.4;
+        float a=c*mix(.55,.80,c*c)*uCloudK*(1.-.55*pow(1.-max(dot(N,V),0.),4.)); gl_FragColor=vec4(col,a); }` })); this.clouds.renderOrder = 6; this.group.add(this.clouds);
     // limb glow: optical depth along the view ray through a thin shell
     const air = new Mesh(new SphereGeometry(1.13, 128, 64), new ShaderMaterial({ side: BackSide, transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: this.u, vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       fragmentShader: /* glsl */ `varying vec3 vP; uniform vec3 uSun,uCam; uniform float uAlt; void main(){ vec3 r=normalize(vP-uCam); float tc=max(-dot(uCam,r),0.); vec3 p=uCam+r*tc; float b=length(p), h=max(b-1.,0.); vec3 n=p/b; float s=dot(n,uSun); float dens=exp(-h/.013)*.95+exp(-h/.034)*.30; dens*=1.-smoothstep(.07,.125,h);

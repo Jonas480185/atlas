@@ -9,7 +9,7 @@ c -o baci/baci.zip https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS22_V20250
 c -o io/icio2023.rds "https://zenodo.org/api/records/25008797/files/ICIO2026_2023.rds/content" &
 # NASA Black Marble 2016
 c -o img/night.jpg https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_3km.jpg &
-for f in ne_50m_admin_0_countries ne_50m_land ne_50m_admin_0_boundary_lines_land; do
+for f in ne_50m_admin_0_countries ne_50m_land ne_50m_admin_0_boundary_lines_land ne_10m_populated_places_simple; do
   c -o "ne/$f.geojson" "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/$f.geojson" & done
 for i in SP.POP.TOTL NE.TRD.GNFS.ZS; do c -o "wb/$i.json" "https://api.worldbank.org/v2/country/all/indicator/$i?format=json&date=2023&per_page=400" & done
 # IMF PortWatch

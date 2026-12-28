@@ -93,3 +93,11 @@ aside { position: absolute; z-index: 4; right: 0; top: 68px; bottom: 86px; width
 /* the hint floats over the globe, so clicks and drops must pass through it */
 .prompt { pointer-events: none; } .prompt button { pointer-events: auto; }
 @media (min-width: 860px) and (max-height: 720px) { .tools { gap: 0; translate: 0 -50%; } .tools svg { width: 34px; height: 34px; padding: 8px; } .tools button { padding: 5px 2px; gap: 2px; } .tools .more { margin-top: 0; } }
+/* opening title and the view without controls */
+.title { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; pointer-events: none; padding: 24px; animation: title 7.4s both cubic-bezier(.3, 0, .3, 1); } .title h1 { font-size: clamp(64px, 15vw, 210px); font-weight: 660; text-shadow: 0 0 60px rgba(2, 10, 20, .7); } .title p { font-size: clamp(15px, 1.5vw, 21px); max-width: 46ch; text-shadow: 0 1px 12px #000, 0 0 3px #000; }
+@keyframes title { 0% { opacity: 0; letter-spacing: .06em; } 16% { opacity: 1; } 66% { opacity: 1; } 100% { opacity: 0; letter-spacing: 0; } }
+.intro .chrome, .bare .chrome, .intro .dials, .bare .dials { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .5s, visibility 0s .5s; } .intro .labels, .bare .labels { opacity: 0; visibility: hidden; } .chrome, .labels { transition: opacity .8s; }
+.back { position: absolute; z-index: 6; right: 20px; bottom: 20px; animation: fade 1s 3.5s forwards; } .back:is(:hover, :focus-visible) { animation: none; } @keyframes fade { to { opacity: 0; } }
+.view h2 { font-size: 13px; margin: 10px 0 2px; } .view .menu ul .text, .view .hide { display: block; width: 100%; min-height: 30px; color: var(--ink); } .view .hide { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; } .view kbd { font: inherit; font-size: 12px; color: var(--ink3); border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; margin-left: 6px; }
+@media (pointer: coarse) { .view kbd { display: none; } }
+.key:not(:has(button:not(.keybtn), span, em))::before { display: none; }

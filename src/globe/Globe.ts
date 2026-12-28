@@ -2,6 +2,8 @@ import { Color, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from
 import { toXYZ, type World } from '../sim/data';
 import type { AreaDetail, Snapshot, Voyage } from '../sim/engine';
 import { Controller } from './controller';
+import { Harbours } from './harbours';
+import { Heavens } from './heavens';
 import { Markers } from './markers';
 import { Planet, type Country } from './planet';
 import { Post } from './post';
@@ -18,7 +20,7 @@ const LOSS = new Color('#ff2f7d'), GAIN = new Color('#19c9b0'), NONE = { c: new 
 const MAJOR = ['suez', 'panama', 'hormuz', 'malacca', 'mandeb', 'gibraltar', 'good_hope', 'taiwan', 'bosporus'];
 
 export class Globe {
-  private gl: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(32, 1, 0.01, 20); ctl: Controller; planet: Planet; private solids: Solids; marks: Markers; private post: Post; private lanes: Lanes; private arcs: Arcs; private policy: Arcs; private route: Arcs; ships: Vessels;
+  private gl: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(32, 1, 0.01, 20); ctl: Controller; planet: Planet; private solids: Solids; marks: Markers; ports: Harbours; private heavens: Heavens; private post: Post; private lanes: Lanes; private arcs: Arcs; private policy: Arcs; private route: Arcs; ships: Vessels;
   private res = new Vector2(); private camPos = new Vector3(); private last = performance.now(); private raf = 0; private labels: Label[] = []; private countries: Country[] = []; private dirty = true; private lastCam = new Vector3(); private labelClock = 0;
   day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private slow = 0; private fast = 0; fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
   onFrame: (() => void) | null = null; labelsOn = true; private replayDay: number | null = null; private routeOf: unknown = null; private armed = false; private leaning = 0;
@@ -26,12 +28,13 @@ export class Globe {
   constructor(readonly canvas: HTMLCanvasElement, readonly root: HTMLElement, readonly w: World, n: number, calm: boolean, readonly hi: boolean) {
     this.gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); this.gl.setClearColor(0x000000); this.gl.info.autoReset = true; this.planet = new Planet(hi); this.post = new Post(this.gl, hi ? 4 : 2, hi ? 6 : 5); this.solids = new Solids(this.planet.u); this.marks = new Markers(w, this.planet.u); if (!hi) this.dpr = Math.min(this.dpr, 1.5);
     this.lanes = new Lanes(w, this.res, this.camPos); this.arcs = new Arcs(this.res); this.policy = new Arcs(this.res); this.route = new Arcs(this.res); this.ships = new Vessels(w, this.res, this.camPos, n, this.planet.u);
-    this.scene.add(this.planet.group, this.solids.group, this.marks.group, this.lanes.mesh, this.route.mesh, this.ships.mesh, this.ships.hulls.group, this.arcs.mesh, this.policy.mesh); this.ctl = new Controller(this.cam, canvas, calm); this.ctl.ground = (x, y) => this.ground(x, y);
+    this.ports = new Harbours(w, this.planet.u, hi ? 1 : 0.6); this.ships.berth = (p, k, len, a, b) => this.ports.berth(p, k, len, a, b);
+    this.heavens = new Heavens(this.planet.u); this.scene.add(this.heavens.group, this.planet.group, this.ports.group, this.solids.group, this.marks.group, this.lanes.mesh, this.route.mesh, this.ships.mesh, this.ships.hulls.group, this.arcs.mesh, this.policy.mesh); this.ctl = new Controller(this.cam, canvas, calm); this.ctl.ground = (x, y) => this.ground(x, y);
     this.ctl.onTap = (x, y) => this.onPick(this.pick(x, y)); this.ctl.onHover = (x, y) => this.hover(x, y);
     canvas.addEventListener('pointerleave', () => { this.setHover(255); this.onHover(null, 0, 0); });
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize(); this.makeLabels();
   }
-  async load(base: string) { await Promise.all([this.solids.load(base), this.planet.load(base, this.hi && this.gl.capabilities.maxTextureSize >= 8192, this.gl, (iso) => this.w.areaOf[iso] ?? this.w.R - 1, (l) => { this.countries = l; this.landLabels(); })]); }
+  async load(base: string) { await Promise.all([this.solids.load(base), this.ports.load(base), this.planet.load(base, this.hi && this.gl.capabilities.maxTextureSize >= 8192, this.gl, (iso) => this.w.areaOf[iso] ?? this.w.R - 1, (l) => { this.countries = l; this.landLabels(); })]); }
   start() { this.last = performance.now(); const f = () => { this.raf = requestAnimationFrame(f); this.frame(); }; f(); }
   dispose() { cancelAnimationFrame(this.raf); this.gl.dispose(); }
   setInset(l: number, r: number, t: number, b: number) { this.inset = { l, r, t, b }; this.resize(); }
@@ -138,9 +141,9 @@ export class Globe {
     if (this.rate > 0) { this.day += this.rate * dt; this.target += this.rate * dt; const e = this.target - this.day; this.day += e * Math.min(1, dt * 3); }
     const S = this.ships, ride = !!this.ctl.ride; S.update(this.day, now / 1000); this.ctl.update(Math.min(0.25, raw)); this.camPos.copy(this.cam.position); this.cam.updateMatrixWorld(); const alt = this.cam.position.length() - 1, u = this.planet.u;
     // the sun hangs off to one side, so relief always throws shade and the night side stays in view
-    const s = toXYZ(this.ctl.cur.lon - 52 + (this.sun - 0.5) * 240, 16, [0, 0, 0]); this.sunTo.set(s[0], s[1], s[2]); (u.uSun.value as Vector3).lerp(this.sunTo, Math.min(1, dt * 3)).normalize();
+    const s = toXYZ(this.ctl.cur.lon - (ride ? 60 : 52) + (this.sun - 0.5) * 240, 16, [0, 0, 0]); this.sunTo.set(s[0], s[1], s[2]); (u.uSun.value as Vector3).lerp(this.sunTo, Math.min(1, dt * 3)).normalize();
     this.leaning += ((ride ? 1 : Math.max(0, Math.min(1, (0.62 - alt) / 0.22))) - this.leaning) * Math.min(1, dt * 5); S.model = this.leaning; const px = (2 * Math.tan((this.cam.fov * Math.PI) / 360)) / this.canvas.clientHeight; S.len = Math.max(0.0011, alt * px * (alt > 0.12 ? 24 : 24 + (0.12 - alt) * 160)); if (ride) S.len = Math.min(S.len, 0.0024);
-    this.planet.update(dt, this.cam, this.ctl.cur.lon, this.ctl.cur.lat, alt); this.marks.update(dt); this.lanes.update(dt, alt); this.arcs.update(dt, now / 1000); this.policy.update(dt, now / 1000); this.drawRoute(); this.route.update(dt, now / 1000); this.route.mesh.visible = !ride; this.lanes.mesh.visible = !ride;
+    this.planet.update(dt, this.cam, this.ctl.cur.lon, this.ctl.cur.lat, alt); this.heavens.update(alt); S.mat.uniforms.uT.value = (now / 1000) % 2000; this.ports.update(dt, this.camPos, alt, S.len); this.marks.update(dt); this.lanes.update(dt, alt); this.arcs.update(dt, now / 1000); this.policy.update(dt, now / 1000); this.drawRoute(); this.route.update(dt, now / 1000); this.route.mesh.visible = !ride; this.lanes.mesh.visible = !ride;
     const m = S.mat.uniforms; m.uAlt.value = alt; m.uPx.value = px; m.uModel.value = S.model; m.uLen.value = S.len; this.lanes.mat.uniforms.uDim.value += ((ride ? 0.25 : this.selArcs() ? 0.45 : 1) - this.lanes.mat.uniforms.uDim.value) * Math.min(1, dt * 4);
     this.info = this.post.render(this.scene, this.cam, now / 1000); this.labelClock += dt; this.onFrame?.();
     if (this.dirty || (this.lastCam.distanceToSquared(this.camPos) > 1e-9 && this.labelClock > 0)) { this.placeLabels(); this.lastCam.copy(this.camPos); this.dirty = false; this.labelClock = 0; }

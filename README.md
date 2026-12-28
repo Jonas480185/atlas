@@ -2,11 +2,15 @@
 
 A live 3D model of world trade. Turn the globe, close a strait, and watch ships reroute, deliveries slow down and economies respond.
 
-![The Suez Canal closed: countries rise with the size of their loss](docs/suez-closed.webp)
+![Shipping lanes and ships across the Indian Ocean, with night falling over Asia](docs/globe.webp)
 
-| The Strait of Hormuz, shut | Riding along with a container ship |
+| Singapore, with ships alongside | Riding along with a container ship |
 |---|---|
-| ![A barrier across the strait with tankers queueing behind it](docs/hormuz.webp) | ![A container ship at sea, seen from close behind](docs/ride-along.webp) |
+| ![Cranes, container stacks and tanks on the quay, ships passing](docs/harbour.webp) | ![A container ship at sea under a cloudy sky](docs/ride-along.webp) |
+
+| The Suez Canal closed | The Strait of Hormuz, shut |
+|---|---|
+| ![Countries rise with the size of their loss](docs/suez-closed.webp) | ![A barrier across the strait with tankers queueing behind it](docs/hormuz.webp) |
 
 ## Run it
 
@@ -39,7 +43,7 @@ Add `?q=low` to the address for smaller textures and a smaller fleet, or `?q=hig
 - **Ride along** with a ship: click one, then "Ride along". Time slows down while you are aboard.
 - **Type a command**; press `/` to start. Examples: `close hormuz 95% 60 days`, `close shanghai 2 weeks`, `tariff us china 60%`, `embargo india china`, `cut taiwan electronics 50%`, `go rotterdam`.
 - **Read the result** in the figures along the top (click them for the full set), the running list of consequences, and the countries. A country rises with the size of its change: magenta for a loss, teal for a gain.
-- Drag to turn, scroll to zoom towards the pointer, right-drag to tilt, space to pause, Escape to go back. "View" holds clouds, sunlight and sound, which is off at the start.
+- Drag to turn, scroll to zoom towards the pointer, right-drag to tilt, space to pause, Escape to go back. "View" holds clouds, sunlight, sound (off at the start) and six places worth a visit. H hides the controls, for screenshots.
 
 ## How it works
 
@@ -54,7 +58,10 @@ open data  ─►  baked binaries ─►  routing ─► freight ─► economy 
 - **Economy.** A daily input-output model of 92 economies and 14 sectors with stocks, rationing, supplier switching, tariffs and price pass-through.
 - **Fleet.** About 4,200 markers sail real flows, each standing for several ships. The worker only announces departures and course changes. Positions are a function of the clock, so no positions are streamed between threads.
 - **Rendering.** About a dozen draw calls. Land and sea are a cube-sphere quadtree that refines towards the camera and is displaced by real height and depth data. Thirteen straits and harbours load a sharper patch on approach. Output goes through HDR bloom and tone mapping, and resolution drops when frames run long.
+- **Harbours and cities.** Close to the ground, 209 ports and 994 cities are built from three instanced shapes. Only what is near the camera is generated, and always the same way.
 - **Time travel.** Every action is logged. The model runs on a fixed quarter-day grid, so replaying the log rebuilds any earlier day exactly; a test checks this.
+
+What is drawn, not measured: the position and direction of each quay come from the coastline and city size from population, but cranes, stacks, buildings, street grids, fields, waves, lightning and the northern lights are generated. The moon's place in the sky is chosen for looks. Harbours and buildings share the ships' oversized scale.
 
 What is not to scale: mountains are exaggerated about 4 to 16 times and the sea floor 1.5 to 7 times, ships are drawn far larger than life, and the Suez and Panama canals are widened to about 5 km so that ships fit in them. The clouds are a composite of seven days in spring 2024, not live weather.
 
@@ -75,6 +82,10 @@ The baseline is measured. The response to an event is a model: read it for mecha
 
 Atlas understates price spikes, and output effects have not been checked against observed GDP.
 
+## Put it online
+
+`npm run build` makes a static site. Set `SITE_URL` when building, for example `SITE_URL=https://example.com/atlas/ npm run build`, so that shared links show the preview image.
+
 ## Data
 
 | Source | Used for | Terms |
@@ -83,11 +94,11 @@ Atlas understates price spikes, and output effects have not been checked against
 | [CEPII BACI](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37) V202501, year 2023 | Tonnes traded | Etalab open licence |
 | [IMF PortWatch](https://portwatch.imf.org), 2019 to November 2026 | Ports and observed passage traffic | IMF terms |
 | [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/) 2004 and [GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api) VIIRS mosaics, March and April 2024 | Satellite colour, close-ups, clouds | Free with credit |
-| [Natural Earth](https://www.naturalearthdata.com) 1:10m and 1:50m | Coasts, borders, names | Public domain |
+| [Natural Earth](https://www.naturalearthdata.com) 1:10m and 1:50m | Coasts, borders, names, city populations | Public domain |
 | [NASA Black Marble](https://science.nasa.gov/earth/earth-observatory/) 2016 | City lights | Free with credit |
 | [Mapzen terrain tiles](https://registry.opendata.aws/terrain-tiles/) (SRTM, GMTED, ETOPO1) | Relief and sea depth | Attribution |
 | [World Bank](https://data.worldbank.org) | Population | CC BY 4.0 |
 
 Borders and names follow Natural Earth and imply no position on any dispute.
 
-The baked files in `public/` come from `pipeline/`. To rebuild them you need about 1.2 GB of disk, Python 3 and `numpy pandas numba scipy shapely pillow rdata`. Run `fetch.sh` and `fetch_imagery.sh`, then `network.py`, `economy.py`, `textures.py` and `imagery.py`, all from inside `pipeline/`. Each Python step was run to produce the committed files; `fetch.sh` collects the individual downloads into one script and has not been run from start to finish.
+The baked files in `public/` come from `pipeline/`. To rebuild them you need about 1.2 GB of disk, Python 3 and `numpy pandas numba scipy shapely pillow rdata`. Run `fetch.sh` and `fetch_imagery.sh`, then `network.py`, `economy.py`, `textures.py`, `imagery.py` and `places.py`, all from inside `pipeline/`. Each Python step was run to produce the committed files; `fetch.sh` collects the individual downloads into one script and has not been run from start to finish.

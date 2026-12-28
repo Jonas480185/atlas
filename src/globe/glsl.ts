@@ -22,7 +22,7 @@ float coastAt(vec2 uv){ float s=textureLod(uCoast,uv,0.).r-.502; vec2 q=inPatch(
 float heightAt(vec2 uv){
   float m=metres(textureLod(uRelief,uv,0.).r), s=textureLod(uCoast,uv,0.).r-.502; vec2 q=inPatch(uv); float k=patchK(q);
   if(k>0.){ m=mix(m,metres(plane(q,2.)),k); s=mix(s,(plane(q,3.)-.502)*.6,k); }
-  float r=6371000.; return s>0.?max(m,0.)*uEx/r*smoothstep(.0,.3,s)+.0002*smoothstep(0.,.1,s):min(m,-4.)*uEx*.42/r*smoothstep(0.,.3,-s)-.0004*smoothstep(0.,.15,-s); }
+  float r=6371000., far=smoothstep(.02,.35,uAlt), b=.00017*(1.-far); /* close up the sea floor rises, so that small islands sit where their shore is */ return s>0.?max(m,0.)*uEx/r*smoothstep(.0,.3,s)+.00027*max(smoothstep(0.,.05,s),b/.00027):b+(min(m,-4.)*uEx*.42/r*smoothstep(0.,.3,-s)-.0004*smoothstep(0.,.15,-s))*mix(.12,1.,far); }
 float ring(vec3 n){ float a=0.; for(int i=0;i<4;i++){ if(uWave[i].w<0.) continue; float d=acos(clamp(dot(n,uWave[i].xyz),-1.,1.)), t=uWave[i].w, r=t*.30; a+=exp(-sq((d-r)/(.012+t*.012)))*exp(-t*.75)+.35*exp(-sq((d-r*.72)/(.02+t*.01)))*exp(-t*1.1); } return a; }
 float cloudAt(vec2 uv){ float c=texture2D(uClouds,uv+vec2(uCloudT,0.)).r; return c*c*(1.9-.9*c); }
 `;
