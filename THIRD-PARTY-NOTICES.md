@@ -1,6 +1,6 @@
 # Third-party software
 
-The built app contains the packages below. The simulation, the renderer and the interface are Atlas's own code, under the [MIT licence](LICENSE). Data sources and their terms are listed in the [README](README.md#data-and-credits).
+The built app contains the packages below. The simulation, the renderer and the interface are Atlas's own code, under the [MIT licence](LICENSE). Data sources and their terms are listed in the [README](README.md#daten-und-quellen).
 
 | Package | Licence |
 |---|---|
