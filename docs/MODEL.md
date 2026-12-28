@@ -40,7 +40,7 @@ This is an adaptive input-output model in the tradition of Hallegatte's ARIO, wi
 `npm run backtest` replays three disruptions and writes the table shown in the app.
 
 - **Red Sea 2024.** The diverted share (55%) is an input, so matching Suez traffic is not evidence. Traffic round the Cape (1.85 against 1.81) is.
-- **Suez grounding 2021.** The queue of 442 ships is an outcome of the routing and fleet model. It is slightly above the observed range.
+- **Suez grounding 2021.** The queue is an outcome of the routing and fleet model, not an input. Ships are a random sample, so single runs scatter between about 400 and 560; the backtest reports the mean of twelve starting days, 480 ± 47 (standard deviation). That is 15 to 30% above the observed 370 to 420, and it has not been tuned away.
 - **Hormuz 2026.** The energy exponent was tuned to Brent in month 1, so month 1 is in-sample. Month 2 is too low (1.43 against 1.65).
 - **Container rates** peak at 1.62× against roughly 2 to 3.5× in spot indices.
 

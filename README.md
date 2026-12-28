@@ -69,7 +69,7 @@ The baseline is measured. The response to an event is a model: read it for mecha
 | Red Sea 2024, Suez traffic, × normal | 0.53 | 0.53 (the share diverting is an input) |
 | Red Sea 2024, Cape traffic, × normal | 1.85 | 1.81 |
 | Red Sea 2024, peak container rate, × normal | 1.62 | about 2 to 3.5 |
-| Suez grounding 2021, ships queued | 442 | about 370 to 420 |
+| Suez grounding 2021, ships queued, mean of 12 runs | 480 ± 47 | about 370 to 420 |
 | Hormuz 2026, energy price month 1, × normal | 1.36 | 1.45 (used for tuning) |
 | Hormuz 2026, energy price month 2, × normal | 1.43 | 1.65 |
 

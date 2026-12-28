@@ -15,8 +15,8 @@
   "observed": "2 to 3.5"
  },
  {
-  "check": "Suez grounding 2021, ships queued",
-  "simulated": "442",
+  "check": "Suez grounding 2021, ships queued, 12 runs",
+  "simulated": "480 ± 47",
   "observed": "370 to 420"
  },
  {
