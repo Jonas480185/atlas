@@ -1,0 +1,47 @@
+import { useEffect, useRef } from 'react';
+import { CommandBar } from './CommandBar';
+import { Dials } from './Dials';
+import { Events } from './Events';
+import { Banner, Caption, Feed, Readouts } from './Hud';
+import { Inspector } from './Inspector';
+import { Model } from './Model';
+import { Hover, MapKey } from './MapKey';
+import { arm, bare, boot, endStory, getGlobe, leave, live, select, setPlaying, useAtlas } from './store';
+import { Timeline } from './Timeline';
+import { Tools, ViewMenu } from './Tools';
+import { WorldPanel } from './WorldPanel';
+
+export function App() {
+  const canvas = useRef<HTMLCanvasElement>(null), labels = useRef<HTMLDivElement>(null), started = useRef(false), { status, step, error, sel, model, toast, drawer, caption, tool, riding, intro, bare: hidden } = useAtlas();
+  useEffect(() => { if (!started.current) { started.current = true; void boot(canvas.current!, labels.current!); } }, []);
+  useEffect(() => { const fit = () => { const m = innerWidth < 860, o = drawer && !caption; getGlobe()?.setInset(m || caption ? 0 : 96, !m && o ? 372 : 0, m ? 96 : 40, caption ? innerHeight * 0.2 : m ? (o ? innerHeight * 0.46 : 150) : 78); }; fit(); addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, [status, drawer, caption]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement, s = useAtlas.getState(); if (/INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
+      if (e.key === ' ' && t.tagName !== 'BUTTON') { e.preventDefault(); setPlaying(!s.playing); } else if (e.key === '/') { e.preventDefault(); document.querySelector<HTMLInputElement>('.cmd input')?.focus(); }
+      else if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey) bare(!s.bare);
+      else if (e.key === 'Escape') { if (s.bare) bare(false); else if (s.caption) endStory(); else if (s.model) useAtlas.setState({ model: false }); else if (s.tool) arm(null); else if (s.tray) useAtlas.setState({ tray: false }); else if (s.riding) leave(); else if (s.review != null) live(); else { select(null); useAtlas.setState({ drawer: false }); } }
+    }; addEventListener('keydown', key); return () => removeEventListener('keydown', key);
+  }, []);
+  const ready = status === 'ready';
+  return (
+    <main className={`${ready ? 'ready' : ''} ${caption ? 'cinema' : ''} ${drawer ? 'open' : ''} ${tool ? 'placing' : ''} ${riding ? 'riding' : ''} ${intro ? 'intro' : ''} ${hidden ? 'bare' : ''}`}>
+      <canvas ref={canvas} tabIndex={0} aria-label="Globe. Drag to turn, scroll to zoom, right-drag to tilt, arrow keys to move, plus and minus to zoom." />
+      <div className="labels" ref={labels} />
+      {ready && <>
+        <Dials />
+        <div className="chrome">
+          <header><h1>Atlas</h1><CommandBar /><Readouts /><div className="links"><ViewMenu /><button className="text" onClick={() => useAtlas.setState({ model: true })}>How it works</button></div></header>
+          <Tools /><Feed /><MapKey />
+          {drawer && <aside aria-label={sel ? 'Selection' : 'World'}><button className="close text" onClick={() => { select(null); useAtlas.setState({ drawer: false }); }}>Close</button>{sel ? <Inspector sel={sel} /> : <><WorldPanel /><Events /></>}</aside>}
+          <Timeline /><Banner />
+        </div>
+        <Hover /><Caption />{intro && <div className="title"><h1>Atlas</h1><p>35,000 trade flows, live. Close a strait and watch the world adapt.</p></div>}
+        {hidden && <button className="back solid" onClick={() => bare(false)}>Show controls</button>}
+        <div className={`toast ${toast ? 'on' : ''}`} role="status">{toast}</div>
+      </>}
+      {model && <Model />}
+      {!ready && <div className="load"><h1>Atlas</h1>{status === 'error' ? <><p role="alert">{error}</p><button className="solid" onClick={() => location.reload()}>Reload</button></> : <><p role="status">{step}</p><i /></>}</div>}
+    </main>
+  );
+}
