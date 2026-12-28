@@ -19,6 +19,7 @@ export function Model() {
         <tr><td><a href="https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37" target="_blank" rel="noreferrer">CEPII BACI</a>, 2023</td><td>Tonnes traded between countries</td></tr>
         <tr><td><a href="https://portwatch.imf.org" target="_blank" rel="noreferrer">IMF PortWatch</a>, 2019 to 2026</td><td>Ports, their size, and observed traffic at the straits</td></tr>
         <tr><td>Natural Earth, NASA Blue Marble, Black Marble and VIIRS, Mapzen terrain tiles</td><td>Coasts, satellite colour, city lights, clouds, land relief and sea depth</td></tr><tr><td>World Bank</td><td>Population</td></tr></tbody></table>
+      <p className="hint">All of these were aggregated or converted for Atlas. The full list with terms is in the project's README. {import.meta.env.PROD && <a href="./licences.txt" target="_blank" rel="noreferrer">Software licences</a>}</p>
       <h3>Tested against real disruptions</h3>
       <table><thead><tr><th /><th>Atlas</th><th>Observed</th></tr></thead><tbody>
         {validation.map((v) => <tr key={v.check}><td>{v.check}</td><td>{v.simulated}</td><td>{v.observed}</td></tr>)}</tbody></table>

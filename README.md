@@ -1,71 +1,80 @@
-# Atlas
+<div align="center">
 
-A live 3D model of world trade. Turn the globe, close a strait, and watch ships reroute, deliveries slow down and economies respond.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/wordmark-dark.png">
+  <img src="docs/media/wordmark-light.png" alt="Atlas" height="72">
+</picture>
 
-![Shipping lanes and ships across the Indian Ocean, with night falling over Asia](docs/globe.webp)
+### Close a strait. Watch the world economy react.
 
-| Singapore, with ships alongside | Riding along with a container ship |
+A 3D model of world trade that runs entirely in your browser.
+
+[![CI](https://github.com/Jonas480185/atlas/actions/workflows/ci.yml/badge.svg)](https://github.com/Jonas480185/atlas/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-2f7d88)](LICENSE)
+
+**[Open Atlas](https://jonas480185.github.io/atlas/)** · [Try this first](#try-this-first) · [How it works](#how-it-works) · [How far to trust it](#how-far-to-trust-it) · [Run it locally](#run-it-locally)
+
+<a href="https://jonas480185.github.io/atlas/"><img src="docs/media/suez.webp" width="100%" alt="Animation: the Suez Canal is closed, ships turn round the Cape of Good Hope and countries rise with the size of their loss"></a>
+
+</div>
+
+Drop an event on the globe and ships at sea change course. Freight gets dearer, stocks run down, factories slow, prices move. Atlas follows this through 35,430 cargo flows, 92 economies and 14 industries. The starting point is open trade data.
+
+| Singapore, with ships alongside | Aboard a container ship |
 |---|---|
 | ![Cranes, container stacks and tanks on the quay, ships passing](docs/harbour.webp) | ![A container ship at sea under a cloudy sky](docs/ride-along.webp) |
+| **The Strait of Hormuz, shut** | **Three months without Suez** |
+| ![A barrier across the strait with tankers queueing behind it](docs/hormuz.webp) | ![Countries rise with the size of their loss](docs/suez-closed.webp) |
 
-| The Suez Canal closed | The Strait of Hormuz, shut |
+All pictures show the running app. No account, no tracking, no server: the page loads its own files and nothing else.
+
+## Try this first
+
+1. **Close Suez.** Drag "Close a strait" onto the canal, then turn the ring to choose how much of the traffic stops.
+2. **Ride along.** Click a ship and choose "Ride along".
+3. **Go back in time.** Drag along the timeline. "Change history from here" lets you take another path.
+4. **Type it.** Press `/` and enter `close hormuz 95% 60 days`, `tariff us china 60%` or `cut taiwan electronics 50%`.
+5. **Sit back.** Under "Scenarios", the story of Suez explains itself in about 70 seconds.
+
+<details>
+<summary>All controls</summary>
+
+| Action | Input |
 |---|---|
-| ![Countries rise with the size of their loss](docs/suez-closed.webp) | ![A barrier across the strait with tankers queueing behind it](docs/hormuz.webp) |
+| Turn, zoom, tilt | Drag, scroll, right-drag |
+| Place an event | Drag a token onto the globe, or click the token and then the target. A tariff needs two countries: who raises it, then who it hits |
+| Change its strength | Turn the ring, or use the arrow keys when it has focus. Delete ends the event |
+| Pause | Space |
+| Command line | `/` |
+| Hide the controls for a screenshot | H |
+| Go back | Escape |
+| Clouds, sunlight, sound, six places worth a visit | "View" |
 
-## Run it
+Events combine. A country rises with the size of its change: magenta for a loss, teal for a gain. Click the figures along the top for the full set.
 
-You need Node 22.12 or newer and a browser with WebGL 2. All data is in the repository, so nothing is downloaded at run time.
+</details>
 
-```bash
-npm install
-```
-
-```bash
-npm run dev
-```
-
-Then open the address it prints. `npm run build` writes a static site to `dist/`, which any web server can host, including from a subfolder.
-
-| Command | What it does |
-|---|---|
-| `npm test` | Runs the network, simulation and command tests |
-| `npm run backtest` | Replays real disruptions and updates the comparison shown in the app |
-| `npm run typecheck` | Checks types only |
-
-Add `?q=low` to the address for smaller textures and a smaller fleet, or `?q=high` to force full quality. Phones and low-memory devices get the low setting on their own.
-
-## Use it
-
-- **Drag an event onto the globe.** Take a token from the left edge and drop it on a strait, port or country. Clicking the token and then the target works too. A tariff needs two countries: who raises it, then who it hits.
-- **Turn the ring** that appears at the event to change its strength. Arrow keys work when it has focus, Delete ends the event. Events combine.
-- **Pick a scenario**, or start **the story of Suez**, a guided sequence of about 70 seconds whose figures come from the running model.
-- **Go back in time** by dragging along the timeline. Ships, colours and figures return to that day. "Change history from here" drops what came after and runs on.
-- **Ride along** with a ship: click one, then "Ride along". Time slows down while you are aboard.
-- **Type a command**; press `/` to start. Examples: `close hormuz 95% 60 days`, `close shanghai 2 weeks`, `tariff us china 60%`, `embargo india china`, `cut taiwan electronics 50%`, `go rotterdam`.
-- **Read the result** in the figures along the top (click them for the full set), the running list of consequences, and the countries. A country rises with the size of its change: magenta for a loss, teal for a gain.
-- Drag to turn, scroll to zoom towards the pointer, right-drag to tilt, space to pause, Escape to go back. "View" holds clouds, sunlight, sound (off at the start) and six places worth a visit. H hides the controls, for screenshots.
+Works best on a computer with graphics acceleration and WebGL 2. Phones and low-memory devices get smaller textures and fewer ships. Add `?q=low` or `?q=high` to the address to choose yourself.
 
 ## How it works
 
+```mermaid
+flowchart LR
+  data["Open data<br/>trade, ports, satellite, relief"] -->|prepared once in Python| sim
+  subgraph sim["Simulation, in a Web Worker"]
+    routes["Ship routes"] --> freight["Freight rates"] --> economy["Stocks, output, prices"]
+  end
+  sim --> globe["Globe in three.js"]
+  sim --> panels["Panels in React"]
+  panels -->|your events| sim
 ```
-pipeline/ (Python, run once)      src/sim/ (Web Worker)              src/globe/, src/ui/ (main thread)
-open data  ─►  baked binaries ─►  routing ─► freight ─► economy  ─►  three.js scene, React panels
-                                     └──────► fleet (voyages) ────►  ship positions from the clock
-```
 
-- **Sea network.** Great-circle legs between coastal turning points, ports and surveyed channels, 1,700 nodes in all. Seventeen passages are gates that tag every leg crossing them.
-- **Routing.** Each of 35,430 cargo flows takes its cheapest route, by vessel type. When a passage shuts, waiting competes with the detour. A short blockage makes ships queue; a long one sends them round.
-- **Economy.** A daily input-output model of 92 economies and 14 sectors with stocks, rationing, supplier switching, tariffs and price pass-through.
-- **Fleet.** About 4,200 markers sail real flows, each standing for several ships. The worker only announces departures and course changes. Positions are a function of the clock, so no positions are streamed between threads.
-- **Rendering.** About a dozen draw calls. Land and sea are a cube-sphere quadtree that refines towards the camera and is displaced by real height and depth data. Thirteen straits and harbours load a sharper patch on approach. Output goes through HDR bloom and tone mapping, and resolution drops when frames run long.
-- **Harbours and cities.** Close to the ground, 209 ports and 994 cities are built from three instanced shapes. Only what is near the camera is generated, and always the same way.
-- **Time travel.** Every action is logged. The model runs on a fixed quarter-day grid, so replaying the log rebuilds any earlier day exactly; a test checks this.
+- **Every cargo flow weighs waiting against going round.** Short closures make a queue, long ones a detour. Ships already at sea turn off from where they are.
+- **The past is replayed, not recorded.** Actions are logged and the model runs on a fixed quarter-day grid, so any earlier day can be rebuilt exactly. [A test checks this.](tests/)
+- **The planet is real geometry.** Land and sea are displaced by height and depth data and refine towards the camera. Close up, 209 ports and 994 cities are built from three shapes.
+- **Nothing is streamed.** The worker announces departures and course changes. Each ship's position follows from the clock.
 
-What is drawn, not measured: the position and direction of each quay come from the coastline and city size from population, but cranes, stacks, buildings, street grids, fields, waves, lightning and the northern lights are generated. The moon's place in the sky is chosen for looks. Harbours and buildings share the ships' oversized scale.
-
-What is not to scale: mountains are exaggerated about 4 to 16 times and the sea floor 1.5 to 7 times, ships are drawn far larger than life, and the Suez and Panama canals are widened to about 5 km so that ships fit in them. The clouds are a composite of seven days in spring 2024, not live weather.
-
-The equations, assumptions and known weaknesses are in [docs/MODEL.md](docs/MODEL.md). Every behavioural constant is in [`src/sim/params.ts`](src/sim/params.ts), and the app shows the main ones under "How it works".
+More in [Architecture](docs/ARCHITECTURE.md) and [The model](docs/MODEL.md), with every equation and assumption. All constants sit in [`src/sim/params.ts`](src/sim/params.ts).
 
 ## How far to trust it
 
@@ -80,25 +89,56 @@ The baseline is measured. The response to an event is a model: read it for mecha
 | Hormuz 2026, energy price month 1, × normal | 1.36 | 1.45 (used for tuning) |
 | Hormuz 2026, energy price month 2, × normal | 1.43 | 1.65 |
 
-Atlas understates price spikes, and output effects have not been checked against observed GDP.
+**Limits**
 
-## Put it online
+- Atlas understates price spikes, and output effects have not been checked against observed GDP.
+- Governments, central banks and exchange rates do not react.
+- Ships, harbours and canals are drawn far larger than life, and mountains are exaggerated. Cranes, buildings and waves are generated. [What is drawn and what is measured](docs/ARCHITECTURE.md#drawn-not-measured)
+- Frame rate has only been measured with software rendering, not on a range of graphics cards.
 
-`npm run build` makes a static site. Set `SITE_URL` when building, for example `SITE_URL=https://example.com/atlas/ npm run build`, so that shared links show the preview image.
+## Run it locally
 
-## Data
+You need Node 22.12 or newer. All data is in the repository.
+
+```bash
+git clone https://github.com/Jonas480185/atlas.git
+cd atlas
+npm ci
+npm run dev
+```
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Checks types and writes a static site to `dist/`, which any web server can host, also from a subfolder |
+| `npm run preview` | Serves that build locally |
+| `npm test` | Tests the sea network, the simulation, commands, harbours and the security rules |
+| `npm run backtest` | Replays the real disruptions above |
+
+Every change to `main` is tested, built and published by [GitHub Actions](.github/workflows/ci.yml). To host a copy elsewhere, set `SITE_URL` to its address when building, so that shared links show a preview image.
+
+## Security
+
+The build ships a strict Content Security Policy, stores nothing in the browser and contacts no other host. Dependencies are locked and audited on every pull request. Details and how to report a problem: [SECURITY.md](SECURITY.md).
+
+## Data and credits
+
+All sources were aggregated, resampled or converted for Atlas.
 
 | Source | Used for | Terms |
 |---|---|---|
 | [OECD ICIO](https://www.oecd.org/en/data/datasets/inter-country-input-output-tables.html), 2026 edition, year 2023, via [Zenodo 25008797](https://zenodo.org/records/25008797) (L. B. Bhusal) | Who buys what from whom | CC BY 4.0; OECD terms |
-| [CEPII BACI](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37) V202501, year 2023 | Tonnes traded | Etalab open licence |
-| [IMF PortWatch](https://portwatch.imf.org), 2019 to November 2026 | Ports and observed passage traffic | IMF terms |
+| [CEPII BACI](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37) V202501, year 2023 (Gaulier and Zignago, 2010) | Tonnes traded | Etalab Open Licence 2.0 |
+| Source: International Monetary Fund, [PortWatch](https://portwatch.imf.org), 2019 to November 2026 | Ports and observed passage traffic | [IMF terms for statistical data](https://www.imf.org/en/about/copyright-and-terms) |
 | [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/) 2004 and [GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api) VIIRS mosaics, March and April 2024 | Satellite colour, close-ups, clouds | Free with credit |
-| [Natural Earth](https://www.naturalearthdata.com) 1:10m and 1:50m | Coasts, borders, names, city populations | Public domain |
 | [NASA Black Marble](https://science.nasa.gov/earth/earth-observatory/) 2016 | City lights | Free with credit |
+| [Natural Earth](https://www.naturalearthdata.com) 1:10m and 1:50m | Coasts, borders, names, city populations | Public domain |
 | [Mapzen terrain tiles](https://registry.opendata.aws/terrain-tiles/) (SRTM, GMTED, ETOPO1) | Relief and sea depth | Attribution |
 | [World Bank](https://data.worldbank.org) | Population | CC BY 4.0 |
 
-Borders and names follow Natural Earth and imply no position on any dispute.
+Borders and names follow Natural Earth and imply no position on any dispute. The code is under the [MIT licence](LICENSE). The data in `public/` stays under the terms above, so check the IMF terms before any commercial use. [Third-party software](THIRD-PARTY-NOTICES.md)
 
-The baked files in `public/` come from `pipeline/`. To rebuild them you need about 1.2 GB of disk, Python 3 and `numpy pandas numba scipy shapely pillow rdata`. Run `fetch.sh` and `fetch_imagery.sh`, then `network.py`, `economy.py`, `textures.py`, `imagery.py` and `places.py`, all from inside `pipeline/`. Each Python step was run to produce the committed files; `fetch.sh` collects the individual downloads into one script and has not been run from start to finish.
+---
+
+<div align="center">
+Built by <a href="https://github.com/Jonas480185">Jonas Lunkwitz</a>
+</div>
