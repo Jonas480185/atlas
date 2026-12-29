@@ -8,7 +8,7 @@ export interface Ride { at: () => { p: Vector3; d: Vector3 } | null; yaw: number
 /** Geographic orbit camera: drags stick to the surface, zoom follows the pointer and leans in near the ground. */
 export class Controller {
   cur: View = { lon: 5, lat: 8, dist: 5.8, tilt: 0, heading: 0 }; to: View = { lon: 42, lat: 20, dist: 3.15, tilt: 0, heading: 0 }; ride: Ride | null = null;
-  private flight: { a: View; b: View; t: number; dur: number } | null = null; private own = false; private from = new Vector3(); private look = new Vector3(); private upv = new Vector3();
+  private flight: { a: View; b: View; t: number; dur: number; arrive?: () => void } | null = null; private own = false; private from = new Vector3(); private look = new Vector3(); private upv = new Vector3();
   private pts = new Map<number, { x: number; y: number }>(); private pinch = 0; private vx = 0; private vy = 0; moved = 0; idle = 0; drift = true; spin = 0;
   onTap: (x: number, y: number) => void = () => {}; onHover: (x: number, y: number) => void = () => {}; onTouch: () => void = () => {}; ground: (x: number, y: number) => [number, number] | null = () => null;
   constructor(readonly cam: PerspectiveCamera, readonly el: HTMLElement, readonly calm: boolean) {
@@ -30,7 +30,10 @@ export class Controller {
       if (k) { if (this.ride) { this.ride.yaw += k[0] * 0.004; this.ride.pitch = clamp(this.ride.pitch + k[1] * 0.004, 0.06, 1.45); } else this.pan(k[0], k[1]); this.touch(); e.preventDefault(); } else if (e.key === '+' || e.key === '=') { this.touch(); this.zoom(0.8); } else if (e.key === '-') { this.touch(); this.zoom(1.25); }
     });
   }
-  private touch() { this.flight = null; this.idle = 0; this.drift = false; this.spin = 0; this.onTouch(); }
+  cancelFlight() {
+    if (this.flight) { this.to = { ...this.cur }; this.flight = null; }
+  }
+  private touch() { this.cancelFlight(); this.idle = 0; this.drift = false; this.spin = 0; this.onTouch(); }
   private maxTilt() { return clamp(1.32 - (this.to.dist - 1) * 0.42, 0.12, 1.3); }
   lean(dist: number) { return clamp((2.9 - dist) * 0.42, 0, 0.92); }
   private perPx() { return (((this.to.dist - 1) * 2 * Math.tan((this.cam.fov * D) / 2)) / this.el.clientHeight / D) * clamp(1.05 - (this.to.dist - 1) * 0.12, 0.5, 1); }
@@ -43,21 +46,22 @@ export class Controller {
     if (g) { const k = clamp(1 - (d - 1) / (this.to.dist - 1), -0.35, 0.35), dl = ((((g[0] - this.cur.lon) % 360) + 540) % 360) - 180; if (Math.abs(dl) < 60) { this.to.lon += dl * k; this.to.lat = clamp(this.to.lat + (g[1] - this.cur.lat) * k, -78, 80); } }
     this.to.dist = d; this.to.tilt = this.own ? Math.min(this.to.tilt, this.maxTilt()) : this.lean(d); if (d > 3) { this.own = false; this.to.heading = Math.round(this.to.heading / 360) * 360; }
   }
-  fly(v: Partial<View>, dur = 2) {
+  fly(v: Partial<View>, dur = 2, arrive?: () => void) {
     this.board(null); const a = { ...this.cur }, b = { ...this.to, tilt: this.lean(v.dist ?? this.to.dist), heading: 0, ...v }; b.lon = a.lon + ((((b.lon - a.lon) % 360) + 540) % 360) - 180; this.drift = false; this.own = v.tilt != null; this.vx = this.vy = 0;
-    if (this.calm) { this.cur = { ...b }; this.to = { ...b }; return; } this.flight = { a, b, t: 0, dur }; this.to = { ...b };
+    if (this.calm || dur <= 0) { this.flight = null; this.cur = { ...b }; this.to = { ...b }; this.place(); arrive?.(); return; }
+    this.flight = { a, b, t: 0, dur, arrive }; this.to = { ...b };
   }
   /** follow a moving ship; null steps off and keeps the place */
   board(at: Ride['at'] | null) {
     if (!at) { if (this.ride) { const s = this.ride.at(); if (s) { const p = s.p; this.cur = { lon: Math.atan2(p.x, p.z) / D, lat: Math.asin(clamp(p.y / p.length(), -1, 1)) / D, dist: 1.05, tilt: 0.9, heading: 0 }; this.to = { ...this.cur, dist: 1.16 }; this.own = false; this.to.tilt = this.lean(1.16); } } this.ride = null; return; }
-    this.from.copy(this.cam.position); this.flight = null; this.ride = { at, yaw: 0.72, pitch: 0.27, r: 0.0047, t: this.calm ? 1 : 0 };
+    this.from.copy(this.cam.position); this.flight = null; this.ride = { at, yaw: 0.97, pitch: 0.175, r: this.cam.aspect < 0.85 ? 0.0032 : 0.0026, t: this.calm ? 1 : 0 };
   }
   update(dt: number) {
     this.idle += dt; if (this.ride && this.chase(dt)) return;
     if (this.flight) {
       const f = this.flight; f.t = Math.min(1, f.t + dt / f.dur); const e = ease(f.t), span = Math.min(1, Math.hypot(f.b.lon - f.a.lon, f.b.lat - f.a.lat) / 90), L = (x: number, y: number) => x + (y - x) * e;
       this.cur = { lon: L(f.a.lon, f.b.lon), lat: L(f.a.lat, f.b.lat), tilt: L(f.a.tilt, f.b.tilt), heading: L(f.a.heading, f.b.heading), dist: 1 + Math.exp(L(Math.log(f.a.dist - 1), Math.log(f.b.dist - 1))) + Math.sin(Math.PI * e) * span * 0.55 };
-      if (f.t >= 1) this.flight = null;
+      if (f.t >= 1) { this.flight = null; this.place(); f.arrive?.(); return; }
     } else {
       if (!this.pts.size && (Math.abs(this.vx) > 0.2 || Math.abs(this.vy) > 0.2)) { this.pan(this.vx, this.vy); const q = Math.exp(-dt * 5); this.vx *= q; this.vy *= q; }
       if (!this.calm) { if (this.drift) this.to.lon += dt * 0.9; this.to.heading += this.spin * dt; }

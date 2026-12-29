@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as PE } from 'react';
 import type { Target, Tool } from '../globe/Globe';
 import { SCENARIOS } from './scenarios';
+import { closeSuez } from './suez';
 import { playStory } from './story';
 import { addEvents, arm, dropAt, getGlobe, look, select, TOOLS, useAtlas, bare, SIGHTS } from './store';
 
@@ -25,10 +26,13 @@ export function Tools() {
 }
 const THUMB: Record<string, string> = { suez: 'suez', evergiven: 'suez', redsea: 'mandeb', hormuz: 'hormuz', panama: 'panama', malacca: 'malacca', taiwan: 'taiwan', tariff: 'losangeles', lockdown: 'shanghai' };
 function Tray() {
-  const { world: w, snap } = useAtlas(), live = new Set(snap!.events.map((e) => e.label)), base = import.meta.env.BASE_URL, ref = useRef<HTMLDivElement>(null); useEffect(() => { ref.current?.querySelector('button')?.focus({ preventScroll: true }); }, []);
+  const { world: w, snap, review, busy } = useAtlas(), live = new Set(snap!.events.map((e) => e.label)), base = import.meta.env.BASE_URL, ref = useRef<HTMLDivElement>(null); useEffect(() => { ref.current?.querySelector('button')?.focus({ preventScroll: true }); }, []);
   return (<section className="tray" aria-label="Scenarios" ref={ref} onWheel={(e) => { if (e.deltaY && ref.current) ref.current.scrollLeft += e.deltaY; }}>
     <button className="card story" onClick={() => void playStory()}><strong>Watch the story of Suez</strong><span>70 seconds, driven by the live model. Starts the run over.</span></button>
-    {SCENARIOS.map((s) => { const ev = s.events(w!), on = ev.every((e) => live.has(e.label)); return <button key={s.id} className="card" disabled={on} style={{ backgroundImage: `linear-gradient(transparent 30%, rgba(2,10,16,.92)), url(${base}textures/close/${THUMB[s.id]}.webp)` }} onClick={() => { useAtlas.setState({ tray: false }); select(null); getGlobe()?.ctl.fly(s.view, 2.6); addEvents(ev); }}><strong>{s.name}</strong><span>{on ? 'In force' : s.note}</span></button>; })}
+    {SCENARIOS.map((s) => { const ev = s.events(w!), on = ev.every((e) => live.has(e.label)) || (s.id === 'suez' && snap!.events.some(e => e.passage === ev[0].passage));
+      return <button key={s.id} className="card" disabled={on || busy} style={{ backgroundImage: `linear-gradient(transparent 30%, rgba(2,10,16,.92)), url(${base}textures/close/${THUMB[s.id]}.webp)` }} onClick={() => {
+      if (s.id === 'suez' && review == null) { closeSuez(); return; }
+      useAtlas.setState({ tray: false }); select(null); getGlobe()?.ctl.fly(s.view, 2.6); addEvents(ev); }}><strong>{s.name}</strong><span>{on ? 'In force' : s.note}</span></button>; })}
   </section>);
 }
 export function ViewMenu() {

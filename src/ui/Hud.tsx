@@ -6,8 +6,8 @@ const spark = (h: Sample[], k: keyof Sample, base: number, pad: number) => { con
 const TOP: { k: keyof Sample; n: string; f: (v: number) => string; b: number; p: number; bad: number }[] = [{ k: 'gdp', n: 'World output', f: (v) => fmt.pct(v, 2), b: 1, p: 0.001, bad: -1 }, { k: 'cpi', n: 'Consumer prices', f: (v) => fmt.pct(v, 2), b: 1, p: 0.001, bad: 1 }, { k: 'energy', n: 'Energy price', f: (v) => fmt.pct(v, 0), b: 1, p: 0.02, bad: 1 }, { k: 'box', n: 'Container rate', f: fmt.x, b: 1, p: 0.05, bad: 1 }, { k: 'rerouted', n: 'Ships rerouted', f: fmt.n, b: 0, p: 20, bad: 1 }];
 /** Headline figures along the top; opens the full set. */
 export function Readouts() {
-  const { history: h, review, drawer } = useAtlas(), H = review == null ? h : h.filter((q) => q.day <= review + 0.01), l = H[H.length - 1]; if (!l) return null;
-  return <button className="reads" aria-expanded={drawer} aria-label="World figures. Open details" onClick={() => { select(null); useAtlas.setState({ drawer: !drawer }); }}>{TOP.map((t) => { const v = l[t.k], off = (v - t.b) * t.bad > t.p; return <span key={t.k} className={off ? 'off' : ''}><em>{t.n}</em><b>{t.f(v)}</b><svg viewBox="0 0 92 22" preserveAspectRatio="none" aria-hidden><path d={spark(H, t.k, t.b, t.p)} /></svg></span>; })}</button>;
+  const { history: h, review, drawer, suez } = useAtlas(), H = review == null ? h : h.filter((q) => q.day <= review + 0.01), l = H[H.length - 1]; if (!l) return null;
+  return <button className={suez ? 'reads comparing' : 'reads'} aria-expanded={drawer} aria-label="World figures. Open details" onClick={() => { select(null); useAtlas.setState({ drawer: !drawer }); }}>{TOP.map((t) => { const v = l[t.k], off = (v - t.b) * t.bad > t.p; return <span key={t.k} className={off ? 'off' : ''}><em>{t.n}</em><b>{t.f(v)}</b><svg viewBox="0 0 92 22" preserveAspectRatio="none" aria-hidden><path d={spark(H, t.k, t.b, t.p)} /></svg></span>; })}</button>;
 }
 /** The latest consequences, as they happen. */
 export function Feed() {

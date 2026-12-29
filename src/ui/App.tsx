@@ -10,6 +10,7 @@ import { arm, bare, boot, endStory, getGlobe, leave, live, select, setPlaying, u
 import { Timeline } from './Timeline';
 import { Tools, ViewMenu } from './Tools';
 import { WorldPanel } from './WorldPanel';
+import { SuezCallout } from './SuezCallout';
 
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null), labels = useRef<HTMLDivElement>(null), started = useRef(false), { status, step, error, sel, model, toast, drawer, caption, tool, riding, intro, bare: hidden } = useAtlas();
@@ -20,7 +21,7 @@ export function App() {
       const t = e.target as HTMLElement, s = useAtlas.getState(); if (/INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
       if (e.key === ' ' && t.tagName !== 'BUTTON') { e.preventDefault(); setPlaying(!s.playing); } else if (e.key === '/') { e.preventDefault(); document.querySelector<HTMLInputElement>('.cmd input')?.focus(); }
       else if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey) bare(!s.bare);
-      else if (e.key === 'Escape') { if (s.bare) bare(false); else if (s.caption) endStory(); else if (s.model) useAtlas.setState({ model: false }); else if (s.tool) arm(null); else if (s.tray) useAtlas.setState({ tray: false }); else if (s.riding) leave(); else if (s.review != null) live(); else { select(null); useAtlas.setState({ drawer: false }); } }
+      else if (e.key === 'Escape') { if (s.bare) bare(false); else if (s.caption || s.suez) endStory(); else if (s.model) useAtlas.setState({ model: false }); else if (s.tool) arm(null); else if (s.tray) useAtlas.setState({ tray: false }); else if (s.riding) leave(); else if (s.review != null) live(); else { select(null); useAtlas.setState({ drawer: false }); } }
     }; addEventListener('keydown', key); return () => removeEventListener('keydown', key);
   }, []);
   const ready = status === 'ready';
@@ -32,11 +33,11 @@ export function App() {
         <Dials />
         <div className="chrome">
           <header><h1>Atlas</h1><CommandBar /><Readouts /><div className="links"><ViewMenu /><button className="text" onClick={() => useAtlas.setState({ model: true })}>How it works</button></div></header>
-          <Tools /><Feed /><MapKey />
+          <SuezCallout /><Tools /><Feed /><MapKey />
           {drawer && <aside aria-label={sel ? 'Selection' : 'World'}><button className="close text" onClick={() => { select(null); useAtlas.setState({ drawer: false }); }}>Close</button>{sel ? <Inspector sel={sel} /> : <><WorldPanel /><Events /></>}</aside>}
           <Timeline /><Banner />
         </div>
-        <Hover /><Caption />{intro && <div className="title"><h1>Atlas</h1><p>35,000 trade flows, live. Close a strait and watch the world adapt.</p></div>}
+        <Hover /><Caption />{intro && <div className="title"><h1>Atlas</h1><p>35,000 trade flows in motion. Close a strait and watch the ships change course.</p></div>}
         {hidden && <button className="back solid" onClick={() => bare(false)}>Show controls</button>}
         <div className={`toast ${toast ? 'on' : ''}`} role="status">{toast}</div>
       </>}

@@ -13,11 +13,11 @@ export class Vessels {
     this.pos = new Float32Array(n * 3); this.dir = new Float32Array(n * 3); this.inf = new Float32Array(n * 4); this.g = new InstancedBufferGeometry();
     this.g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); this.g.setIndex([0, 1, 2, 0, 2, 3]);
     const mk = (a: Float32Array, k: number) => { const t = new InstancedBufferAttribute(a, k); t.setUsage(DynamicDrawUsage); return t; }; this.P = mk(this.pos, 3); this.D = mk(this.dir, 3); this.I = mk(this.inf, 4); this.g.setAttribute('p', this.P); this.g.setAttribute('d', this.D); this.g.setAttribute('q', this.I);
-    this.mat = new ShaderMaterial({ side: DoubleSide, transparent: true, depthWrite: false, uniforms: { uRes: { value: res }, uCam: { value: cam }, uAlt: { value: 1 }, uT: { value: 0 }, uPx: { value: 1 }, uSel: { value: -1 }, uModel: { value: 0 }, uLen: { value: 0.001 } },
-      vertexShader: /* glsl */ `attribute vec3 p,d; attribute vec4 q; uniform vec3 uCam; uniform float uAlt,uPx,uSel,uLen,uModel; varying vec2 vQ; varying vec4 vI; varying float vA,vSel;
+    this.mat = new ShaderMaterial({ side: DoubleSide, transparent: true, depthWrite: false, uniforms: { uRes: { value: res }, uCam: { value: cam }, uAlt: { value: 1 }, uT: { value: 0 }, uPx: { value: 1 }, uSel: { value: -1 }, uFocus: { value: 0 }, uModel: { value: 0 }, uLen: { value: 0.001 } },
+      vertexShader: /* glsl */ `attribute vec3 p,d; attribute vec4 q; uniform vec3 uCam; uniform float uAlt,uPx,uSel,uLen,uModel,uFocus; varying vec2 vQ; varying vec4 vI; varying float vA,vSel;
       void main(){ vQ=position.xy; if(vQ.x<0.) vQ.x*=1.+2.2*uModel; vQ.y*=1.+.9*uModel; vI=q; vec3 n=normalize(p), r=normalize(cross(d,n)); float dist=length(uCam-p);
         float size=dist*uPx*mix(4.6,3.3,smoothstep(.25,2.,uAlt)); size=max(size,.0011); vSel=float(abs(uSel-float(gl_InstanceID))<.5); size=mix(size,uLen*.36,uModel); size*=1.+vSel*.9*(1.-uModel)+step(.5,q.y)*step(q.y,1.5)*.25;
-        vA=q.w*smoothstep(.02,.22,dot(n,normalize(uCam-p)));
+        vA=q.w*mix(1.,.46,uFocus*(1.-vSel))*smoothstep(.02,.22,dot(n,normalize(uCam-p)));
         vec3 P=p*mix(1.0014,1.0004,uModel)+(d*vQ.x*2.6+r*vQ.y*1.15)*size; gl_Position=projectionMatrix*modelViewMatrix*vec4(P,1.); if(vA<.01) gl_Position=vec4(2.,2.,2.,1.); }`,
       fragmentShader: /* glsl */ `varying vec2 vQ; varying vec4 vI; varying float vA,vSel; uniform float uModel,uT; float hs(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
       vec3 cls(float c){ return c<.5||c>3.5?vec3(.98,.67,.24):(c<2.5?vec3(.30,.86,.78):vec3(.71,.67,1.)); }
@@ -60,7 +60,7 @@ export class Vessels {
       const room = Math.min(1, Math.min(s - cum[i - 1], cum[i] - s) / 420), h = ((k * 0.61803) % 1), off = (0.00025 + (0.0012 + h * h * 0.0115) * room); const rx = dy * z - dz * y, ry = dz * x - dx * z, rz = dx * y - dy * x;
       x += rx * off; y += ry * off; z += rz * off; pos[3 * k] = x; pos[3 * k + 1] = y; pos[3 * k + 2] = z; dir[3 * k] = dx; dir[3 * k + 1] = dy; dir[3 * k + 2] = dz;
       const waiting = v.stop >= 0 && s >= v.stop - 0.5 && !(t >= v.resume), show = this.filter < 0 || (this.filter === 0 ? v.cls === 0 || v.cls === 4 : this.filter === 1 ? v.cls === 1 || v.cls === 2 : v.cls === 3) ? 1 : 0;
-      inf[4 * k] = v.cls; inf[4 * k + 1] = waiting ? 1 : v.status === 2 ? 2 : 0; inf[4 * k + 2] = v.laden ? 1 : 0; inf[4 * k + 3] = show * Math.max(0, Math.min(1, (s - 4) / 60, (L - s - 4) / 60)) * (waiting ? 0.75 + 0.25 * Math.sin(real * 3 + h * 6) : 1);
+      inf[4 * k] = v.cls; inf[4 * k + 1] = waiting ? 1 : v.status === 2 ? 2 : 0; inf[4 * k + 2] = v.laden ? 1 : 0; inf[4 * k + 3] = show * Math.max(0, Math.min(1, v.departed < v.t0 ? 1 : (s - 4) / 60, (L - s - 4) / 60)) * (waiting ? 0.75 + 0.25 * Math.sin(real * 3 + h * 6) : 1);
       if (near && inf[4 * k + 3] > 0.02) { const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z); if (d < (cl - 1) * 3.2 + 0.02 && x * cam.x + y * cam.y + z * cam.z > 0.99) { const u = 1.0004; this.hulls.push(v.cls, x * u, y * u, z * u, dx, dy, dz, this.len * (0.8 + 0.35 * h), model * Math.min(1, inf[4 * k + 3] * 1.4), v.laden ? 1 : 0, waiting ? 1 : 0, k === this.sel ? 1 : 0, h); } }
     }
     if (near) this.hulls.end(); else this.hulls.group.visible = false; this.P.needsUpdate = this.D.needsUpdate = this.I.needsUpdate = true;

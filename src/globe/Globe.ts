@@ -8,7 +8,8 @@ import { Markers } from './markers';
 import { Planet, type Country } from './planet';
 import { Post } from './post';
 import { Solids } from './solids';
-import { Arcs, Lanes } from './ribbons';
+import { Arcs, Courses, Lanes } from './ribbons';
+import type { Detour } from './detour';
 import { Vessels } from './vessels';
 
 export type Layer = 'none' | 'output' | 'prices' | 'stocks';
@@ -29,11 +30,15 @@ export class Globe {
   private gl: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(32, 1, 0.01, 20); ctl: Controller; planet: Planet; private solids: Solids; marks: Markers; ports: Harbours; private heavens: Heavens; private post: Post; private lanes: Lanes; private arcs: Arcs; private policy: Arcs; private route: Arcs; ships: Vessels;
   private res = new Vector2(); private camPos = new Vector3(); private last = performance.now(); private raf = 0; private labels: Label[] = []; private countries: Country[] = []; private dirty = true; private lastCam = new Vector3(); private labelClock = 0;
   day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private slow = 0; private fast = 0; fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
-  onFrame: (() => void) | null = null; labelsOn = true; private replayDay: number | null = null; private routeOf: unknown = null; private armed = false; private leaning = 0;
+  readonly overlays = new Set<() => void>();
+  private courses: Courses;
+  labelsOn = true; private replayDay: number | null = null; private routeOf: unknown = null; private armed = false; private leaning = 0;
   onPick: (p: Pick) => void = () => {}; onHover: (p: Pick, x: number, y: number) => void = () => {};
   constructor(readonly canvas: HTMLCanvasElement, readonly root: HTMLElement, readonly w: World, n: number, calm: boolean, readonly hi: boolean) {
     this.gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); this.gl.setClearColor(0x000000); this.gl.info.autoReset = true; this.planet = new Planet(hi); this.post = new Post(this.gl, hi ? 4 : 2, hi ? 6 : 5); this.solids = new Solids(this.planet.u); this.marks = new Markers(w, this.planet.u); if (!hi) this.dpr = Math.min(this.dpr, 1.5);
     this.lanes = new Lanes(w, this.res, this.camPos); this.arcs = new Arcs(this.res); this.policy = new Arcs(this.res); this.route = new Arcs(this.res); this.ships = new Vessels(w, this.res, this.camPos, n, this.planet.u);
+    this.courses = new Courses(this.res, this.camPos);
+    this.scene.add(this.courses.mesh);
     this.ports = new Harbours(w, this.planet.u, hi ? 1 : 0.6); this.ships.berth = (p, k, len, a, b) => this.ports.berth(p, k, len, a, b);
     this.heavens = new Heavens(this.planet.u); this.scene.add(this.heavens.group, this.planet.group, this.ports.group, this.solids.group, this.marks.group, this.lanes.mesh, this.route.mesh, this.ships.mesh, this.ships.hulls.group, this.arcs.mesh, this.policy.mesh); this.ctl = new Controller(this.cam, canvas, calm); this.ctl.ground = (x, y) => this.ground(x, y);
     this.ctl.onTap = (x, y) => this.onPick(this.pick(x, y)); this.ctl.onHover = (x, y) => this.hover(x, y);
@@ -96,13 +101,26 @@ export class Globe {
     this.arcs.set(l.map((x) => ({ a: x.k ? at(area) : at(x.a), b: x.k ? at(x.a) : at(area), width: 0.9 + 3.4 * Math.sqrt(x.v / m), kind: x.k, blocked: x.b / x.v })), (lo, la) => toXYZ(lo, la, [0, 0, 0]) as number[]);
   }
   selectShip(id: number) { this.selShip = id; this.ships.sel = id; this.routeOf = null; if (id < 0) this.route.set([], () => []); this.ships.mat.uniforms.uSel.value = id; }
+  showDetour(detour: Detour | null) {
+    this.courses.set(detour);
+    this.dirty = true;
+    this.ships.mat.uniforms.uFocus.value = detour ? 1 : 0;
+    this.ships.mat.uniforms.uSel.value = detour?.track.v.id ?? this.selShip;
+  }
+  private marker = new Vector3();
+  shipScreen(id: number) {
+    const p = this.marker.fromArray(this.ships.pos, 3 * id);
+    if (p.dot(this.camPos) < 1.02) return null;
+    p.multiplyScalar(1.0014).project(this.cam);
+    return { x: (1 + p.x) * this.res.x / 2, y: (1 - p.y) * this.res.y / 2 };
+  }
   /** draws the course of the selected ship */
   private drawRoute() { const T = this.selShip >= 0 ? this.ships.tracks[this.selShip] : null; if (!T || T === this.routeOf) return; this.routeOf = T; const ll = (i: number): [number, number] => [(Math.atan2(T.xyz[3 * i], T.xyz[3 * i + 2]) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, T.xyz[3 * i + 1]))) * 180) / Math.PI]; const l = []; for (let i = 1; i < T.cum.length; i++) l.push({ a: ll(i - 1), b: ll(i), width: 2.4, kind: 0 as const, blocked: T.v.status === 2 ? 1 : 0, lift: 0 }); this.route.set(l.slice(0, 72), (lo, la) => toXYZ(lo, la, [0, 0, 0]) as number[]); }
   ride(id: number | null) {
     if (id == null) { this.ctl.board(null); return; } const p = new Vector3(), d = new Vector3();
     this.ctl.board(() => { const T = this.ships.tracks[id]; if (!T || T.cum.length < 2) return null; p.fromArray(this.ships.pos, 3 * id).multiplyScalar(1.0004); const h = new Vector3().fromArray(this.ships.dir, 3 * id); if (d.lengthSq() < 0.5) d.copy(h); else { d.lerp(h, 0.06); d.addScaledVector(p, -d.dot(p) / p.lengthSq()).normalize(); if (d.lengthSq() < 0.5) d.copy(h); } return { p, d }; });
   }
-  shock(lon: number, lat: number) { this.planet.shock(lon, lat); }
+  shock(lon: number, lat: number) { if (!this.ctl.calm) this.planet.shock(lon, lat); }
   /** screen position of a place, or null when it is behind the globe */
   screen(lon: number, lat: number): { x: number; y: number } | null { const p = toXYZ(lon, lat, [0, 0, 0]), v = new Vector3(p[0], p[1], p[2]); if (v.dot(this.camPos) < 1.02) return null; v.project(this.cam); return { x: ((v.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - v.y) / 2) * this.canvas.clientHeight }; }
   /** what an event tool would hit at this point of the screen */
@@ -150,7 +168,9 @@ export class Globe {
     const { x: w, y: h } = this.res, v = new Vector3(), dist = this.ctl.cur.dist, used: [number, number, number, number][] = [], { l, r, t, b } = this.inset;
     if (this.dirty) this.labels.sort((a, c) => Number(c.hot) - Number(a.hot) || c.prio - a.prio);
     for (const L of this.labels) {
-      let on = this.labelsOn && !this.ctl.ride && (dist < L.min || L.hot); if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
+      const focus = this.courses.mesh.visible;
+      const relevant = !focus || (L.kind === 'passage' && ['suez', 'good_hope'].includes(this.w.net.passages[+L.el.dataset.p!].id));
+      let on = relevant && this.labelsOn && !this.ctl.ride && (dist < L.min || L.hot); if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
       if (on) {
         v.project(this.cam); const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, flip = L.kind !== 'land' && x + L.w > w - r, off = L.kind === 'land' ? -L.w / 2 : flip ? -L.w : 0, box: [number, number, number, number] = [x + off, y - 10, x + off + L.w, y + 10];
         L.el.classList.toggle('flip', flip); on = x + Math.min(off, 0) > l + 4 && x < w - r - 8 && box[2] < w - r && y > Math.max(t, 64) + 8 && y < h - b - 20 && !used.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]); if (on) { used.push(box); L.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; }
@@ -175,8 +195,10 @@ export class Globe {
     const s = toXYZ(this.ctl.cur.lon - (ride ? 60 : 52) + (this.sun - 0.5) * 240, 16, [0, 0, 0]); this.sunTo.set(s[0], s[1], s[2]); (u.uSun.value as Vector3).lerp(this.sunTo, Math.min(1, dt * 3)).normalize();
     this.leaning += ((ride ? 1 : Math.max(0, Math.min(1, (0.62 - alt) / 0.22))) - this.leaning) * Math.min(1, dt * 5); S.model = this.leaning; const px = (2 * Math.tan((this.cam.fov * Math.PI) / 360)) / this.canvas.clientHeight; S.len = Math.max(0.0011, alt * px * (alt > 0.12 ? 24 : 24 + (0.12 - alt) * 160)); if (ride) S.len = Math.min(S.len, 0.0024);
     this.planet.update(dt, this.cam, this.ctl.cur.lon, this.ctl.cur.lat, alt); this.heavens.update(alt); S.mat.uniforms.uT.value = (now / 1000) % 2000; this.ports.update(dt, this.camPos, alt, S.len); this.marks.update(dt); this.lanes.update(dt, alt); this.arcs.update(dt, now / 1000); this.policy.update(dt, now / 1000); this.drawRoute(); this.route.update(dt, now / 1000); this.route.mesh.visible = !ride; this.lanes.mesh.visible = !ride;
-    const m = S.mat.uniforms; m.uAlt.value = alt; m.uPx.value = px; m.uModel.value = S.model; m.uLen.value = S.len; this.lanes.mat.uniforms.uDim.value += ((ride ? 0.25 : this.selArcs() ? 0.45 : 1) - this.lanes.mat.uniforms.uDim.value) * Math.min(1, dt * 4);
-    this.info = this.post.render(this.scene, this.cam, now / 1000); this.labelClock += dt; this.onFrame?.();
+    if (this.courses.mesh.visible) this.courses.update(dt, this.ctl.calm);
+    const m = S.mat.uniforms; m.uAlt.value = alt; m.uPx.value = px; m.uModel.value = S.model; m.uLen.value = S.len; this.lanes.mat.uniforms.uDim.value += ((ride ? 0.25 : this.courses.mesh.visible ? 0.13 : this.selArcs() ? 0.45 : 1) - this.lanes.mat.uniforms.uDim.value) * Math.min(1, dt * 4);
+    this.info = this.post.render(this.scene, this.cam, now / 1000); this.labelClock += dt;
+    for (const draw of this.overlays) draw();
     if (this.dirty || (this.lastCam.distanceToSquared(this.camPos) > 1e-9 && this.labelClock > 0)) { this.placeLabels(); this.lastCam.copy(this.camPos); this.dirty = false; this.labelClock = 0; }
   }
   sun = 0.5; private sunTo = new Vector3(); private info = { calls: 0, tris: 0 };

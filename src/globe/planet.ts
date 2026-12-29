@@ -40,8 +40,9 @@ void main(){
   float fr=pow(1.-max(dot(N,V),0.),3.); vec3 air=mix(vec3(.85,.34,.16),vec3(.20,.46,.86),smoothstep(-.05,.35,sun)); col=mix(col,air*(.04+.95*day),fr*.62*smoothstep(.05,.8,uAlt)*(.12+.88*day));
   gl_FragColor=vec4(col,1.); }`;
 
+// At deck level adjacent translucent skirts would blend twice along tile edges.
 const waterV = /* glsl */ `attribute vec3 o,ax,ay; varying vec3 vN,vP; ${COMMON}
-void main(){ vec3 n=normalize(o+ax*position.x+ay*position.y); vN=n; vP=n*(1.00025+ring(n)*.0034*min(1.,uAlt)-position.z*.00002); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+void main(){ vec3 n=normalize(o+ax*position.x+ay*position.y); vN=n; vP=n*(1.00025+ring(n)*.0034*min(1.,uAlt)-position.z*.00002*smoothstep(.008,.04,uAlt)); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 const waterF = /* glsl */ `varying vec3 vN,vP; ${COMMON} ${SEAM}
 vec3 waves(vec3 p,float f,float t){ return slope(p*f+t)*.9; }
 void main(){

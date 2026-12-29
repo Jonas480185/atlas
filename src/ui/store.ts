@@ -5,17 +5,19 @@ import type { NewEvent } from '../sim/events';
 import type { FromWorker, ToWorker } from '../sim/worker';
 import { closePassage } from './scenarios';
 import type { Globe, Layer, Pick, Target, Tool } from '../globe/Globe';
+import type { Detour } from '../globe/detour';
 import { altitude, setSound, strike } from './sound';
 
 export interface Sample { day: number; gdp: number; cpi: number; trade: number; energy: number; box: number; tanker: number; bulk: number; waiting: number; rerouted: number }
 export interface Mark { id: number; label: string; start: number; end: number | null }
 export interface State {
+  suez: { shot: 'approach' | 'gate' | 'map'; detour: Detour | null } | null;
   status: 'loading' | 'ready' | 'error'; step: string; error: string; world: World | null; snap: Snapshot | null; lanes: Lane[]; news: NewsItem[]; history: Sample[]; marks: Mark[];
   speed: number; playing: boolean; layer: Layer; fleet: number; sel: Pick; detail: AreaDetail | null; pass0: Float32Array; perMarker: number; span: number; model: boolean; toast: string; busy: boolean;
   /** armed event tool, and the first country of a tariff */ tool: Tool | null; first: Target | null; tray: boolean; drawer: boolean; review: number | null; caption: { text: string; i: number; n: number } | null; riding: boolean; intro: boolean; bare: boolean; sound: boolean; clouds: boolean; sun: number;
 }
 export const SPEEDS = [0.25, 1, 3, 8];
-const blank = { review: null, news: [], history: [], marks: [], detail: null, toast: '' };
+const blank = { review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null };
 export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
 const set = useAtlas.setState, get = useAtlas.getState;
 let worker: Worker | null = null; let globe: Globe | null = null;
@@ -52,13 +54,14 @@ export const endStory = () => stopStory?.();
 let globeReady = false, first: Extract<FromWorker, { type: 'ready' }> | null = null;
 function tryStart() {
   if (!globeReady || !first || !globe) return; const m = first; first = null;
+  const firstVisit = get().status !== 'ready';
   globe.setBase(m.edge0); globe.setEdges(m.edge, true); globe.ships.clear(); globe.setVoyages(m.voyages, -1e9); globe.day = 0; globe.clock(m.snapshot.day, 0); const span = globe.paint(get().layer, m.snapshot); snaps = [m.snapshot]; nets = [{ day: 0, edge: m.edge, lanes: m.lanes }];
-  set({ status: 'ready', span, snap: m.snapshot, lanes: m.lanes, pass0: m.pass0, perMarker: m.perMarker, ...blank, history: [sample(m.snapshot)], busy: false }); send({ type: 'speed', daysPerSecond: get().playing ? get().speed : 0 }); if (!globe.ctl.calm) opening();
+  set({ status: 'ready', span, snap: m.snapshot, lanes: m.lanes, pass0: m.pass0, perMarker: m.perMarker, ...blank, history: [sample(m.snapshot)], busy: false }); send({ type: 'speed', daysPerSecond: get().playing ? get().speed : 0 }); if (firstVisit && !globe.ctl.calm) opening();
 }
 const HOME = { lon: 52, lat: 14, dist: 3.7, tilt: 0.1 };
 /** Opening shot: from the night side out to the whole globe while the sun comes up. Any input ends it. */
 function opening() {
-  const g = globe!, t0 = performance.now(), quiet = () => { removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true); removeEventListener('wheel', stop, true); clearInterval(timer); g.sun = get().sun; set({ intro: false }); setTimeout(() => { g.ctl.drift = !get().sel && !get().caption && g.ctl.idle > 3; }, 3000); };
+  const g = globe!, t0 = performance.now(), quiet = () => { removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true); removeEventListener('wheel', stop, true); clearInterval(timer); g.sun = get().sun; set({ intro: false }); setTimeout(() => { g.ctl.drift = !get().sel && !get().caption && !get().suez && g.ctl.idle > 3; }, 3000); };
   const stop = (e: Event) => { if (e.type === 'pointerdown') e.stopPropagation(); quiet(); g.ctl.fly(HOME, 1.4); }, timer = setInterval(() => { const t = (performance.now() - t0) / 7600; if (t >= 1) return quiet(); g.sun = 0.13 + (get().sun - 0.13) * Math.max(0, Math.min(1, (t - 0.12) / 0.6)) ** 1.6; }, 40);
   g.sun = 0.13; Object.assign(g.ctl.cur, { lon: 113, lat: 14, dist: 1.42, tilt: 0.98, heading: 24 }); g.ctl.fly(HOME, 7.4); set({ intro: true }); addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true); addEventListener('wheel', stop, { capture: true, passive: true });
 }
