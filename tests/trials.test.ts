@@ -102,6 +102,9 @@ describe('scenario journeys', () => {
     expect(r.days[r.low].local).toBeLessThan(.9);
     expect(r.days[r.low].other).toBeGreaterThan(.97);
     expect(r.days[r.low].imports).toBeGreaterThan(r.days[r.low].local);
+    const yard = r.days.flatMap(d => d.origin!);
+    expect(yard.length).toBeGreaterThan(0);
+    expect(yard.every(s => s.to===r.original.from && !s.nodes.length)).toBe(true);
   }, 15000);
 
   it('distinguishes overlapping deliveries from dispatches at the end of the horizon', () => {

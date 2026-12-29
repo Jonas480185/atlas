@@ -38,6 +38,7 @@ export interface Observation {
   waiting: number;
   diverted: number;
   docked: Voyage[];
+  origin?: Voyage[];
 }
 export interface Trial extends Experiment {
   original: Voyage;
@@ -79,7 +80,7 @@ export function* simulateTrial(w: World, ships: number, experiment: Experiment):
   const e = new Engine(w, ships), original = subject(e, id);
   const dest = w.gateways[original.to].area;
   const route = id === 'china' ? e.eco.goodsRoute(w.gateways[original.from].area, dest) : null;
-  const atQuay = () => e.fleet.ships.filter(s => s.to === original.to && !s.nodes.length)
+  const atQuay = (port = original.to) => e.fleet.ships.filter(s => s.to === port && !s.nodes.length)
     .map(s => e.fleet.voyage(s.id));
   const seaDay = id === 'china' ? 2.5 : 5.5;
   let sea: Trial['sea'] | undefined, berth: Trial['berth'] = null;
@@ -114,7 +115,8 @@ export function* simulateTrial(w: World, ships: number, experiment: Experiment):
     const imports = e.eco.arrivalsByArea[dest];
     const local = route ? due! : id === 'hormuz' ? e.eco.cover(dest, 1) : imports;
     const other = route ? route.shipped() : id === 'hormuz' ? e.eco.worldPrice[1] : e.eco.rate[0];
-    days.push({ day, local, other, imports, output: e.eco.gdp[dest], waiting, diverted: rerouted, docked: atQuay() });
+    days.push({ day, local, other, imports, output: e.eco.gdp[dest], waiting, diverted: rerouted, docked: atQuay(),
+      origin: route ? atQuay(original.from) : undefined });
     if (local < days[low].local) low = day;
     if (other > days[high].other) high = day;
     if (day % 5 === 0) yield;

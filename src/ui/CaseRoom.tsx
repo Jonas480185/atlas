@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { passage, plannedCall } from '../globe/sailing';
 import { Voyage, VoyageText, type Clock } from './Voyage';
 import { makeTrack } from '../globe/vessels';
-import { portMoment, positionScene, remaining, type Chapter } from '../globe/journey';
+import { portMoment, positionScene, remaining, views, type Chapter } from '../globe/journey';
 import { choices, HORIZON, type CaseId, type Trial } from '../sim/trials';
 import { caseIds, cases, chapters, chapterText, gapDay, settingName, shipHeld } from './lessons';
 import { computeTrial, endStudy, getGlobe, useAtlas, viewTime } from './store';
@@ -120,6 +120,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
   const { run, previous, loading, pick, value, error } = useRuns(id), g = getGlobe()!;
   const [chapter, turn] = useState<Chapter>('route'), [high, angle] = useState(false);
   const [when, seek] = useState<number | null>(null), [playing, play] = useState(false);
+  const [field, measure] = useState<'local'|'other'>('local');
   const [scope, explain] = useState(false), [clean, cinema] = useState(false);
   const [inspect, zoom] = useState(false);
   const [clock, travel] = useState<Clock | null>(null);
@@ -129,8 +130,10 @@ export function CaseRoom({ id }: { id: CaseId }) {
   const [revision, center] = useState(0);
   const panel = useRef<HTMLDivElement>(null), exit = useRef<HTMLButtonElement>(null);
   const spec = cases[id], impact = chapter === 'impact', route = chapter === 'route', port = chapter === 'port';
+  const origin = impact && id === 'china' && field === 'other';
+  const choose = (f: 'local'|'other') => { measure(f); play(false); };
   const comparing = !!previous && preview && impact && !loading;
-  const low = run && previous ? gapDay(run,previous,'local') ?? run.low : run?.low ?? 0;
+  const low = run && previous ? gapDay(run,previous,field) ?? run.low : run?.low ?? 0;
   const day = run ? (impact ? (when ?? low) : port ? (run.berth?.day ?? 30)
     : path && clock ? Math.min(clock.day,path.end) : run.sea.snapshot.day) : 0;
   const go = (to: Chapter) => {
@@ -142,9 +145,21 @@ export function CaseRoom({ id }: { id: CaseId }) {
     if (clock) travel({day,playing:false});
     play(false); show(false); zoom(false); seek(null); pick(v);
   };
-  const compare = previous?.value ?? (value === spec.initial ? spec.contrast : spec.initial);
+  const compare = value === spec.initial ? spec.contrast : spec.initial;
+  const action = !impact ? tracking ? 'Visit port' : next[chapter]
+    : !previous ? `Compare with ${settingName(id,compare)}`
+    : id === 'china' ? origin ? 'Fly to Los Angeles' : 'Fly to Guangzhou'
+    : id === 'hormuz' ? 'Trace the missed delivery'
+    : run?.berth?.day === previous.berth?.day ? 'Compare with the schedule' : 'Play both routes';
   const move = () => {
-    if (impact) selectValue(compare);
+    if (impact && previous) {
+      if (id === 'china') { seek(day); choose(origin ? 'local' : 'other'); return; }
+      go('route');
+      g.destination(null);
+      g.ctl.fly(views[id],3.1);
+      travel({day:0,playing:true});
+    }
+    else if (impact) selectValue(compare);
     else if (tracking) go('port');
     else go(chapters[chapters.indexOf(chapter)+1]);
   };
@@ -168,21 +183,21 @@ export function CaseRoom({ id }: { id: CaseId }) {
   }, [g,id]);
   useLayoutEffect(() => {
     if (!run || tracking) return;
-    positionScene(g, run, chapter, high, previous, inspect);
-  }, [g,run,chapter,high,revision,previous,inspect,tracking]);
+    positionScene(g, run, chapter, high, previous, inspect, origin);
+  }, [g,run,chapter,high,revision,previous,inspect,tracking,origin]);
   useLayoutEffect(() => {
     if (!run || (!port && !impact)) return;
     // Keep the seagoing model until the outbound camera can see a coastline.
     const swap = () => {
       if (g.ctl.pullingAway) return;
-      if (comparing && previous) portMoment(g,previous,chapter,day,run,true);
-      else portMoment(g,run,chapter,day,previous,false,port && !run.berth && inspect);
+      if (comparing && previous) portMoment(g,previous,chapter,day,run,true,false,origin);
+      else portMoment(g,run,chapter,day,previous,false,port && !run.berth && inspect,origin);
       g.overlays.delete(swap);
     };
     g.overlays.add(swap);
     swap();
     return () => { g.overlays.delete(swap); };
-  }, [g,run,chapter,day,previous,port,impact,comparing,inspect]);
+  }, [g,run,chapter,day,previous,port,impact,comparing,inspect,origin,revision]);
   useLayoutEffect(() => {
     const el = panel.current!;
     const size = () => {
@@ -221,7 +236,9 @@ export function CaseRoom({ id }: { id: CaseId }) {
     addEventListener('keydown',keys);
     return () => removeEventListener('keydown',keys);
   }, [chapter,scope,clean,loading]);
-  const w = g.w, title = run && `${w.gateways[run.original.from].name} → ${spec.destination}`;
+  const w = g.w, title = run && (impact && id === 'china'
+    ? origin ? 'Guangzhou · dispatches' : 'Los Angeles · deliveries'
+    : `${w.gateways[run.original.from].name} → ${spec.destination}`);
   return <section className={`journey ${chapter} ${clean ? 'clean' : ''}`} aria-label="Scenario">
     {run && route && !clean && !tracking && <Pins run={run} previous={previous} board={() => go('ship')} />}
     {run && route && clock && path && <Voyage {...{run,path,clock}} set={travel} suspended={loading || scope} port={() => go('port')} />}
@@ -240,7 +257,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
       {run && <button className="about" onClick={() => explain(true)}>Simulation · Day {day} <Glyph d="M12 8h.1M12 12v4M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0" /></button>}
       {run && <span>{title}</span>}
     </div>
-    {run && !loading && <SceneLabel {...{ run, previous, chapter, day, comparing, inspect, focus }} suspended={scope} toggle={() => show(!preview)} />}
+    {run && !loading && <SceneLabel {...{ run, previous, chapter, day, comparing, inspect, focus, origin }} suspended={scope} toggle={() => show(!preview)} />}
     <div className="experiment" ref={panel}>
       <div className="params">
         <label id="setting">{spec.setting}</label>
@@ -251,14 +268,15 @@ export function CaseRoom({ id }: { id: CaseId }) {
         {error ? <p role="alert">{error}. Change the setting or go back to the globe.</p>
           : loading ? <div className="pending" role="status"><h2>{spec.question}</h2><p>Simulating 60 days…</p></div>
           : run && path ? <VoyageText {...{run,path,day}} />
+          : origin ? <><h2>Leaving China</h2><p>The yard shows goods sent from across China to the US today, by all modes. Choose “Due in the US” to check the same day at the destination.</p></>
           : run && <Details run={run} chapter={chapter} previous={previous} inspect={inspect} />}
       </div>
       {run && !loading && impact && <>
-        <EffectChart run={run} previous={previous} day={day} seek={seekTo} />
+        <EffectChart {...{run,previous,day,field}} seek={seekTo} choose={f=>{ seek(day); choose(f); }} />
         <button className="playDays" onClick={() => { if (!playing && day >= HORIZON) seek(0); play(!playing); }}>
           <Glyph d={playing ? 'M9 5v14M15 5v14' : 'M6 4v16l13-8z'} />{playing ? 'Pause' : day >= HORIZON ? 'Replay 60 days' : 'Play from here'}</button>
       </>}
-      <button className="forward" disabled={loading} onClick={move}>{impact ? `Compare with ${settingName(id,compare)}` : tracking ? 'Visit port' : next[chapter]}<Glyph d={arrow} /></button>
+      <button className="forward" disabled={loading} onClick={move}>{action}<Glyph d={arrow} /></button>
     </div>
     <div className="rail">
       <nav aria-label="Scenes">{chapters.map(k => <button key={k} className={`to-${k}`}

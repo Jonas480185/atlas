@@ -14,11 +14,12 @@ interface Props {
   inspect: boolean;
   suspended: boolean;
   focus: () => void;
+  origin: boolean;
 }
 
 /** One caption on the model itself. The chart always retains both lines.
  * Switching the pictured run leaves time and the orbit camera untouched. */
-export function SceneLabel({ chapter, run, previous, day, comparing, toggle, inspect, focus, suspended }: Props) {
+export function SceneLabel({ chapter, run, previous, day, comparing, toggle, inspect, focus, suspended, origin }: Props) {
   const { id, original, sea, berth } = run;
   const ship = sea.voyages[original.id];
   const inspectButton = (text: string) => <button className="inspect" onClick={focus} aria-pressed={inspect}>
@@ -49,15 +50,16 @@ export function SceneLabel({ chapter, run, previous, day, comparing, toggle, ins
   </div>;
   if (chapter !== 'impact') return null;
   const picture = comparing && previous ? previous : run;
-  const value = Math.round(picture.days[day].local*100);
-  const title = cases[id].measures[0];
+  const metric = origin ? 'other' : 'local';
+  const value = Math.round(picture.days[day][metric]*100);
+  const title = id==='hormuz' ? 'Pakistan’s fuel stocks' : cases[id].measures[origin ? 1 : 0];
   const mode = settingName(id,picture.value);
   const other = settingName(id,comparing ? run.value : previous?.value ?? run.value);
   return <div className={`scene-label meter-label ${comparing ? 'past' : ''}`}>
     <b>{title} · {value}/100</b>
-    <span>{mode} · 100 = normal</span>
+    <span>{mode} · {id==='hormuz' ? '100 = normal' : '1 bay = 1% of a normal day'}</span>
     {previous && <button className="swap" onClick={toggle} aria-pressed={comparing}
-      aria-label={`Show ${other} at the same time. ${title} ${fmt.pct((comparing ? run : previous).days[day].local)}`}>
+      aria-label={`Show ${other} at the same time. ${title} ${fmt.pct((comparing ? run : previous).days[day][metric])}`}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17l-4-4M21 16H4l4 4" /></svg>
       Show {other}
     </button>}

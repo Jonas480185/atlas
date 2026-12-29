@@ -5,7 +5,7 @@ import { BAY, bayX } from './cargo';
 import { makeTrack, Vessels, type Track } from './vessels';
 
 export type Chapter = 'route' | 'ship' | 'port' | 'impact';
-const views: Record<CaseId, View> = {
+export const views: Record<CaseId, View> = {
   suez: { lon: 31, lat: 10, dist: 3.98, tilt: .06, heading: 0 },
   hormuz: { lon: 59.4, lat: 25.3, dist: 1.59, tilt: .36, heading: 0 },
   china: { lon: -178, lat: 35, dist: 3.9, tilt: .12, heading: 0 },
@@ -25,9 +25,9 @@ export function remaining(track: Track, day: number): Float32Array {
 
 /** One live WebGL scene throughout. The ship view plays the remaining
  * fraction of a fleet tick slowly. No path extends through a closed gate. */
-export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: boolean, previous?: Trial, inspect = false) {
+export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: boolean, previous?: Trial, inspect = false, origin = false) {
   const { original, sea, id } = run, ship = sea.voyages[original.id];
-  const port = original.to, ctl = g.ctl;
+  const port = origin ? original.from : original.to, ctl = g.ctl;
   g.showDetour(null);
   g.destination(null);
   ctl.spin = 0;
@@ -72,7 +72,7 @@ export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: bool
   const angle = chapter === 'impact' ? (id === 'hormuz' ? 'tanks' : 'yard')
     : inspect ? (run.berth ? 'crane' : 'tanks') : high || !run.berth ? 'wide' : 'berth';
   if (chapter === 'port' && run.berth) g.ports.handle(port,0);
-  const light = id === 'hormuz' ? 1 : id === 'china' ? 14 : 4;
+  const light = id === 'hormuz' ? 1 : origin ? 7 : id === 'china' ? 14 : 4;
   const view = g.portView(port, angle, chapter === 'port' && run.berth ? ship.id : -1, angle === 'crane' ? 9 : light);
   if (!view) return;
   const travel = Math.abs(view.lat - ctl.cur.lat) > 2 || Math.abs((view.lon - ctl.cur.lon) % 360) > 2;
@@ -82,14 +82,16 @@ export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: bool
 
 /** Show the sampled ships actually in port at this moment. On arrival the
  * selected voyage takes priority. At the impact date the berth may be empty. */
-export function portMoment(g: Globe, run: Trial, chapter: Chapter, day: number, previous?: Trial, compare = false, tanks = false) {
+export function portMoment(g: Globe, run: Trial, chapter: Chapter, day: number, previous?: Trial, compare = false, tanks = false, origin = false) {
   const impact = chapter === 'impact', o = run.days[day];
   const stop = !impact && run.berth ? run.berth : o;
   g.momentAt(stop.day);
-  g.ships.preview(stop.docked);
+  g.ships.preview(origin ? o.origin ?? [] : stop.docked);
   g.marks.set([]);
   g.ports.closures([]);
-  if (impact || tanks) {
+  if (origin) {
+    g.ports.gauge(run.original.from,'yard',o.other,previous?.days[day].other,compare);
+  } else if (impact || tanks) {
     g.ports.gauge(run.original.to, run.id === 'hormuz' ? 'tanks' : 'yard', o.local, previous?.days[day].local, compare);
   } else g.ports.gauge();
 }

@@ -15,7 +15,7 @@ interface Props {
   set: (t: Clock | null) => void;
   port: () => void;
 }
-const comparison = (p: Passage) => p.alternative == null ? 'On schedule' : settingName('suez',p.alternative);
+const comparison = (p: Passage) => p.alternative == null ? 'Plan' : settingName('suez',p.alternative);
 
 export function VoyageText({ run, path, day }: { run: Trial; path: Passage; day: number }) {
   const { own, ref } = path, { arrived, held, track } = own.at(day);

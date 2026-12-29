@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { HORIZON, type Trial } from '../sim/trials';
 import { cases, gapDay, settingName } from './lessons';
 import { fmt } from './charts';
@@ -8,12 +7,13 @@ interface Props {
   previous?: Trial;
   day: number;
   seek: (day: number) => void;
+  field: 'local' | 'other';
+  choose: (field: 'local' | 'other') => void;
 }
 
 /** One horizontal time scale and a common baseline, including the last
  * experiment. The thumb and the record at the quay always refer to one day. */
-export function EffectChart({ run, previous, day, seek }: Props) {
-  const [field, choose] = useState<'local' | 'other'>('local');
+export function EffectChart({ run, previous, day, seek, field, choose }: Props) {
   const spec = cases[run.id], local = field === 'local';
   const values = run.days.map(o => o[field]);
   const past = previous?.days.map(o => o[field]) ?? [];
@@ -32,7 +32,7 @@ export function EffectChart({ run, previous, day, seek }: Props) {
       {(['local','other'] as const).map((f,i) =>
         <button key={f} onClick={() => {
           choose(f);
-          if (previous) {
+          if (previous && run.id !== 'china') {
             const d = gapDay(run,previous,f);
             if (d != null) seek(d);
           }
@@ -55,7 +55,7 @@ export function EffectChart({ run, previous, day, seek }: Props) {
         onChange={e => seek(Number(e.target.value))} />
     </div>
     <div className="day-row"><span>Day 0</span>
-      <button onClick={() => seek(extreme)}>{bottom ? 'Low' : 'Peak'} · day {extreme}{!previous && ` · ${format(values[extreme])}`}</button>
+      <button onClick={() => seek(extreme)}>{extreme===HORIZON ? 'At' : bottom ? 'Low ·' : 'Peak ·'} day {extreme}{!previous && ` · ${format(values[extreme])}`}</button>
       {gap != null && <button aria-label={`Largest gap on day ${gap}`} onClick={() => seek(gap)}>Max gap · {gap}</button>}
       {same && <span>Same curve</span>}
       <span>60</span>
