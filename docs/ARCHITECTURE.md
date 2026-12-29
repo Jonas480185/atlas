@@ -28,6 +28,10 @@ flowchart LR
 - **Harbours and cities.** Close to the ground, 209 ports and 994 cities are built from three instanced shapes. Only what is near the camera is generated, and always the same way. On first approach, Atlas fetches a compressed set of local coastlines. Each 96 km window uses the finer land polygons that locate the quays. One 192 × 192 single-channel tile is on the GPU at a time. If the optional file is unavailable, the global coast still works.
 - **Time travel.** The worker takes snapshots at day boundaries even when a fast frame crosses several days. Network changes carry a version counter so a route returns to normal even when the closure ends within one frame. Review reads recorded snapshots. Branching rebuilds the day by replaying the action log on a fixed quarter-day grid. A hidden tab suspends both clocks.
 
+## Comparing scenarios
+
+The three [scenario journeys](scenario-journeys.md) pause the free globe. Each setting creates an isolated worker simulation with 4,200 markers at either quality level. It records a single fleet snapshot, the selected voyage's changes of course, sampled berths and 61 daily readings. The map, deck and quay all reuse the globe's renderer. A separate playback clock holds a quarter-day while the user is aboard.
+
 ## Following a diversion
 
 The optional Suez shortcut keeps the current run. On reaching the canal it issues the same event as the 90-day scenario. [The comparison](../src/globe/detour.ts) matches the same laden voyage across the change, checks the old route for Suez and the new one for the Cape and measures the change in estimated arrival time. A single instanced mesh draws the two courses. If no voyage qualifies, Atlas shows a lane or canal reading instead.

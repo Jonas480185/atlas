@@ -30,12 +30,31 @@ Alle Bilder zeigen die laufende App. Kein Konto, kein Tracking, kein eigener Ser
 
 ## Zum Ausprobieren
 
+### Ein Schiff, mehrere Verläufe
+
+Über „Follow a ship“ steigst du in den Suez-Fall ein. Unter „Scenarios“ findest du alle drei Fälle. Der freie Globus pausiert, bis du zurückkehrst.
+
+| Fall | Was du veränderst | Was du siehst |
+|---|---|---|
+| Suez | 6, 20 oder 90 Tage Sperre | Wartet der Frachter aus Shanghai oder fährt er um Afrika? Wann liegt er in Rotterdam? |
+| Hormus | 50, 75 oder 95 % weniger Durchfahrten | Warum fehlt der Gastanker in Karachi, obwohl andere Schiffe anlegen? Wie stark sinken Pakistans Vorräte? |
+| China | 15, 45 oder 90 Tage weniger Produktionskapazität | Was ist schon auf See? Wann macht sich der Rückgang in China bei den Lieferungen in die USA bemerkbar? |
+
+1. Wähle im Suez-Fall erst sechs, dann 90 Tage. Starte „Play voyage“ und zieh die Uhr auf Tag 17,5. Der goldene Marker zeigt den aktuellen Lauf, der blaue die andere Route. Klick auf den Frachter, um an diesem Tag an Bord zu gehen.
+2. Folge dem goldenen Container mit „Inspect cargo“. Über „Port“ und „Watch unloading“ siehst du, wie ihn der Kran an Land hebt. Die Bewegung kannst du anhalten und mit dem Regler selbst steuern.
+3. Unter „Impact“ kannst du 60 Tage durchspielen. „Max gap“ zeigt den größten Abstand zwischen den Läufen. Wechsle am Kai die Variante, um denselben Tag aus derselben Perspektive zu vergleichen.
+
+Ein Stellplatz steht für ein Prozent eines normalen Tages. Die Tanks in Karachi zeigen die Brennstoffvorräte von ganz Pakistan. Die [Modellbeschreibung der Fälle](docs/scenario-journeys.md) erklärt, wie Atlas die Werte berechnet und wo die Darstellung vereinfacht.
+
+### Frei experimentieren
+
 1. **Suez sperren.** Klick auf „Close Suez“. Sobald die Kamera den Kanal erreicht, beginnt die 90-tägige Sperre. Findet Atlas einen passenden Frachter auf See, siehst du seinen bisherigen Kurs gestrichelt und den Umweg ums Kap in Gold.
 2. **Mitfahren.** Wähle „Ride along“. Zieh zum Umschauen und zoome näher ans Deck. „Back to route“ bringt dich zum Kursvergleich desselben Schiffs zurück. Mit „Reopen“ öffnest du den Kanal vorzeitig.
 3. **Den Zielhafen besuchen.** „Visit port“ springt 21 Tage vor und hält die Uhr an. Vergleiche Importe, Lager und Produktion im Zielland mit dem Normalzustand. Die Kurve zeigt, wann die wenigsten Waren ankamen. Der Besuch ist unabhängig vom Ankunftstag des Schiffs.
 4. **Zurück in der Zeit.** Zieh an der Zeitleiste. Mit „Change history from here“ nimmt die Geschichte ab dort einen anderen Verlauf.
 5. **Eigene Szenarien ausprobieren.** Zieh „Close a strait“ auf eine Meerenge. Am Ring bestimmst du die Stärke. Oder drück `/` und gib `close hormuz 95% 60 days`, `tariff us china 60%` oder `cut taiwan electronics 50%` ein.
-6. **Zurücklehnen.** Die geführte Tour unter „Scenarios“ startet die Simulation neu und erklärt die Sperrung des Suezkanals in rund 70 Sekunden.
+6. **Einen Hafen erkunden.** Suche über `/` nach Rotterdam. Wechsle zwischen Hafentotale, Liegeplatz, Tanks und Importen. Wähle ein beladenes Containerschiff am Kai, um den Kran zu steuern.
+7. **Zurücklehnen.** Unter „Scenarios“ → „Quick events“ liegen die neun Einzelereignisse und die geführte Suez-Tour. Die Tour startet die freie Simulation neu und dauert rund 70 Sekunden.
 
 <details>
 <summary>Alle Bedienelemente</summary>
@@ -47,6 +66,7 @@ Alle Bilder zeigen die laufende App. Kein Konto, kein Tracking, kein eigener Ser
 | Stärke ändern | Am Ring drehen oder die Pfeiltasten nutzen, wenn er den Fokus hat. Entf beendet das Ereignis |
 | Pause | Leertaste |
 | Einem beliebigen Schiff folgen | Schiff auf See anklicken und „Ride along“ wählen |
+| Zwischen Route, Schiff, Hafen und Folgen wechseln | Im Szenario die Pfeiltasten ← und → nutzen |
 | Befehlszeile | `/` |
 | Bedienelemente für ein Bildschirmfoto ausblenden | H |
 | Zurück | Esc |
@@ -56,7 +76,7 @@ Ereignisse lassen sich kombinieren. Ein Land wächst mit der Größe seiner Ver�
 
 </details>
 
-Am besten läuft Atlas am Computer mit Grafikbeschleunigung und WebGL 2. Handys und Geräte mit wenig Speicher bekommen kleinere Texturen und weniger Schiffe. Mit `?q=low` oder `?q=high` an der Adresse wählst du selbst. Im Hintergrund pausieren Kamera und Simulation. Beim Zurückwechseln läuft die Uhr nur weiter, wenn sie vorher lief.
+Am besten läuft Atlas am Computer mit Grafikbeschleunigung und WebGL 2. Handys und Geräte mit wenig Speicher bekommen kleinere Texturen und auf dem freien Globus weniger Schiffe. Die drei Fälle rechnen auf allen Geräten mit derselben Flotte. Mit `?q=low` oder `?q=high` an der Adresse wählst du die Grafikqualität selbst. Im Hintergrund pausieren Kamera und Simulation. Beim Zurückwechseln läuft die Uhr nur weiter, wenn sie vorher lief.
 
 ## So funktioniert es
 
