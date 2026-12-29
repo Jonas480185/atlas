@@ -17,7 +17,7 @@ export class Vessels {
    * riding, fade just the ones that would overlap the camera or its subject. */
   private opacity(x: number, y: number, z: number) {
     const p = this.center.set(x, y, z);
-    if (p.distanceToSquared(this.cam) > .01) return 1;
+    if (p.distanceToSquared(this.sight.start) > .01) return 1;
     p.setLength(1.00026);
     this.sight.closestPointToPoint(p, true, this.closest);
     const d = p.distanceTo(this.closest) / this.len;
@@ -110,7 +110,10 @@ export class Vessels {
       const length = this.sight.distanceSq();
       aboard = length > 1e-12 && length < .08 ** 2;
     }
-    for (let k = 0; k < this.tracks.length; k++) {
+    // Sample the tracked ship first so the visibility check below is also
+    // correct when a single frame spans several ship lengths.
+    for (let j = 0; j < this.tracks.length; j++) {
+      const k = !aboard ? j : j === 0 ? this.sel : j === this.sel ? 0 : j;
       const T = this.tracks[k]; if (!T) continue; const { v, xyz, cum } = T, n = cum.length, L = cum[n - 1];
       if (n < 2) { // in port: lies alongside while there is a berth free
         inf[4 * k + 3] = 0; if (!near || !this.berth) continue; const q = this.slots.get(v.to) ?? 0, y = Math.min(0.0026, this.len); if (!this.berth(v.to, q, y, this.bp, this.bd)) continue; this.slots.set(v.to, q + 1); const b = this.bp, d = this.bd; pos[3 * k] = b.x; pos[3 * k + 1] = b.y; pos[3 * k + 2] = b.z;
@@ -127,6 +130,11 @@ export class Vessels {
       // keep to starboard, spreading out in open water and closing up near turning points and straits
       const room = Math.min(1, Math.min(s - cum[i - 1], cum[i] - s) / 420), h = ((k * 0.61803) % 1), off = (0.00025 + (0.0012 + h * h * 0.0115) * room); const rx = dy * z - dz * y, ry = dz * x - dx * z, rz = dx * y - dy * x;
       x += rx * off; y += ry * off; z += rz * off; pos[3 * k] = x; pos[3 * k + 1] = y; pos[3 * k + 2] = z; dir[3 * k] = dx; dir[3 * k + 1] = dy; dir[3 * k + 2] = dz;
+      if (aboard && k === this.sel) {
+        this.sight.start.sub(this.sight.end);
+        this.sight.end.set(x, y, z).setLength(1.00026);
+        this.sight.start.add(this.sight.end);
+      }
       const waiting = v.stop >= 0 && s >= v.stop - 0.5 && !(t >= v.resume), show = this.filter < 0 || (this.filter === 0 ? v.cls === 0 || v.cls === 4 : this.filter === 1 ? v.cls === 1 || v.cls === 2 : v.cls === 3) ? 1 : 0;
       inf[4 * k] = v.cls; inf[4 * k + 1] = waiting ? 1 : v.status === 2 ? 2 : 0; inf[4 * k + 2] = v.laden ? 1 : 0; inf[4 * k + 3] = show * Math.max(0, Math.min(1, v.departed < v.t0 ? 1 : (s - 4) / 60, (L - s - 4) / 60)) * (waiting ? 0.75 + 0.25 * Math.sin(real * 3 + h * 6) : 1);
       if (aboard && k !== this.sel && show) inf[4 * k + 3] *= this.opacity(x, y, z);

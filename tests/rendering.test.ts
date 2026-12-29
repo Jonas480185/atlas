@@ -41,6 +41,10 @@ describe('ship models', () => {
     fleet.update(1, 0);
     expect(visibility()).toEqual([0, 1, 1]);
     expect(fleet.hulls.n).toEqual([0, 1, 0, 0, 0, 1]);
+    // At 1x, one frame can carry both ships several hull lengths forward.
+    // The camera is still at the last displayed position during this update.
+    fleet.update(1.06, 1 / 60);
+    expect(visibility()).toEqual([0, 1, 1]);
     fleet.aboard = false;
     fleet.update(1, 0);
     expect(visibility()).toEqual([1, 1, 1]);
