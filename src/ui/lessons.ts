@@ -43,10 +43,20 @@ export function gapDay(a: Trial, b: Trial, field: 'local' | 'other') {
   return gap >= .0005 ? day : null;
 }
 
-export function chapterText(run: Trial, chapter: Chapter, previous?: Trial) {
+export function chapterText(run: Trial, chapter: Chapter, previous?: Trial, inspect = false) {
   const { id, sea, original, berth } = run, ship = sea.voyages[original.id];
   const waiting = shipHeld(run), s = sea.snapshot;
   const count = (n: number) => `≈${fmt.n(n)}`;
+  if (inspect && chapter === 'ship') {
+    if (id === 'hormuz') return ['Gas for Karachi', 'The four domes cover storage tanks. As long as the carrier waits here, this cargo cannot replenish Pakistan’s reserves.'];
+    return ['Follow the gold box', id === 'suez'
+      ? 'This container left Shanghai before the closure. Find it under a crane when the ship reaches Rotterdam.'
+      : 'This load left Guangzhou before the slowdown. Follow the gold container onto the quay in Los Angeles.'];
+  }
+  if (inspect && chapter === 'port') {
+    if (id === 'hormuz') return ['Reserves in use', 'The gold level shows Pakistan’s national fuel stocks on day 30. See the impact to track the next 30 days.'];
+    return ['From ship to shore', 'The spreader locks onto the gold container. Follow it across the quay, or drag the slider to move the crane.'];
+  }
   if (chapter === 'route') {
     if (id === 'suez') {
       return waiting

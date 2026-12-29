@@ -6,6 +6,7 @@ import { caseIds, cases, chapters, chapterText, gapDay, settingName, shipHeld } 
 import { computeTrial, endStudy, getGlobe, useAtlas, viewTime } from './store';
 import { fmt } from './charts';
 import { EffectChart } from './EffectChart';
+import { CargoMark } from './CargoHandling';
 import { SceneLabel } from './SceneLabel';
 
 const arrow = 'M3 12h17m-7-7 7 7-7 7';
@@ -90,9 +91,9 @@ function Pins({ run, previous, board }: { run: Trial; previous?: Trial; board: (
   </div>;
 }
 
-function Details({ run, chapter, previous }: { run: Trial; chapter: Chapter; previous?: Trial }) {
+function Details({ run, chapter, previous, inspect }: { run: Trial; chapter: Chapter; previous?: Trial; inspect: boolean }) {
   const id = run.id, { snapshot } = run.sea;
-  const [title, body] = chapterText(run, chapter, previous);
+  const [title, body] = chapterText(run, chapter, previous, inspect);
   const via = (trial: Trial) => shipHeld(trial) ? 'Waiting' : 'Via the Cape';
   const date = (trial: Trial) => trial.berth ? `Day ${trial.berth.day}` : 'No arrival';
   const change = (trial: Trial) => id === 'suez' ? via(trial) : id === 'china'
@@ -125,7 +126,7 @@ function Scope({ run, hide }: { run: Trial; hide: () => void }) {
   return <dialog className="scope" ref={dialog} onCancel={hide} aria-label="About this simulation">
     <h2>How this case works</h2><p>{spec.context}</p><p>{spec.scale}</p>
     <p>Each choice starts on day 0 with the same fleet and 2023 trading patterns. All changes are relative to normal. The chart spans 60 days. Government responses are outside the model.</p>
-    <p>Ships, channels and berths are enlarged for visibility. One vessel represents roughly {fmt.n(run.sea.perMarker)} ships. The port illustrates a route. The figures come from the full network. Atlas simulates possible outcomes. It uses no live tracking or forecasts.</p>
+    <p>Ships, channels and berths are enlarged for visibility. The crane illustrates unloading at an occupied berth. It does not set the timing of national deliveries. One vessel represents roughly {fmt.n(run.sea.perMarker)} ships. The port illustrates a route. The figures come from the full network. Atlas simulates possible outcomes. It uses no live tracking or forecasts.</p>
     <button className="solid" onClick={hide}>Back to the case</button>
   </dialog>;
 }
@@ -136,6 +137,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
   const [chapter, turn] = useState<Chapter>('route'), [high, angle] = useState(false);
   const [when, seek] = useState<number | null>(null), [playing, play] = useState(false);
   const [scope, explain] = useState(false), [clean, cinema] = useState(false);
+  const [inspect, zoom] = useState(false);
   const [preview, show] = useState(false);
   const [revision, center] = useState(0);
   const panel = useRef<HTMLDivElement>(null), exit = useRef<HTMLButtonElement>(null);
@@ -144,22 +146,27 @@ export function CaseRoom({ id }: { id: CaseId }) {
   const low = run && previous ? gapDay(run,previous,'local') ?? run.low : run?.low ?? 0;
   const day = run ? (impact ? (when ?? low) : port ? (run.berth?.day ?? 30) : run.sea.snapshot.day) : 0;
   const go = (to: Chapter) => {
-    play(false); show(false); angle(false); turn(to);
+    play(false); show(false); zoom(false); angle(false); turn(to);
     if (to === chapter) center(n => n+1);
   };
-  const selectValue = (v: number) => { if (v !== value) { play(false); show(false); seek(null); pick(v); } };
+  const selectValue = (v: number) => { if (v !== value) { play(false); show(false); zoom(false); seek(null); pick(v); } };
   const compare = previous?.value ?? (value === spec.initial ? spec.contrast : spec.initial);
   const move = () => {
     if (impact) selectValue(compare);
     else go(chapters[chapters.indexOf(chapter)+1]);
   };
+  const focus = () => { angle(false); zoom(v => !v); };
   const seekTo = (d: number) => { play(false); seek(d); };
   useLayoutEffect(() => {
     const original = g.onPick, hover = g.onHover;
     g.onHover = () => {};
-    g.onPick = p => { if (p?.kind === 'ship' && p.id === run?.original.id && route) go('ship'); };
+    g.onPick = p => {
+      if (loading || clean || p?.kind !== 'ship' || p.id !== run?.original.id) return;
+      if (route) go('ship');
+      else if (chapter === 'ship' || (port && run.berth)) focus();
+    };
     return () => { g.onPick = original; g.onHover = hover; };
-  }, [g,route,run]);
+  }, [g,route,run,chapter,port,loading,clean]);
   useEffect(() => {
     exit.current?.focus({ preventScroll: true });
     const target = id === 'suez' ? { lon: 32.4, lat: 30.55, dist: 1.21 }
@@ -168,21 +175,21 @@ export function CaseRoom({ id }: { id: CaseId }) {
   }, [g,id]);
   useLayoutEffect(() => {
     if (!run) return;
-    positionScene(g, run, chapter, high, previous);
-  }, [g,run,chapter,high,revision,previous]);
+    positionScene(g, run, chapter, high, previous, inspect);
+  }, [g,run,chapter,high,revision,previous,inspect]);
   useLayoutEffect(() => {
     if (!run || (!port && !impact)) return;
     // Keep the seagoing model until the outbound camera can see a coastline.
     const swap = () => {
       if (g.ctl.pullingAway) return;
       if (comparing && previous) portMoment(g,previous,chapter,day,run,true);
-      else portMoment(g,run,chapter,day,previous);
+      else portMoment(g,run,chapter,day,previous,false,port && !run.berth && inspect);
       g.overlays.delete(swap);
     };
     g.overlays.add(swap);
     swap();
     return () => { g.overlays.delete(swap); };
-  }, [g,run,chapter,day,previous,port,impact,comparing]);
+  }, [g,run,chapter,day,previous,port,impact,comparing,inspect]);
   useLayoutEffect(() => {
     const el = panel.current!;
     const size = () => {
@@ -224,6 +231,8 @@ export function CaseRoom({ id }: { id: CaseId }) {
   const w = g.w, title = run && `${w.gateways[run.original.from].name} → ${spec.destination}`;
   return <section className={`journey ${chapter} ${clean ? 'clean' : ''}`} aria-label="Scenario">
     {run && route && !clean && <Pins run={run} previous={previous} board={() => go('ship')} />}
+    {run && !loading && !clean && id !== 'hormuz' && (chapter === 'ship' || port) &&
+      <CargoMark id={run.original.id} port={port ? run.original.to : null} inspect={inspect} focus={focus} />}
     <div className="journey-head">
       <h1>Atlas</h1>
       <nav aria-label="Choose a scenario">{caseIds.map(k => <button key={k} aria-pressed={id === k}
@@ -234,7 +243,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
       {run && <button className="about" onClick={() => explain(true)}>Simulation · Day {day} <Glyph d="M12 8h.1M12 12v4M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0" /></button>}
       {run && <span>{title}</span>}
     </div>
-    {run && !loading && <SceneLabel {...{ run, previous, chapter, day, comparing }} toggle={() => show(!preview)} />}
+    {run && !loading && <SceneLabel {...{ run, previous, chapter, day, comparing, inspect, focus }} suspended={scope} toggle={() => show(!preview)} />}
     <div className="experiment" ref={panel}>
       <div className="params">
         <label id="setting">{spec.setting}</label>
@@ -244,7 +253,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
       <div className="account" aria-live="polite">
         {error ? <p role="alert">{error}. Change the setting or go back to the globe.</p>
           : loading ? <div className="pending" role="status"><h2>{spec.question}</h2><p>Simulating 60 days…</p></div>
-          : run && <Details run={run} chapter={chapter} previous={previous} />}
+          : run && <Details run={run} chapter={chapter} previous={previous} inspect={inspect} />}
       </div>
       {run && !loading && impact && <>
         <EffectChart run={run} previous={previous} day={day} seek={seekTo} />
@@ -259,7 +268,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
           onClick={() => go(k)}><Glyph d={paths[k]} />{k[0].toUpperCase()+k.slice(1)}</button>)}</nav>
       <div className="views">
         {run && (chapter === 'ship' || (port && run.berth)) &&
-          <button className="angle" onClick={() => angle(!high)}>{high ? 'Close view' : chapter === 'ship' ? 'From above' : 'Whole port'}</button>}
+          <button className="angle" onClick={() => { zoom(false); angle(!high); }}>{high ? 'Close view' : chapter === 'ship' ? 'From above' : 'Whole port'}</button>}
         <button className="refocus" aria-label="Recenter camera" title="Recenter camera" onClick={() => center(n => n+1)}><Glyph d="M12 2v4m0 12v4M2 12h4m12 0h4m-2 0a8 8 0 1 1-16 0 8 8 0 0 1 16 0" /></button>
         <button className="hideCase" title="Hide controls (H)" aria-label="Hide controls" onClick={() => cinema(true)}><Glyph d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></button>
       </div>

@@ -1,3 +1,4 @@
+import { BAY, PICK } from './cargo';
 import { BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type IUniform } from 'three';
 
 type RGB = [number, number, number];
@@ -34,6 +35,7 @@ function containerShip() {
   let seed = 41;
   const next = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   k.hull(w, deck, navy, steel);
+  hawse(k);
   // Bays have a narrow gap between stacks, with fewer rows where the bow narrows.
   for (let bay = 0; bay < 18; bay++) {
     if (bay === 5 || bay === 6) continue;
@@ -42,12 +44,14 @@ function containerShip() {
     k.box(start, start + .044, deck, deck + .003, -.0055 * rows, .0055 * rows, grey);
     for (let r = 0; r < rows; r++) {
       const z = (r - rows / 2) * .011;
-      const height = levels - (next() < .32 ? 1 : 0);
+      const tracked = bay === BAY && r === Math.floor(rows/2);
+      const stack = levels - (next() < .32 ? 1 : 0);
+      const height = tracked ? 6 : stack;
       let c = colours[Math.floor(next() * colours.length)];
       for (let j = 0; j < height; j++) {
         const y = deck + .003 + j * .0095;
         if (next() < .63) c = colours[Math.floor(next() * colours.length)];
-        k.box(start, start + .043, y, y + .0091, z, z + .0106, c, 4);
+        k.box(start, start + .043, y, y + .0091, z, z + .0106, c, tracked && j === height-1 ? 5 : 4);
       }
     }
   }
@@ -136,6 +140,17 @@ function deckGear(k: Kit, gas: boolean) {
   k.box(-.471,-.445,deck+.087,deck+.116,-.014,.014,[.79,.28,.05]);
   k.box(-.472,-.444,deck+.112,deck+.125,-.0145,.0145,[.06,.08,.105]);
 }
+/** A short run of links descends from the hawse pipe on the starboard
+ * bow. The waiting flag hides the chain once the vessel gets under way. */
+function hawse(k: Kit) {
+  const iron: RGB = [.036,.046,.048], brass: RGB = [.68,.49,.23];
+  k.box(.427,.448,.025,.037,.026,.043,iron);
+  for (let i=0; i<14; i++) {
+    const t=i/13, x=.44+.057*t, y=.032-.043*t*t, z=.04+.013*t;
+    const r=i%2 ? .0017 : .0027;
+    k.box(x-.0033,x+.0033,y-r,y+r,z-.0028,z+.0028,i%2 ? iron : brass,6);
+  }
+}
 function build(cls: number, detail = false) {
   const k = new Kit(), w = 0.078; let s = 11 + cls; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   if (cls === 0) { k.hull(w, 0.06, [0.05, 0.10, 0.17], [0.20, 0.12, 0.09]); const P: RGB[] = [[0.62, 0.09, 0.05], [0.05, 0.22, 0.44], [0.75, 0.36, 0.05], [0.62, 0.64, 0.62], [0.05, 0.34, 0.27], [0.70, 0.55, 0.12]]; for (let b = 0; b < 13; b++) { const x = -0.44 + b * 0.064; if (b === 3) continue; const nar = b > 11 ? 0.62 : 1; for (let q = 0; q < 6; q++) { const z = -w * 0.94 * nar + (q * w * 1.88 * nar) / 6, hh = 0.034 + 0.044 * r() + (b < 11 ? 0.018 : 0), c = P[Math.floor(r() * 6)], d = P[Math.floor(r() * 6)]; k.box(x, x + 0.055, 0.06, 0.06 + hh * 0.55, z + 0.001, z + (w * 1.88 * nar) / 6 - 0.001, c, 2); k.box(x, x + 0.055, 0.06 + hh * 0.55, 0.06 + hh, z + 0.001, z + (w * 1.88 * nar) / 6 - 0.001, d, 2); } } k.bridge(-0.215, w, 0.06, 0.105); }
@@ -143,14 +158,22 @@ function build(cls: number, detail = false) {
   else if (cls === 2) { k.hull(w, 0.062, [0.10, 0.26, 0.40], [0.36, 0.38, 0.38]); k.bridge(-0.41, w, 0.062, 0.075); for (let i = 0; i < 4; i++) { k.dome(-0.27 + i * 0.165, 0.062, 0.073, [0.80, 0.83, 0.82], detail); } }
   else if (cls === 3) { k.hull(w, 0.052, [0.30, 0.08, 0.05], [0.30, 0.31, 0.29]); k.bridge(-0.42, w, 0.052, 0.07); for (let i = 0; i < 7; i++) { const x = -0.34 + i * 0.104; k.box(x, x + 0.072, 0.052, 0.068, -w * 0.62, w * 0.62, [0.42, 0.36, 0.22]); if (i % 2 && i < 6) { k.box(x + 0.084, x + 0.092, 0.052, 0.125, -0.005, 0.005, [0.85, 0.65, 0.15]); k.box(x + 0.084, x + 0.15, 0.121, 0.127, -0.004, 0.004, [0.85, 0.65, 0.15]); } } }
   else { k.hull(w, 0.06, [0.12, 0.20, 0.30], [0.7, 0.7, 0.7]); k.box(-0.49, 0.33, 0.06, 0.16, -w * 0.98, w * 0.98, [0.74, 0.77, 0.78]); k.box(-0.49, 0.331, 0.085, 0.1, -w * 0.985, w * 0.985, [0.06, 0.28, 0.42]); k.box(0.24, 0.36, 0.16, 0.178, -w * 1.02, w * 1.02, [0.8, 0.8, 0.8]); k.box(0.36, 0.3605, 0.164, 0.174, -w, w, [1, 0.8, 0.45], 1); }
-  if (detail && (cls === 1 || cls === 2)) deckGear(k, cls === 2);
+  if (detail && (cls === 1 || cls === 2)) { deckGear(k, cls === 2); hawse(k); }
   return k;
 }
 /** Solid ship models for close views; far away the fleet is drawn as glyphs. */
 export class Hulls {
   group = new Group(); private g: InstancedBufferGeometry[] = []; private close = new Map<number, number>(); private a: InstancedBufferAttribute[][] = []; readonly cap = 420; n: number[] = []; mat: ShaderMaterial;
   constructor(u: Record<string, IUniform>, own: Record<string, IUniform>) {
-    this.mat = new ShaderMaterial({ side: DoubleSide, transparent: true, uniforms: { ...u, ...own }, vertexShader: /* glsl */ `attribute vec4 col; attribute vec4 p,d,q; uniform vec3 uCam,uSun; uniform float uPx,uTime; varying vec3 vN,vC; varying float vG,vA,vS,vW,vF; varying vec3 vO,vM; void main(){ vO=position; vM=normal; vec3 n=normalize(p.xyz), f=normalize(d.xyz), r=cross(f,n); float L=p.w; float t=uTime*1.1+q.w*40.; vec3 x=position; x.y-=q.y*.012; float ro=sin(t)*.022,pi=cos(t*.8)*.010; x.y+=x.z*ro+x.x*pi; vec3 P=p.xyz+(f*x.x+n*x.y*1.25+r*x.z)*L; vN=normalize(f*normal.x+n*normal.y+r*normal.z); vC=col.rgb; vG=col.a; vA=q.x; vS=d.w; vW=q.z; vF=max(dot(n,uSun),-1.); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`,
+    this.mat = new ShaderMaterial({ side: DoubleSide, transparent: true, uniforms: { ...u, ...own }, vertexShader: /* glsl */ `attribute vec4 col; attribute vec4 p,d,q; uniform vec3 uCam,uSun; uniform float uPx,uTime; uniform vec4 uLift; varying vec3 vN,vC; varying float vG,vA,vS,vW,vF; varying vec3 vO,vM; void main(){ vO=position; vM=normal; vec3 n=normalize(p.xyz), f=normalize(d.xyz), r=cross(f,n); float L=p.w; float t=uTime*1.1+q.w*40.; vec3 x=position; x.y-=q.y*.012; float ro=sin(t)*.022,pi=cos(t*.8)*.010; x.y+=x.z*ro+x.x*pi; vec3 P=p.xyz+(f*x.x+n*x.y*1.25+r*x.z)*L; vN=normalize(f*normal.x+n*normal.y+r*normal.z); vC=col.rgb; vG=col.a; vA=q.x;
+        if(col.a>5.5) {
+          if(q.z<.5) { gl_Position=vec4(2.,2.,2.,1.); return; }
+          vG=0.;
+        } else if(col.a>4.5) {
+          if(uLift.x>=${PICK} && d.w>.5) { gl_Position=vec4(2.,2.,2.,1.); return; }
+          if(uLift.x==-1.) vG=4.;
+        }
+         vS=d.w; vW=q.z; vF=max(dot(n,uSun),-1.); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`,
       fragmentShader: /* glsl */ `varying vec3 vN,vC; varying float vG,vA,vS,vW,vF; varying vec3 vO,vM; uniform vec3 uSun; void main(){ float box=step(1.5,vG)*step(vG,2.5), house=step(2.5,vG), lamp=vG<1.5?vG:0.; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; float day=smoothstep(-.12,.2,vF); float l=max(dot(n,uSun),0.)*1.07*day+.05+.34*day*(.72+.28*vM.y); vec3 k=vC; float ax=abs(vM.x)>.5?vO.z:vO.x, fine=1.-smoothstep(.0014,.0060,fwidth(ax)+fwidth(vO.y));
         if(vG>3.5){
           float side=step(abs(vM.y),.5), cell=fract((vO.y-.05)/.0095);
@@ -164,7 +187,7 @@ export class Hulls {
         else k*=mix(1.,.90+.10*smoothstep(.0,.03,abs(fract(ax*11.)-.5)),fine*step(vO.y,.05));
         vec3 warm=mix(vec3(1.,.62,.36),vec3(1.),smoothstep(.02,.42,vF)); vec3 c=k*(l*mix(vec3(1.),warm,.49));
         c*=.46+.54*smoothstep(.003,.04,vO.y);
-        c+=vec3(.006,.013,.024)*day*(1.-smoothstep(.02,.045,vO.y)); c+=vec3(1.,.66,.30)*lamp*((1.-day)*3.5+vW*.65); c=mix(c,vec3(.85,.08,.32)*(.35+l*.5),vW*(.22-.19*vS)); c*=1.+vS*.045; gl_FragColor=vec4(c,vA); }` });
+        c+=vec3(.006,.013,.024)*day*(1.-smoothstep(.02,.045,vO.y)); c+=vec3(1.,.66,.30)*lamp*((1.-day)*3.5+vW*.30); c=mix(c,vec3(.85,.08,.32)*(.35+l*.5),vW*(.22-.19*vS)); c*=1.+vS*.045; if(vG>4.5) c=vec3(1.,.51,.048)*(1.12+.55*max(0.,vM.y)); gl_FragColor=vec4(c,vA); }` });
     for (let c = 0; c < 5; c++) this.add(build(c), this.cap);
   }
   private add(k: Kit, capacity: number) {

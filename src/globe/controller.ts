@@ -65,8 +65,12 @@ export class Controller {
     this.to.lon -= (x * k) / Math.max(0.25, Math.cos(this.to.lat * D)); this.to.lat = clamp(this.to.lat + y * k, -78, 80);
   }
   zoom(f: number, x?: number, y?: number) {
-    if (this.ride) { this.ride.r = clamp(this.ride.r * f, 0.00135, 0.06); return; }
-    if (this.orbit) { this.to.dist = 1 + clamp((this.to.dist - 1) * f, .00165, .021); return; }
+    if (this.ride) { this.ride.r = clamp(this.ride.r * f, .00086, 0.06); return; }
+    if (this.orbit) {
+      const min = Math.max(.00054, (.00047-this.elevation) / Math.max(.05,Math.cos(this.to.tilt)));
+      this.to.dist = 1 + clamp((this.to.dist - 1) * f, min, .021);
+      return;
+    }
     const d = clamp(1 + (this.to.dist - 1) * f, 1.0045, 6.5), g = x != null && y != null && d < 3 ? this.ground(x, y) : null;
     if (g) { const k = clamp(1 - (d - 1) / (this.to.dist - 1), -0.35, 0.35), dl = ((((g[0] - this.cur.lon) % 360) + 540) % 360) - 180; if (Math.abs(dl) < 60) { this.to.lon += dl * k; this.to.lat = clamp(this.to.lat + (g[1] - this.cur.lat) * k, -78, 80); } }
     this.to.dist = d; this.to.tilt = this.own ? Math.min(this.to.tilt, this.maxTilt()) : this.lean(d); if (d > 3) { this.own = false; this.to.heading = Math.round(this.to.heading / 360) * 360; }

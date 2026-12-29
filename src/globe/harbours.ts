@@ -1,6 +1,7 @@
 import { BufferAttribute, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NotEqualStencilFunc, ReplaceStencilOp, ShaderMaterial, Vector3, Vector4, type BufferGeometry, type IUniform } from 'three';
 import { toXYZ, type World } from '../sim/data';
 import { BASIN, COMMON } from './glsl';
+import { BAY, bayX, hoist, LOAD_X, PICK, SET_DOWN } from './cargo';
 import { Kit } from './hulls';
 import { Shorelines } from './shorelines';
 
@@ -17,6 +18,11 @@ attribute vec3 c,e; attribute vec4 l,s,col; attribute float seed; uniform float 
 // s.w is set only for a container ship actually berthed beneath the
 // gantry. The shadow, load, trolley and cables share one hoist cycle.
 uniform float uCraneMotion;
+uniform vec4 uLift,uGantry;
+bool trackedCrane() {
+  vec3 d=c-uGantry.xyz;
+  return uLift.x>=0. && abs(l.x-uGantry.w)<.001 && dot(d,d)<1e-12 && s.w>.5;
+}
 uniform vec4 uMeter, uMeterSite;
 varying vec2 vCell;
 varying float vGauge;
@@ -33,10 +39,18 @@ vec3 part() {
     float drop=smoothstep(.43,.515,t)-smoothstep(.545,.64,t);
     float z=mix(-.065,.184,across);
     float y=.025+.050*lift-.139*drop;
+    if(trackedCrane()){
+      z=uLift.y;
+      y=uLift.z;
+      if(col.a>.3){
+        if(uLift.x<${PICK}) return vec3(0.);
+        // After release the load stays on the quay.
+        if(uLift.x>=${SET_DOWN}) y=-.079;
+        p.y=.088+(p.y-.088)*.73;
+      }
+    } else if(col.a>.3 && (s.w<.5 || t>.53 || t<.02)) return vec3(0.);
     p.z+=mix(.169,z,s.w);
     if(p.y<.15) p.y+=mix(.076,y,s.w);
-    // Release the load at the quay. The empty spreader returns over water.
-    if(col.a>.3 && (s.w<.5 || t>.53 || t<.02)) p=vec3(0.);
   }
   if(measuring()){
     if(l.w>3.5) p.y*=2.6;
@@ -54,6 +68,31 @@ export class Harbours {
   group = new Group(); readonly u: Record<string, IUniform>; private sites: Site[] = []; private g: InstancedBufferGeometry[] = []; private at: Record<string, InstancedBufferAttribute>[] = []; private shown = ''; private clock = 0;
   private shores: Shorelines;
   private base = '';
+  /** The other gantries keep their own cycles. Only this one synchronises
+   * with the tracked load. Negative values return control to the fleet. */
+  handle(port = -1, progress = -1) {
+    const site = this.sites[port];
+    if (!site || progress < 0) { this.u.uLift.value.x = progress; return; }
+    const { c, berths } = site;
+    this.u.uGantry.value.set(c.x,c.y,c.z,Harbours.offset(berths,0)+LOAD_X);
+    const { t,z,height,phase } = hoist(progress);
+    this.u.uLift.value.set(t,z,height,0);
+    return phase;
+  }
+  private inland = new Vector3();
+  /** Reconstruct the centre of the moving box from the same frame and
+   * offsets the vertex shader uses. No GPU readback or screen sampling. */
+  loadAnchor(port: number, out: Vector3) {
+    const site = this.sites[port], lift = this.u.uLift.value;
+    if (!site || lift.x < PICK) return false;
+    const { c,e } = site, len = this.u.uLen.value;
+    const inland = this.inland.crossVectors(c,e);
+    const y = lift.x >= SET_DOWN ? -.079 : lift.z;
+    out.copy(c).addScaledVector(e,this.u.uGantry.value.w*len).addScaledVector(inland,.055*len)
+      .setLength(1.00026 + (.022 + (.0836+y)*1.24)*len)
+      .addScaledVector(inland,(-.109 + lift.y)*len);
+    return true;
+  }
   /** Each cell in the illustrated yard represents one percentage point.
    * Keep the free port intact and change the layout only on entering or
    * leaving this view. Scrubbing days only changes uniforms. */
@@ -107,10 +146,15 @@ export class Harbours {
   constructor(readonly w: World, shared: Record<string, IUniform>, readonly detail: number, calm: boolean) {
     this.shores = new Shorelines(w.gateways.length);
     shared.uShore.value = this.shores.texture;
-    this.u = { ...shared, uMeter: { value: new Vector4() }, uMeterSite: { value: new Vector4() },
+    this.u = { ...shared, uGantry: { value: new Vector4() }, uMeter: { value: new Vector4() }, uMeterSite: { value: new Vector4() },
       uCraneMotion: { value: calm ? 0 : 1 }, uLen: { value: 0.0012 }, uRise: { value: 0 } };
     const mat = new ShaderMaterial({ side: DoubleSide, uniforms: this.u, vertexShader: /* glsl */ `${COMMON} ${place}
-      void main(){ vec3 b,a,i; float R=site(b,a,i); vec3 q=part(); q.y*=uRise; vec3 P=b*(R+(l.z*uRise+q.y)*uLen)+(a*q.x+i*q.z)*uLen; vN=normalize(a*normal.x+b*normal.y+i*normal.z); vO=vec3(q.x+s.x*.5,q.y,q.z+s.z*.5); vS=normal; vC=col; vK=l.w; vR=seed; vF=dot(b,uSun); vY=position.y;
+      void main(){ vec3 b,a,i; float R=site(b,a,i); vec3 q=part(); q.y*=uRise; vec3 P=b*(R+(l.z*uRise+q.y)*uLen)+(a*q.x+i*q.z)*uLen; vN=normalize(a*normal.x+b*normal.y+i*normal.z); vO=vec3(q.x+s.x*.5,q.y,q.z+s.z*.5); vS=normal; vC=col;
+      if(l.w>6.5 && col.a>.1 && col.a<.4 && uLift.x>=0.) {
+        if(!trackedCrane()) vC=vec4(.11,.18,.21,0.);
+        else if(col.a>.3) vC=vec4(1.,.51,.048,-1.);
+      }
+      vK=l.w; vR=seed; vF=dot(b,uSun); vY=position.y;
       vCell=position.xz;
       vGauge=measuring() ? (l.w>3.5 ? position.y : s.w) : -2.; gl_Position=R<0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(P,1.); }`,
       fragmentShader: /* glsl */ `varying vec3 vN,vO,vS; varying vec4 vC; varying float vK,vR,vF,vY; ${COMMON}
@@ -159,6 +203,7 @@ export class Harbours {
             o=mix(.08*o+tint,vec3(.09,.145,.16)*(.57+.23*d),top);
           }
         }
+        if(vC.a<-.5) o=vC.rgb*(1.12+.55*top);
         gl_FragColor=vec4(o,1.); }` });
     // shadows are the same shapes flattened along the sunlight; the stencil keeps overlaps from doubling up
     const shade = new ShaderMaterial({ side: DoubleSide, transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilZPass: ReplaceStencilOp, uniforms: this.u, vertexShader: /* glsl */ `${COMMON} ${place} varying float vA;
@@ -187,17 +232,19 @@ export class Harbours {
   }
   /** A close view tracks the first berth in the same frame used by the hull.
    * Other angles look inland across the working yard and tank farm. */
-  frame(port: number, angle: 'berth' | 'yard' | 'tanks' | 'wide', portrait: boolean) {
+  frame(port: number, angle: 'berth' | 'crane' | 'yard' | 'tanks' | 'wide', portrait: boolean) {
     const s = this.sites[port];
     if (!s) return;
     const width = s.berths * .56 + .15, x = angle === 'berth' ? Harbours.offset(s.berths, 0)
       : angle === 'tanks' ? -.8 * width : angle === 'yard' ? .19 * width : 0;
     const { left, step } = this.storage(s);
-    const focus = angle === 'yard' ? left + 10.5 * step : x;
-    const z = angle === 'berth' ? -.09 : angle === 'wide' ? .09 : .42;
+    const focus = angle === 'yard' ? left + 10.5 * step
+      : angle === 'crane' ? Harbours.offset(s.berths,0) + LOAD_X : x;
+    const z = angle === 'crane' ? -.012 : angle === 'berth' ? -.09 : angle === 'wide' ? .09 : .42;
     const p = s.c.clone().addScaledVector(s.e, .0011*focus)
       .addScaledVector(new Vector3().crossVectors(s.c, s.e), .0011*z).normalize();
     const [range, tilt, turn, lift] = angle === 'berth' ? [.0024,1.424,-27,.00038]
+      : angle === 'crane' ? [.00068,1.15,-66,.00039]
       : angle === 'tanks' ? [.00198,1.14,22,.00034]
       : angle === 'yard' ? [step*.042,.65,-5,.00032]
       : [.0011*width*4.1,1.26,-34,.00036];
@@ -216,8 +263,8 @@ export class Harbours {
       for (let slot = 0; slot < s.berths; slot++) {
         const centre = Harbours.offset(s.berths, slot);
         // Keep the trolley clear of the bridge and foremast.
-        for (const bay of [2, 8, 13, 16]) {
-          const x = centre + .96 * (-.4265 + bay * .046);
+        for (const bay of [2, 8, 13, BAY]) {
+          const x = centre + .96 * bayX(bay);
           if (x > xo + .035) crane.push([x, .055, 0, 1, 1.24, 1, CRANE, ((s.port * 7) % 3) / 3 + .05]);
         }
       }

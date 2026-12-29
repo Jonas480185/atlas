@@ -1,6 +1,7 @@
 import type { Trial, CaseId } from '../sim/trials';
 import type { Globe } from './Globe';
 import type { View } from './controller';
+import { BAY, bayX } from './cargo';
 import { makeTrack, Vessels, type Track } from './vessels';
 
 export type Chapter = 'route' | 'ship' | 'port' | 'impact';
@@ -24,7 +25,7 @@ export function remaining(track: Track, day: number): Float32Array {
 
 /** One live WebGL scene throughout. The ship view plays the remaining
  * fraction of a fleet tick slowly. No path extends through a closed gate. */
-export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: boolean, previous?: Trial) {
+export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: boolean, previous?: Trial, inspect = false) {
   const { original, sea, id } = run, ship = sea.voyages[original.id];
   const port = original.to, ctl = g.ctl;
   g.showDetour(null);
@@ -38,11 +39,18 @@ export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: bool
     g.paint('none', sea.snapshot);
     g.setEdges(sea.edge, true);
     if (chapter === 'ship') {
-      g.ride(ship.id, id === 'china' ? 16 : id === 'hormuz' ? 6 : 3);
+      g.ports.handle(-1,-2);
+      const focus = inspect && id !== 'hormuz' ? bayX(BAY) : 0;
+      g.ride(ship.id, id === 'china' ? 16 : id === 'hormuz' ? 6 : 3,focus);
       if (ctl.ride) {
         ctl.ride.r *= high ? 2.22 : .91;
         if (ship.stop >= 0 && id === 'suez') { ctl.ride.pitch = .255; ctl.ride.yaw = -.78; }
         if (high) { ctl.ride.pitch = .63; ctl.ride.yaw = .7; }
+        if (inspect) {
+          ctl.ride.pitch = id === 'hormuz' ? .39 : .385;
+          ctl.ride.yaw = id === 'hormuz' ? -2.54 : -2.63;
+          ctl.ride.r *= id === 'hormuz' ? .64 : .49;
+        }
       }
       return;
     }
@@ -62,9 +70,10 @@ export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: bool
   }
 
   const angle = chapter === 'impact' ? (id === 'hormuz' ? 'tanks' : 'yard')
-    : high || !run.berth ? 'wide' : 'berth';
+    : inspect ? (run.berth ? 'crane' : 'tanks') : high || !run.berth ? 'wide' : 'berth';
+  if (chapter === 'port' && run.berth) g.ports.handle(port,0);
   const light = id === 'hormuz' ? 1 : id === 'china' ? 14 : 4;
-  const view = g.portView(port, angle, chapter === 'port' && run.berth ? ship.id : -1, light);
+  const view = g.portView(port, angle, chapter === 'port' && run.berth ? ship.id : -1, angle === 'crane' ? 9 : light);
   if (!view) return;
   const travel = Math.abs(view.lat - ctl.cur.lat) > 2 || Math.abs((view.lon - ctl.cur.lon) % 360) > 2;
   ctl.fly(view, travel ? 3.65 : 1.5);
@@ -73,14 +82,14 @@ export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: bool
 
 /** Show the sampled ships actually in port at this moment. On arrival the
  * selected voyage takes priority. At the impact date the berth may be empty. */
-export function portMoment(g: Globe, run: Trial, chapter: Chapter, day: number, previous?: Trial, compare = false) {
+export function portMoment(g: Globe, run: Trial, chapter: Chapter, day: number, previous?: Trial, compare = false, tanks = false) {
   const impact = chapter === 'impact', o = run.days[day];
   const stop = !impact && run.berth ? run.berth : o;
   g.momentAt(stop.day);
   g.ships.preview(stop.docked);
   g.marks.set([]);
   g.ports.closures([]);
-  if (impact) {
+  if (impact || tanks) {
     g.ports.gauge(run.original.to, run.id === 'hormuz' ? 'tanks' : 'yard', o.local, previous?.days[day].local, compare);
   } else g.ports.gauge();
 }

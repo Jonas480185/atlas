@@ -1,6 +1,7 @@
 import { Color, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { toXYZ, type World } from '../sim/data';
 import type { AreaDetail, Snapshot, Voyage } from '../sim/engine';
+import { BAY, bayX } from './cargo';
 import { Controller } from './controller';
 import { Harbours } from './harbours';
 import { Heavens } from './heavens';
@@ -155,10 +156,27 @@ export class Globe {
     this.ships.mat.uniforms.uSel.value = detour?.track.v.id ?? this.selShip;
   }
   private marker = new Vector3();
+  private bow = new Vector3();
+  /** Project a cargo marker in the near field. Horizon tests for map
+   * pins would reject a camera this close to the vessel. */
+  loadScreen(id: number, port: number | null) {
+    const ships = this.ships, len = ships.rendered.get(id);
+    if (!len || this.ctl.flying || (port == null && this.ctl.ride?.t !== 1)) return null;
+    const point = this.marker;
+    if (port == null || !this.ports.loadAnchor(port,point)) {
+      const loaded = port == null ? 1 : .4;
+      const forward = this.bow.fromArray(ships.dir,3*id).normalize();
+      point.fromArray(ships.pos,3*id).setLength(1.00026 + (.102-.012*loaded)*1.25*len)
+        .addScaledVector(forward,bayX(BAY)*len);
+    }
+    point.project(this.cam);
+    if (Math.abs(point.z)>1 || Math.abs(point.x)>1 || Math.abs(point.y)>1) return null;
+    return { x: (1+point.x)*this.res.x/2, y: (1-point.y)*this.res.y/2 };
+  }
   private harbourLight: { up: Vector3; along: Vector3; sun: number } | null = null;
   private deckAngle = 4;
   /** Focus an existing 3D quay using the same bearing as its waterfront. */
-  portView(port: number, angle: 'berth' | 'yard' | 'wide' | 'tanks', ship = -1, sun = 6) {
+  portView(port: number, angle: 'berth' | 'crane' | 'yard' | 'wide' | 'tanks', ship = -1, sun = 6) {
     const view = this.ports.frame(port, angle, this.cam.aspect < .85);
     if (!view) return;
     this.illuminate(port, view, sun);
@@ -179,6 +197,7 @@ export class Globe {
     this.dirty = true;
     this.harbourLight = null;
     this.ports.gauge();
+    this.ports.handle();
     this.ships.focusPort = this.ships.alongside = -1;
     this.ctl.orbit = false;
     if (port == null) return;
@@ -201,7 +220,7 @@ export class Globe {
   // leaves the sun in place, and the same sunlight slider still sets its height.
   private deckLight = new Vector3();
   private deckShip = -1;
-  ride(id: number | null, sun = 4) {
+  ride(id: number | null, sun = 4, forward = 0) {
     if (id == null) { this.ctl.board(null); return; }
     this.deckShip = id;
     this.deckAngle = sun;
@@ -222,6 +241,7 @@ export class Globe {
       }
       this.planet.u.uDeck.value.copy(p).normalize();
       this.planet.u.uHeading.value.copy(h);
+      if (forward) p.addScaledVector(h,forward * this.ships.len*(.8+.35*(id*.61803%1)));
       return { p, d };
     });
   }
