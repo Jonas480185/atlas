@@ -12,12 +12,21 @@ describe('economy', () => {
     const stockBefore = eco.stock.slice(), domestic = eco.ship.slice(0, w.R * w.S);
     e.advance(1);
     let received = 0, normal = 0;
-    for (let k = 0; k < stockBefore.length; k++) {
-      if (k % w.S >= w.G) continue;
-      received += eco.stock[k] - stockBefore[k] + eco.use[k] - domestic[k];
-      normal += eco.imp0[k];
+    const { world, arrivals, cover, coverSector } = e.snapshot();
+    for (let d = 0; d < w.R; d++) {
+      let imports = 0, base = 0;
+      for (let s = 0; s < w.G; s++) {
+        const k = d * w.S + s;
+        imports += eco.stock[k] - stockBefore[k] + eco.use[k] - domestic[k];
+        base += eco.imp0[k];
+        if (eco.q0[k] * 365 > 500) expect(cover[d]).toBeLessThanOrEqual(eco.cover(d, s) + 1e-6);
+      }
+      expect(arrivals[d]).toBeCloseTo(base ? imports / base : 1, 5);
+      if (coverSector[d] >= 0) expect(cover[d]).toBeCloseTo(eco.cover(d, coverSector[d]), 6);
+      else expect(cover[d]).toBe(2);
+      received += imports;
+      normal += base;
     }
-    const { world } = e.snapshot();
     expect(world.arrivals).toBeCloseTo(received / normal, 6);
     expect(world.arrivals).toBeLessThan(world.trade - .05);
   });

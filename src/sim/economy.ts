@@ -24,6 +24,8 @@ export class Economy {
   readonly fd0: Float64Array; readonly price: Float64Array; readonly cost: Float64Array; private vaCost: Float64Array; private cpiW: Float64Array;
   readonly worldPrice: Float64Array; readonly income: Float64Array; readonly gdp: Float64Array; readonly cpi: Float64Array; readonly gdp0: Float64Array;
   readonly rate = new Float64Array(5).fill(1); private fleet = new Float64Array(5).fill(1);
+  readonly arrivalsByArea: Float64Array;
+  private readonly imports0: Float64Array;
   day = 0; tradeIndex = 1; arrivalsIndex = 1; queueIndex = 0;
   private ord: Float64Array; private lost: Float64Array; private eff: Float64Array; private frt: Float64Array; private arr: Float64Array; private leadT: Float64Array;
   private crit: Float64Array;
@@ -40,11 +42,14 @@ export class Economy {
     this.t0 = fl(); this.sh0 = fl(); this.ship = fl(); this.av = fl().fill(1); this.blocked = fl(); this.lead = fl(); this.seaW = fl(); this.tariff = fl(); this.tariffTo = fl();
     this.trapped = fl(); this.cls = new Uint8Array(n); this.fA = fl(); this.fB = fl(); this.km0 = fl(); this.km = fl();
     this.x0 = db(rs); this.q0 = db(rs); this.imp0 = db(rs);
+    this.arrivalsByArea = db(R).fill(1);
+    this.imports0 = db(R);
     for (let i = 0; i < n; i++) {
       let o, d, s, v;
       if (i < rs) { o = d = (i / S) | 0; s = i % S; v = dom[i]; } else { const k = idx[i - rs]; s = k % S; const od = (k / S) | 0; o = (od / R) | 0; d = od % R; v = T[k]; }
       v = Math.max(v, 1e-3) / 365;
       this.po[i] = o; this.pd[i] = d; this.ps[i] = s; this.t0[i] = v; this.x0[o * S + s] += v; this.q0[d * S + s] += v; if (o !== d) this.imp0[d * S + s] += v;
+      if (o !== d && s < G) this.imports0[d] += v;
     }
     for (let i = 0; i < n; i++) {
       const o = this.po[i], d = this.pd[i], s = this.ps[i]; this.sh0[i] = this.t0[i] / this.q0[d * S + s];
@@ -148,15 +153,20 @@ export class Economy {
     arr.fill(0);
     for (let i = rs; i < n; i++) { const v = this.ring[slot + i]; if (v) { arr[pd[i] * S + ps[i]] += v; this.ring[slot + i] = 0; } }
     let qu = 0, im = 0, landed = 0;
+    this.arrivalsByArea.fill(0);
     for (let i = 0; i < rs; i++) { // imports pass through ports of finite capacity
       if (i % S >= G) continue;
       const want = this.queue[i] + arr[i], ok = Math.min(want, this.imp0[i] * P.portHandling + 1e-9);
       landed += ok;
+      this.arrivalsByArea[(i / S) | 0] += ok;
       this.queue[i] = want - ok; this.pipe[i] -= ok; this.stock[i] += ok + this.ship[i]; qu += this.queue[i]; im += this.imp0[i];
     }
     // Value of imports cleared today, after port queues. Domestic deliveries
     // and services never enter this measure, including on the baseline day.
     this.arrivalsIndex = im > 0 ? landed / im : 1;
+    for (let d = 0; d < R; d++) {
+      this.arrivalsByArea[d] = this.imports0[d] > 0 ? this.arrivalsByArea[d] / this.imports0[d] : 1;
+    }
     this.queueIndex = im > 0 ? qu / im : 0;
 
     // desired output, rationing, production
