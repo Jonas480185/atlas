@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "backtest": "vite-node scripts/backtest.ts"
+    "backtest": "vite-node scripts/backtest.ts",
+    "case:suez": "vite-node --script scripts/suez.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

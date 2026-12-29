@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 414" role="img" aria-labelledby="title description" xml:lang="de">
+  <title id="title">Weltweiter Warenhandel bei einer 90-tägigen Sperre des Suezkanals</title>
+  <desc id="description">Modelltag 27. Versand bei 99,93, abgefertigte Importe bei 89,51. Normalwert 100.</desc>
+  <rect width="840" height="414" fill="#071820"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#b9cfd9">
+    <text x="34" y="44" font-size="26" font-weight="bold" fill="#f3f8fa">Weltweiter Warenhandel</text>
+    <text x="804" y="44" text-anchor="end">Index 100 = normal</text>
+    <path d="M70 111H790" stroke="#304753"/>
+    <text x="54" y="118" text-anchor="end">100</text>
+    <path d="M70 206H790" stroke="#304753"/>
+    <text x="54" y="213" text-anchor="end">95</text>
+    <path d="M70 301H790" stroke="#304753"/>
+    <text x="54" y="308" text-anchor="end">90</text>
+    <path d="M466 80V345" stroke="#6b8491" stroke-dasharray="4 5" stroke-width="2"/>
+    <g fill="none" stroke-width="4" stroke-linejoin="round">
+      <polyline stroke="#f8bd63" points="70,111.00 88,111.00 106,111.00 124,111.00 142,111.00 160,111.32 178,112.63 196,116.41 214,126.06 232,137.94 250,149.91 268,162.70 286,173.13 304,178.54 322,202.87 340,213.49 358,240.97 376,267.27 394,280.87 412,294.75 430,298.42 448,308.15 466,310.30 484,302.69 502,277.63 520,263.34 538,239.84 556,228.24 574,203.74 592,189.08 610,176.03 628,165.96 646,157.50 664,136.84 682,127.83 700,124.56 718,112.95 736,110.45 754,112.15 772,109.13 790,101.84"/>
+      <polyline stroke="#80e3ea" stroke-dasharray="10 5" points="70,111.00 88,111.01 106,110.96 124,110.95 142,110.96 160,111.00 178,111.04 196,111.09 214,111.14 232,111.20 250,111.27 268,111.34 286,111.41 304,111.48 322,111.56 340,111.64 358,111.73 376,111.82 394,111.92 412,112.03 430,112.16 448,112.28 466,112.41 484,112.53 502,112.67 520,112.80 538,112.93 556,113.06 574,113.17 592,113.27 610,113.38 628,113.52 646,113.68 664,113.83 682,113.99 700,114.15 718,114.32 736,114.49 754,114.67 772,114.83 790,115.00"/>
+    </g>
+    <circle cx="466" cy="112.41" r="7" fill="#80e3ea"/>
+    <circle cx="466" cy="310.30" r="7" fill="#f8bd63"/>
+    <text x="466" y="345" text-anchor="middle" fill="#fff">Tag 27</text>
+    <text x="482" y="91" fill="#80e3ea" font-weight="bold">Versand 99,93</text>
+    <text x="509" y="306" fill="#f8bd63" font-weight="bold">Wareneingang 89,51</text>
+    <text x="70" y="378" text-anchor="middle">5</text>
+    <text x="250" y="378" text-anchor="middle">15</text>
+    <text x="430" y="378" text-anchor="middle">25</text>
+    <text x="610" y="378" text-anchor="middle">35</text>
+    <text x="790" y="378" text-anchor="middle">45</text>
+    <text x="70" y="405" font-size="17">Modelltage · Suez ab Tag 5 für 90 Tage gesperrt</text>
+  </g>
+</svg>
