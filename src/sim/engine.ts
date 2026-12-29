@@ -31,6 +31,8 @@ const LANES: [string, string, string, string, number][] = [
 /** Couples routing, freight market, economy and ships. Deterministic: same events, same result. */
 export class Engine {
   readonly freight: Freight; readonly eco: Economy; readonly fleet: Fleet;
+  /** A passage can reopen between two ticks with the same aggregate flow. */
+  networkVersion = 0;
   time = 0; events: SimEvent[] = []; news: NewsItem[] = []; private nextId = 1; private lastNet = -99; private told = new Map<string, number>();
   constructor(readonly w: World, ships = 4200) { this.freight = new Freight(w); this.eco = new Economy(w, this.freight); this.fleet = new Fleet(w, this.freight, ships); }
 
@@ -44,7 +46,7 @@ export class Engine {
     this.events = this.events.filter((x) => x.id !== id); this.news.push({ day: this.time, tone: 'good', text: `Ended: ${e.label}`, passage: e.passage, area: e.area }); this.apply();
   }
   private apply() {
-    const caught = this.freight.update(this.events, this.time); this.eco.onNetwork(caught); this.eco.onPolicy(this.events); this.fleet.reroute(this.time); this.lastNet = this.time;
+    const caught = this.freight.update(this.events, this.time); this.eco.onNetwork(caught); this.eco.onPolicy(this.events); this.fleet.reroute(this.time); this.lastNet = this.time; this.networkVersion++;
   }
   /** Advances by dt days; the economy moves in whole days. */
   /** Everything happens on a quarter-day grid, so a run does not depend on how the clock is cut up. */
