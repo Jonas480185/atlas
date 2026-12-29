@@ -38,3 +38,31 @@ it('restores journey times when a closure ends before the first fast clock tick'
   expect(route().days).toBe(route().days0);
   expect(messages.filter(m => m.type === 'network').map(m => m.day)).toEqual([0, 1]);
 });
+
+it('cancels superseded trials without replacing the free simulation or its timeline', async () => {
+  vi.resetModules();
+  const messages: FromWorker[] = [];
+  const worker = {
+    postMessage: (m: FromWorker) => messages.push(m),
+    onmessage: async (_: { data: ToWorker }) => {},
+  };
+  vi.stubGlobal('self', worker);
+  const api = await import('../src/sim/data');
+  const w = loadWorld();
+  vi.spyOn(api, 'fetchWorld').mockResolvedValueOnce(w);
+  await import('../src/sim/worker');
+  const send = (data: ToWorker) => worker.onmessage({ data });
+  await send({ type: 'init', base: './', ships: 2200 });
+  await send({ type: 'add', events: [closePassage(w, 'panama', .45, 80)] });
+  await send({ type: 'skip', days: 8 });
+  const a = send({ type: 'trial', ticket: 1, experiment: { id: 'suez', value: 90 } });
+  const b = send({ type: 'trial', ticket: 2, experiment: { id: 'china', value: 15 } });
+  await Promise.all([a, b]);
+  expect(messages.filter(m => m.type === 'trial').map(m => m.ticket)).toEqual([2]);
+  expect(messages.filter(m => m.type === 'settled')).toHaveLength(2);
+  await send({ type: 'branch', day: 6 });
+  const snap = messages.filter(m => m.type === 'tick').at(-1)!.snapshot;
+  expect(snap.day).toBe(6);
+  expect(snap.events.map(e => e.passage)).toEqual([w.net.passages.findIndex(p => p.id === 'panama')]);
+  expect(messages.filter(m => m.type === 'error' || m.type === 'trialError')).toEqual([]);
+}, 15000);

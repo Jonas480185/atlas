@@ -2,14 +2,18 @@
 import { fetchWorld } from './data';
 import { Engine, type AreaDetail, type Lane, type NewsItem, type Snapshot, type Voyage } from './engine';
 import type { NewEvent } from './events';
+import { simulateTrial, type Experiment, type Trial } from './trials';
 
 export type ToWorker =
   | { type: 'init'; base: string; ships: number }
+  | { type: 'trial'; ticket: number; experiment: Experiment | null }
   | { type: 'speed'; daysPerSecond: number }
   | { type: 'add'; events: NewEvent[] } | { type: 'edit'; id: number; severity?: number; duration?: number | null } | { type: 'remove'; id: number }
   | { type: 'select'; area: number | null } | { type: 'reset' } | { type: 'skip'; days: number }
   /** goes back to a day and carries on from there, dropping everything after it */ | { type: 'branch'; day: number };
 export type FromWorker =
+  | { type: 'trial'; ticket: number; run: Trial }
+  | { type: 'trialError'; ticket: number; message: string }
   | { type: 'ready'; snapshot: Snapshot; voyages: Voyage[]; lanes: Lane[]; perMarker: number; edge0: Float32Array; edge: Float32Array; pass0: Float32Array }
   | { type: 'clock'; day: number; rate: number }
   | { type: 'tick'; snapshot: Snapshot; news: NewsItem[] }
@@ -77,11 +81,32 @@ function loop() {
   }
   timer = setTimeout(loop, 33);
 }
+// The free globe and its event log survive a case, including cancellation.
+// Only a single experimental engine needs to be live alongside the sandbox.
+let latest = 0;
+async function trial(ticket: number, experiment: Experiment | null) {
+  latest = ticket;
+  if (!experiment) return;
+  try {
+    const steps = simulateTrial(world, ships, experiment);
+    while (ticket === latest) {
+      const step = steps.next();
+      if (step.done) {
+        post({ type: 'trial', ticket, run: step.value }, [step.value.sea.edge.buffer]);
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+  } catch (e) {
+    post({ type: 'trialError', ticket, message: e instanceof Error ? e.message : 'Could not run scenario' });
+  }
+}
 self.onmessage = async (ev: MessageEvent<ToWorker>) => {
   const m = ev.data;
   try {
     if (m.type === 'init') { ships = m.ships; world = await fetchWorld(m.base); start(); return; }
     if (!eng) return;
+    if (m.type === 'trial') return trial(m.ticket, m.experiment);
     if (m.type === 'speed') setRate(m.daysPerSecond);
     else if (m.type === 'add') act((g) => m.events.forEach((e) => g.add(e)));
     else if (m.type === 'edit') act((g) => g.edit(m.id, { ...(m.severity != null && { severity: m.severity }), ...(m.duration !== undefined && { duration: m.duration }) }));

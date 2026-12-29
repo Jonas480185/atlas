@@ -146,6 +146,24 @@ export class Economy {
     }
   }
 
+  /** Read one bilateral goods flow without changing the model or tagging every
+   * shipment. Due means the next delivery slot, before a destination queue. */
+  goodsRoute(origin: number, destination: number) {
+    const rows: number[] = [];
+    let normal = 0;
+    for (let i = this.w.R * this.w.S; i < this.n; i++) {
+      if (this.po[i] !== origin || this.pd[i] !== destination || this.ps[i] >= this.w.G) continue;
+      rows.push(i);
+      normal += this.t0[i];
+    }
+    if (!normal) throw new Error('No goods on this route');
+    const index = (a: Float32Array, offset: number) => rows.reduce((v, i) => v + a[offset + i], 0) / normal;
+    return {
+      shipped: () => index(this.ship, 0),
+      dueTomorrow: () => index(this.ring, ((this.day + 1) % RING) * this.n),
+    };
+  }
+
   step() {
     const { R, S, G } = this.w, { n, po, pd, ps, a } = this, rs = R * S;
     this.day++;
