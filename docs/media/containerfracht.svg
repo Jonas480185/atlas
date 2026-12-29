@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 244" role="img" aria-labelledby="title description" xml:lang="de">
+  <title id="title">Containerverkehr im Panama-Szenario von Atlas</title>
+  <desc id="description">Veränderung zum Normalbetrieb. Der weltweite Kapazitätsbedarf steigt sofort auf +2,8 %. Die Frachtrate erreicht nach 30 Tagen +16,9 %.</desc>
+  <rect width="660" height="244" fill="#071820"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#b9cfd9">
+    <g transform="translate(0 24.00)">
+      <path d="M66 0H528" stroke="#304753"/>
+      <text x="56" y="7" text-anchor="end">20 %</text>
+    </g>
+    <g transform="translate(0 68.00)">
+      <path d="M66 0H528" stroke="#304753"/>
+      <text x="56" y="7" text-anchor="end">15 %</text>
+    </g>
+    <g transform="translate(0 112.00)">
+      <path d="M66 0H528" stroke="#304753"/>
+      <text x="56" y="7" text-anchor="end">10 %</text>
+    </g>
+    <g transform="translate(0 156.00)">
+      <path d="M66 0H528" stroke="#304753"/>
+      <text x="56" y="7" text-anchor="end">5 %</text>
+    </g>
+    <g transform="translate(0 200.00)">
+      <path d="M66 0H528" stroke="#65818e"/>
+      <text x="56" y="7" text-anchor="end">0 %</text>
+    </g>
+    <text x="66" y="230" text-anchor="middle">Tag 0</text>
+    <text x="220" y="230" text-anchor="middle">Tag 10</text>
+    <text x="374" y="230" text-anchor="middle">Tag 20</text>
+    <text x="528" y="230" text-anchor="middle">Tag 30</text>
+    <polyline points="66.0,175.33 81.4,175.33 96.8,175.33 112.2,175.33 127.6,175.33 143.0,175.33 158.4,175.33 173.8,175.33 189.2,175.33 204.6,175.33 220.0,175.33 235.4,175.33 250.8,175.33 266.2,175.33 281.6,175.33 297.0,175.33 312.4,175.33 327.8,175.33 343.2,175.33 358.6,175.33 374.0,175.33 389.4,175.33 404.8,175.33 420.2,175.33 435.6,175.33 451.0,175.33 466.4,175.33 481.8,175.33 497.2,175.33 512.6,175.33 528.0,175.33" fill="none" stroke="#c2d6df" stroke-width="1.8" stroke-linejoin="round"/>
+    <g transform="translate(528 175.33)" fill="#c2d6df">
+      <path d="M0 0h13" stroke="#c2d6df"/>
+      <circle r="4.5"/>
+      <text x="19" y="-3">Bedarf</text>
+      <text x="19" y="23" font-size="24" font-weight="bold">+2,8 %</text>
+    </g>
+    <polyline points="66.0,200.00 81.4,183.39 96.8,168.52 112.2,155.21 127.6,143.29 143.0,132.63 158.4,123.09 173.8,114.56 189.2,106.93 204.6,100.11 220.0,94.02 235.4,88.59 250.8,83.74 266.2,79.43 281.6,75.59 297.0,72.17 312.4,69.14 327.8,66.45 343.2,64.08 358.6,61.98 374.0,60.13 389.4,58.51 404.8,57.09 420.2,55.85 435.6,54.77 451.0,53.85 466.4,53.05 481.8,52.37 497.2,51.80 512.6,51.33 528.0,50.94" fill="none" stroke="#f8bd63" stroke-width="3" stroke-linejoin="round"/>
+    <g transform="translate(528 50.94)" fill="#f8bd63">
+      <path d="M0 0h13" stroke="#f8bd63"/>
+      <circle r="4.5"/>
+      <text x="19" y="-3">Frachtrate</text>
+      <text x="19" y="23" font-size="24" font-weight="bold">+16,9 %</text>
+    </g>
+  </g>
+</svg>

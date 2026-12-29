@@ -58,9 +58,31 @@ Bei einer kurzen Sperre lohnt sich oft das Warten. Dauert sie länger, ändern a
 
 ## Modell und Technik
 
-- **[Handelsdaten](pipeline/economy.py)** · Atlas bildet 35.430 Warenströme zwischen 209 Häfen ab. Grundlage sind Handelsdaten von 2023 für 92 Länder und Ländergruppen sowie 14 Branchen.
-- **[Routen](src/sim/router.ts)** · Atlas berechnet die Wege vom Zielhafen aus rückwärts. Schiffe mit demselben Ziel und Kostenprofil können dieselbe Berechnung nutzen.
-- **[Wirtschaft](src/sim/economy.ts)** · Ein Input-Output-Modell bildet die Abhängigkeiten zwischen Branchen ab. Fehlen etwa Elektronikbauteile, können Fahrzeughersteller zunächst ihre Vorräte nutzen. Gehen diese zur Neige, sinkt die Produktion.
+Laut [OECD](https://doi.org/10.5281/zenodo.25008797) bezog die deutsche Autoindustrie 2023 Vorleistungen im Wert von rund [165 Millionen US-Dollar](docs/MODEL.md#the-source-matrix) aus Taiwans Computer-, Elektronik- und Optikbranche. In der Tabelle belegt das eine einzige Zelle. Von den **23,04 Millionen Zellen** enthalten **13,54 Millionen** einen positiven Lieferwert.
+
+Die [Datenpipeline](pipeline/economy.py) fasst die Tabelle zu 92 Wirtschaftsgebieten und 14 Branchen zusammen. Mit [Handelsmengen und Hafenstatistiken](DATA.md) berechnet Atlas daraus **35.430 Warenströme zwischen 209 Häfen**. Die sechs Dateien für das Wirtschaftsmodell und das Seewegenetz sind zusammen [1,93 MB](docs/MODEL.md#what-the-browser-keeps) groß.
+
+### Wie Umwege die Frachtrate verändern
+
+Ein Schiff, das länger unterwegs ist, fehlt für die nächste Fahrt. Im Panama-Szenario steigt der weltweite Kapazitätsbedarf für Containertransporte um **2,8 %**. Weil kurzfristig kaum Schiffe hinzukommen, liegt die Frachtrate für neue Buchungen im Modell nach 30 Tagen **16,9 % über dem Normalwert**.
+
+![Panama-Szenario. Der weltweite Kapazitätsbedarf für Container steigt sofort um 2,8 %. Die Frachtrate liegt nach 10 Tagen rund 12 % und nach 30 Tagen 16,9 % über dem Normalwert.](docs/media/containerfracht.svg)
+
+<details>
+<summary>Die Rechnung für den ersten Tag</summary>
+
+Atlas multipliziert für jeden [Warenstrom](src/sim/freight.ts) die Ladungsmenge in Tonnen mit der Reisezeit in Tagen. Die Summe misst, wie viel Kapazität die Flotte braucht. Teilt man diesen Bedarf durch die verfügbare Kapazität, erhält man die relative Auslastung *u*. Im Normalbetrieb ist *u* gleich 1.
+
+Für Containerschiffe setzt Atlas den Zielwert der Frachtrate auf *u*<sup>8,5</sup>. Der Exponent ist eine [Modellannahme](src/sim/params.ts). Am ersten Tag ergibt die [Rechnung](docs/MODEL.md#container-freight-in-the-panama-scenario) **1,02797<sup>8,5</sup> ≈ 1,264**. Die Rate schließt pro Tag ein Vierzehntel der Lücke zum Zielwert. Sie steigt also zunächst um **26,4 % ÷ 14 ≈ 1,9 %**.
+
+Mit der Zeit fahren Schiffe schneller und die Flotte wächst. Dadurch sinkt der Zielwert. Ein [Test](tests/validation.test.ts) prüft die Grafik bei jedem Lauf gegen die 30 Tageswerte der Simulation.
+
+</details>
+
+### Was der Browser berechnet
+
+- **[Routen](src/sim/router.ts)** · Für 35.430 Warenströme genügen im Normalbetrieb [397 Durchläufe](tests/network.test.ts) des Dijkstra-Algorithmus. Atlas sucht vom Zielhafen aus rückwärts. Schiffe mit demselben Ziel und Kostenprofil teilen sich das Ergebnis.
+- **[Wirtschaft](src/sim/economy.ts)** · Ein Input-Output-Modell berechnet täglich, welche Waren die einzelnen Branchen benötigen. Fehlen etwa Elektronikbauteile, greifen Autohersteller auf ihre Vorräte zurück. Werden diese knapp, sinkt die Produktion.
 - **[3D-Globus](src/globe/Globe.ts)** · Die Simulation läuft in einem [Web Worker](src/sim/worker.ts). Three.js bewegt bis zu 4.200 Schiffsmodelle und lädt beim Heranzoomen genauere Küstendaten. React zeigt die Werte für den gewählten Tag.
 
 Die sichtbaren Schiffe bilden eine Stichprobe der simulierten Flotte. Die Häfen sind vereinfacht dargestellt. Wie lange Vorräte reichen und welche Umwege sich lohnen, hängt von den Modellannahmen ab. Die Ergebnisse sind keine Prognosen.

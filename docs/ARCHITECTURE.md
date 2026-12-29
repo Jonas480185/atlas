@@ -20,8 +20,8 @@ flowchart LR
   ui -->|events| route
 ```
 
-- **Sea network.** Great-circle legs between coastal turning points, ports and surveyed channels, 1,700 nodes in all. Seventeen passages are gates that tag every leg crossing them.
-- **Routing.** Each of 35,430 cargo flows takes its cheapest route, by vessel type. When a passage shuts, waiting competes with the detour. A short blockage makes ships queue; a long one sends them round.
+- **Sea network.** Great-circle legs between coastal turning points, ports and surveyed channels, 1,724 nodes and 5,182 undirected links in all. Seventeen passages are gates that tag every leg crossing them.
+- **Routing.** The [router](../src/sim/router.ts) runs Dijkstra's algorithm from each destination using the costs for a vessel profile. In the baseline, 35,430 cargo flows share [397 shortest-path trees](../tests/network.test.ts). Each tree gives the next leg from every reachable node. A change to transit costs invalidates the cache. For a partial closure, a second router computes the detours for the diverted share of traffic.
 - **Economy.** A daily input-output model of 92 economies and 14 sectors with stocks, rationing, supplier switching, tariffs and price pass-through.
 - **Fleet.** 4,200 markers (2,200 at low quality) sail modelled cargo flows, each standing for several ships. The worker announces departures, course changes and arrivals. The renderer computes positions from the clock.
 - **Rendering.** Land and sea are a cube-sphere quadtree that refines towards the camera and is displaced by real height and depth data. Thirteen straits and harbours load a sharper patch on approach. Output goes through HDR bloom and tone mapping. An initial pixel budget limits the cost on high-density screens. Resolution adapts to the frame interval. Moving the view for a panel updates the projection without reallocating the drawing buffers.

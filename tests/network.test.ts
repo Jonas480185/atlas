@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadWorld } from '../src/sim/nodeWorld';
 import { Freight } from '../src/sim/freight';
-import { Router } from '../src/sim/router';
+import { Router, type Tree } from '../src/sim/router';
 import type { SimEvent } from '../src/sim/events';
 
 const w = loadWorld(), f = new Freight(w);
@@ -48,6 +48,17 @@ describe('sea routes', () => {
   });
 });
 describe('baseline cargo', () => {
+  it('shares 397 shortest-path trees across all 35,430 baseline flows', () => {
+    const router = new Router(w, { wait: new Float64Array(w.net.passages.length) });
+    const trees = new Set<Tree>();
+    for (let i = 0; i < w.nFlows; i++) {
+      const dest = w.gateways[w.flows.d[i]].node;
+      trees.add(router.tree(dest, Router.profile(w.flows.c[i])));
+    }
+    expect(w.nFlows).toBe(35430);
+    expect(trees.size).toBe(397);
+  });
+
   it.each([['suez', 'Suez Canal'], ['hormuz', 'Strait of Hormuz'], ['malacca', 'Malacca Strait'], ['gibraltar', 'Gibraltar Strait'], ['dover', 'Dover Strait'], ['taiwan', 'Taiwan Strait'], ['good_hope', 'Cape of Good Hope']])(
     '%s matches IMF PortWatch 2023 tonnage within 35%%', (id, n) => {
       const h = w.portwatch[n], v = h.cap.filter((_, k) => Math.floor(h.ym[k] / 100) === 2023), m = v.reduce((a, b) => a + b, 0) / v.length;

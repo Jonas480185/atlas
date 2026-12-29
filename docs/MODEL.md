@@ -9,14 +9,57 @@ Constants named here are in [`src/sim/params.ts`](../src/sim/params.ts). Time mo
 - **Ports.** Each area ships through its largest PortWatch ports, weighted by observed traffic for each vessel type. The result is 35,430 port-to-port flows.
 - **Groups.** The source file codes some small economies in blocks without listing their members. Membership was **inferred** by matching GDP and industry mix. Treat results for areas named "Other ..." as indicative. A passage closure hits the whole group: Yemen shares the Gulf group's losses when Hormuz shuts, although its ports are outside.
 
+### The source matrix
+
+The [2023 ICIO file](../DATA.md#trade-and-population) records intermediate purchases in matrix `Z`. Each axis pairs 96 economies or groups with 50 industries. Of the 4,800 × 4,800 cells, 13,541,242 have a positive value. A cell can include many transactions, including purchases within one economy or industry.
+
+For example, row `TWN_C26` (computer, electronic and optical products) and column `DEU_C29` (motor vehicles, trailers and semi-trailers) give 165.1325 million current US dollars at basic prices. This is the source table's estimate for the year. The [pipeline](../pipeline/economy.py) pools inputs by destination before the simulation starts, so individual supplier-to-buyer pairs cannot be recovered from the browser data.
+
+The figures can be checked in R with the [2023 file](https://doi.org/10.5281/zenodo.25008797).
+
+```r
+Z <- readRDS("ICIO2026_2023.rds")$Z
+dim(Z)
+sum(Z > 0)
+Z["TWN_C26", "DEU_C29"]
+```
+
+### What the browser keeps
+
+Atlas stores trade by origin, destination and sector (`T`, 92 × 92 × 14 = 118,496 values). It stores intermediate use by destination, supplying sector and buying sector (`U`, 92 × 14 × 14 = 18,032 values). For every area and sector, supply must balance use.
+
+```text
+domestic supply + imports = intermediate use + final demand
+         Σₒ T[o, d, s]    =  Σⱼ U[d, s, j]  + FD[d, s]
+```
+
+The [pipeline](../pipeline/economy.py) checks this balance before rounding to 32-bit floats. The six [files loaded by the simulation](../src/sim/data.ts) total 1,927,284 bytes before compression. They contain the aggregated economy and maritime network. The globe textures, geometry and application code load separately.
+
 ## 2. Ships and freight
 
 - Route cost is distance plus a toll in equivalent kilometres (`toll`) covering fees, queues and size limits.
 - A closure of severity *s* diverts or stops the share *s* of traffic. With a known end date, captains compare the wait with the detour. Exports stop loading if the wait exceeds `holdLoadingAfter`.
 - Ships at sea turn off from where they are. Cargo already past the passage is unaffected.
 - The diversion count weights each rerouted marker by the number of ships it represents. A vessel leaves this count when the diverted voyage ends. New voyages that set out on a longer route are already planned that way. A highlighted delay compares the two estimated arrival times of one ship when it changed course.
-- Freight rates follow (work ÷ fleet) ^ `freightSteepness`, by vessel class. Work is tonne-kilometres, so detours absorb ships. `spotShare` of cargo pays the going rate. The fleet adapts over `fleetAdaptDays`.
+- The [freight model](../src/sim/freight.ts) measures capacity demand in tonne-days by vessel class. It weights sailing and waiting days by annual cargo tonnage, excluding the fixed port allowance. For blocked cargo, `blockedWork` specifies how much of its usual demand remains.
 - Pipelines let part of Saudi and Emirati oil bypass Hormuz (`bypass`). It is then loaded at another port, so a delivery time can fall while volume is lost.
+
+### Container freight in the Panama scenario
+
+The [README example](../README.md#wie-umwege-die-frachtrate-verändern) uses the [Panama drought preset](../src/ui/scenarios.ts) after seven days of normal operation. It removes 45% of canal slots for 180 days. Day 0 in the chart is the moment the routes change. The two lines show percentage changes from normal for the worldwide container fleet.
+
+Write `r` for capacity demand divided by normal demand. Fleet capacity `F` and the spot rate `R` both start at 1. Each day the [economy](../src/sim/economy.ts) applies these updates in order, using the [container parameters](../src/sim/params.ts).
+
+```text
+F      ← F + (r − F) / 420
+u      = r / (max(F, 1) × (1 + 0.04 × clamp(R − 1, 0, 1)))
+target = clamp(u^8.5, 0.55, 8)
+R      ← R + (target − R) / 14
+```
+
+On day 1, `r = 1.0280375` gives `u ≈ 1.02797`. The target is 1.26424 and the rate reaches 1.01887. Higher rates encourage faster sailing, which adds up to 4% effective capacity. By day 30 the rate reaches 1.16938. The model exposes 45% of cargo to spot rates (`spotShare`), so a change in this index applies only to part of the freight bill.
+
+The [regression test](../tests/validation.test.ts) checks the first update and compares the [chart](media/containerfracht.svg) with a fresh simulation. After a deliberate model change, `npm test -- tests/validation.test.ts -u` regenerates the figure.
 
 ## 3. Production
 
