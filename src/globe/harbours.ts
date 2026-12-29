@@ -6,7 +6,7 @@ import { Kit } from './hulls';
 import { Shorelines } from './shorelines';
 
 /** What the fragment shader draws on a block. */
-const QUAY = 0, BOXES = 1, TOWER = 2, SHED = 3, TANK = 4, LIGHT = 5, ROCK = 6, CRANE = 7, PIPE = 8, FIXTURE = 9;
+const QUAY = 0, BOXES = 1, TOWER = 2, SHED = 3, TANK = 4, LIGHT = 5, ROCK = 6, CRANE = 7, PIPE = 8, FIXTURE = 9, DEPOT = 10;
 /** x along the quay, z inland, base height, width, height, depth, kind, seed; all lengths in ship lengths */
 type Part = [number, number, number, number, number, number, number, number];
 type Parts = [Part[], Part[], Part[]];
@@ -64,7 +64,16 @@ vec3 part() {
   }
   return p*s.xyz;
 }
-float site(out vec3 b,out vec3 a,out vec3 inl){ inl=cross(c,e); b=normalize(c+(e*l.x+inl*l.y)*uLen); a=e; vec2 uv=uvOf(b); float g=bed(b,heightAt(uv)); bool land=l.w>1.5&&l.w<2.5; if(land&&localCoast(b,coastAt(uv))<.004) return -1.; return 1.+(land?max(g,.00027):(l.w<.5||l.w>5.5&&l.w<6.5?.00026:max(g,.00026+uLen*.022))); }`;
+float site(out vec3 b,out vec3 a,out vec3 inl){
+  inl=cross(c,e);
+  b=normalize(c+(e*l.x+inl*l.y)*uLen);
+  a=e;
+  vec2 uv=uvOf(b);
+  float g=bed(b,heightAt(uv));
+  bool land=(l.w>1.5&&l.w<2.5)||l.w>9.5;
+  if(land&&localCoast(b,coastAt(uv))<(l.w>9.5?.028:.004)) return -1.;
+  return 1.+(land?max(g,.00027):(l.w<.5||l.w>5.5&&l.w<6.5?.00026:max(g,.00026+uLen*.022)));
+}`;
 
 /** Ports with cranes, yards and tanks, and the skylines of large cities. Built only near the camera. */
 export class Harbours {
@@ -186,7 +195,25 @@ export class Harbours {
         else if(vK<6.5) c=vec3(.24,.23,.21)*(.7+.6*noise(vO*90.));
         float under=0.; if(vK<.5) under=1.-smoothstep(.108,.118,vO.y); else if(vK>5.5&&vK<6.5) under=1.-smoothstep(.080,.090,vO.y);
         if(vK<6.5) { c=mix(c,vec3(.03,.13,.17),under*.9); glow*=1.-under; }
-        if(vK>6.5) { c=vC.rgb; vec3 t=vR<.33?vec3(.62,.10,.06):vR<.66?vec3(.10,.28,.46):vec3(.40,.48,.52); c=mix(c,t,step(.5,vC.a)); glow=vec3(1.,.95,.8)*step(1.5,vC.a)*3.; }
+        if(vK>6.5) {
+          c=vC.rgb;
+          vec3 t=vR<.33?vec3(.62,.10,.06):vR<.66?vec3(.10,.28,.46):vec3(.40,.48,.52);
+          c=mix(c,t,step(.5,vC.a)*(1.-step(1.5,vC.a)));
+          glow=vec3(1.,.84,.58)*step(1.5,vC.a)*1.8;
+          if(vK<7.5 && vY<.019 && vC.a>=0.) {
+            float band=step(.51,fract((vO.z+vO.y)*115.));
+            c=mix(vec3(.055,.067,.08),vec3(.45,.225,.025),band*step(.008,vY)*(1.-top));
+          }
+          if(vK>9.5) {
+            c=mix(vec3(.16,.23,.27),vec3(.51,.52,.49),vR);
+            float d=fract(side/.054);
+            float door=step(.25,d)*step(d,.73)*step(vY,.56)*(1.-top);
+            c=mix(c,vec3(.08,.095,.105),door);
+            float sky=step(.875,fract(vO.x/.044))*top;
+            c*=1.-.32*sky;
+            glow=(door*.95+sky*.27)*vec3(1.,.51,.18);
+          }
+        }
         vec3 warm=mix(vec3(1.,.55,.30),vec3(1.,.96,.90),smoothstep(0.,.4,vF)); float d=max(dot(n,uSun),0.); vec3 o=c*(warm*d*1.55*day+vec3(.52,.60,.72)*.72*day*(.6+.4*n.y)+vec3(.05,.07,.11)*(vK>1.5&&vK<2.5?.45:1.)); vec3 V=normalize(uCam); if(vK>1.5&&vK<2.5&&fract(vR*7.3)<.24) o+=vec3(.30,.45,.62)*day*.22*(1.-top); o+=(glow+c*vec3(1.,.66,.34)*(vK<1.5||vK>2.5?.10:.03))*night; if(vGauge>-.5) {
           vec3 gold=vec3(1.,.51,.075), blue=vec3(.07,.76,1.);
           vec3 primary=mix(gold,blue,uMeter.w), other=mix(blue,gold,uMeter.w);
@@ -214,8 +241,10 @@ export class Harbours {
             vec3 tint=mix(vec3(.015,.048,.075),primary*(.34+.31*d+.10*day),full);
             tint*=.86+.14*step(.5,fract(vY*10.));
             tint+=other*past*1.55+primary*rim*1.3;
-            tint+=vec3(.29,.4,.43)*smoothstep(.97,.994,vY);
-            o=mix(.08*o+tint,vec3(.09,.145,.16)*(.57+.23*d),top);
+            // A fixed white datum makes the empty part of the tank legible.
+            tint+=vec3(.9,1.,1.)*smoothstep(.968,.985,vY);
+            float rail=smoothstep(.455,.49,length(vCell));
+            o=mix(.08*o+tint,vec3(.075,.115,.13)*(.57+.23*d)+vec3(.33,.51,.57)*rail,top);
           }
         }
         if(vC.a<-.5) o=vC.rgb*(.76+.22*d+.24*top);
@@ -292,6 +321,11 @@ export class Harbours {
           box.push([centre+edge,-.021,-.021,.028,.049,.016,FIXTURE,.1],
             [centre+edge,-.005,0,.017,.013,.013,FIXTURE,.43]);
         }
+        // Floodlight masts at the ends of the container rows.
+        const x = centre+.516;
+        if (x>xo) box.push([x,.674,0,.007,.155,.007,FIXTURE,.15],
+          [x,.674,.151,.052,.009,.009,FIXTURE,.67],
+          [x,.668,.149,.046,.006,.005,FIXTURE,.92]);
         // Keep the trolley clear of the bridge and foremast.
         for (const bay of [2, 8, 13, BAY]) {
           const x = centre + .96 * bayX(bay);
@@ -314,9 +348,11 @@ export class Harbours {
   }
   private target = new Vector3();
   private xyz = [0, 0, 0];
+  private terminal = -1;
   private basin(alt: number, len: number, lon: number, lat: number) {
     const { uPort, uQuay, uDeck } = this.u;
     uPort.value.w = 0;
+    this.terminal = -1;
     if (alt > .025 || uDeck.value.lengthSq() > .5) return;
     this.target.fromArray(toXYZ(lon, lat, this.xyz));
     let closest: Site | undefined, min = .008 ** 2;
@@ -325,6 +361,7 @@ export class Harbours {
       if (d < min) { closest = site; min = d; }
     }
     if (!closest) return;
+    this.terminal = closest.port;
     const { c, e, berths } = closest;
     this.u.uShoreK.value = this.shores.show(closest.port, this.base) ? Math.min(1, (.025 - alt) / .012) : 0;
     uPort.value.set(c.x, c.y, c.z, len);
@@ -333,7 +370,11 @@ export class Harbours {
   update(dt: number, cam: Vector3, alt: number, len: number, view: { lon: number; lat: number }) {
     this.basin(alt, Math.min(.0026, len), view.lon, view.lat);
     this.u.uLen.value = Math.min(0.0026, len); const want = Math.max(0, Math.min(1, (0.40 - alt) / 0.14)); this.u.uRise.value += (want - this.u.uRise.value) * Math.min(1, dt * 4); this.group.visible = this.u.uRise.value > 0.01; if (!this.group.visible || (this.clock -= dt) > 0) return; this.clock = 0.35;
-    const reach = Math.min(0.42, 0.035 + alt * 2.4), n = cam.clone().normalize(), near = this.sites.map((s, i) => [s.c.distanceTo(n), i] as const).filter((x) => x[0] < reach).sort((a, b) => a[0] - b[0]).slice(0, 70), key = near.map((x) => x[1]).sort((a, b) => a - b).join(); if (key === this.shown) return; this.shown = key;
+    const reach = Math.min(0.42, 0.035 + alt * 2.4), n = cam.clone().normalize(), near = this.sites.map((s, i) => [s.c.distanceTo(n), i] as const).filter((x) => x[0] < reach).sort((a, b) => a[0] - b[0]).slice(0, 70);
+    const terminal = alt<.018 ? this.terminal : -1;
+    const key = terminal + '/' + near.map((x) => x[1]).sort((a, b) => a - b).join();
+    if (key === this.shown) return;
+    this.shown = key;
     const N = [0, 0, 0];
     this.cranes = [];
     this.pipes = [];
@@ -341,7 +382,20 @@ export class Harbours {
       const s = this.sites[i];
       const parts = s.parts ??= this.build(s);
       const measured = s.port >= 0 && this.gaugeSite === s.port && this.u.uMeter.value.x === BOXES;
-      const sets = measured ? (s.yard ??= this.yard(s,parts)) : parts;
+      const sets: Parts = [...(measured ? (s.yard ??= this.yard(s,parts)) : parts)];
+      // Reuse the box batch. Only the terminal nearest the point of
+      // interest needs a distribution district at street scale.
+      if (s.port >= 0 && s.port === terminal) {
+        const row = s.berths+1, boxes = sets[0].slice();
+        let seed = 798+s.port*73;
+        const random = () => (seed = seed*16807%2147483647)/2147483647;
+        for(let z=0;z<6;z++) for(let x=-row; x<row; x++) {
+          if (random()<.17+z*.065) continue;
+          const cx = (x+.5)*.48, cz = .94+(z+.5)*.36;
+          boxes.push([cx,cz,0,.24+random()*.13,.035+random()*.034,.13+random()*.08,DEPOT,random()]);
+        }
+        sets[0] = boxes;
+      }
       let cell = 0;
       sets.forEach((list, m) => {
         const A = this.at[m];
@@ -372,6 +426,23 @@ function crane() {
   for (const x of [-0.042, 0.042]) { for (const z of [-0.035, 0.05]) b(x - t, x + t, 0, 0.2, z - t, z + t); b(x - t, x + t, 0.075, 0.084, -0.035, 0.05); b(x - 0.009, x + 0.009, 0, 0.008, -0.05, 0.065, 0); b(x * 0.4 - 0.003, x * 0.4 + 0.003, 0.2, 0.212, -0.2, 0.13); b(x * 0.45 - 0.003, x * 0.45 + 0.003, 0.2, 0.285, -0.037, -0.031); }
   for (const z of [-0.035, 0.05]) b(-0.042, 0.042, 0.19, 0.2, z - t, z + t); for (let i = 0; i < 9; i++) b(-0.019, 0.019, 0.202, 0.206, -0.195 + i * 0.04, -0.192 + i * 0.04);
   b(-0.02, 0.02, 0.28, 0.286, -0.038, -0.03); b(-0.024, 0.024, 0.212, 0.238, 0.052, 0.1, 0);
+  const rail: [number,number,number]=[.47,.22,.025];
+  for (const x of [-.042,.042]) {
+    for (const z of [-.035,.050]) {
+      k.box(x-.011,x+.011,0,.009,z-.014,z+.014,[.06,.08,.09]);
+      k.box(x-.009,x+.009,.009,.017,z-.013,z+.013,rail);
+    }
+    const side = x<0 ? -1 : 1;
+    k.box(x-.007,x+.007,.084,.085,-.04,.056,[.21,.26,.27]);
+    k.box(x+.007*side-.0006,x+.007*side+.0006,.092,.093,-.04,.056,rail);
+    for(const z of [-.04,-.009,.024,.056]) k.box(x+.007*side-.0005,x+.007*side+.0005,.085,.092,z-.0005,z+.0005,rail);
+    // Narrow wind braces leave a clear opening around the suspended load.
+    for(const [a,b] of [[-.035,.05],[.05,-.035]]) {
+      k.quad([x,.093,a],[x,.097,a],[x,.184,b],[x,.18,b],g,1);
+    }
+  }
+  k.box(-.023,.023,.276,.279,-.033,-.027,rail);
+  k.box(-.009,.009,.287,.29,-.036,-.032,[1,.055,.01],2);
   b(-0.011, 0.011, 0.182, 0.199, -0.12, -0.098, .25);
   for (const x of [-.009, .009]) b(x - .0009, x + .0009, .1, .19, -.11, -.108, .25);
   k.box(-.024, .024, .088, .1, -.119, -.099, [.9, .36, .04], .25);

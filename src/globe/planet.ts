@@ -37,6 +37,27 @@ void main(){
   lnd+=srgb(vec3(.95,.90,.76))*(hov*.10+sel*.16);
   float bulbs=lit>0.?.10+street*.62+1.5*smoothstep(.72,.9,noise(N*30000.))*step(.1,nt):1.; vec3 lamp=srgb(vec3(1.,.70,.36))*pow(nt,1.25)*mix(4.2,1.15*bulbs,lit)*(1.-smoothstep(-.12,.12,sun))*(1.-.5*cl);
   vec3 col=mix(sea,lnd,land)+lamp*mix(mix(.2,.05,lit>0.?1.:1.-smoothstep(.05,.3,uAlt)),1.,land);
+  // Align the access roads with the warehouses in the local port frame.
+  // Keep the coastline, the relief and the original city lights underneath.
+  if(uPort.w>0. && uAlt<.018 && land>.001) {
+    vec2 p=localQuay(N);
+    vec2 cell=vec2(.48,.36), xy=(p-vec2(0.,.94))/cell;
+    float edge=max(abs(p.x)-uQuay.w-.26,abs(p.y-1.68)-1.04);
+    float estate=(1.-smoothstep(.0,1.08,edge))*smoothstep(.64,.94,p.y)*land;
+    vec2 a=abs(fract(xy+.5)-.5)*cell;
+    float d=min(a.x,a.y);
+    float px=clamp(fwidth(p.y)+fwidth(p.x),.002,.08);
+    float road=1.-smoothstep(.018,.018+px,d);
+    float stripe=(1.-smoothstep(.001,.001+px*.7,d))*(1.-smoothstep(.004,.016,px));
+    stripe*=step(.5,fract((a.x+a.y)*49.));
+    float fill=hash(vec3(floor(xy),.75));
+    vec3 pavement=mix(vec3(.12,.14,.15),vec3(.27,.29,.26),fill);
+    pavement=mix(pavement,vec3(.065,.075,.09),road)+stripe*.26;
+    pavement*=vec3(.12,.15,.20)+warm*(.35+.40*day);
+    float pools=exp(-dot(a,a)*210.);
+    pavement+=vec3(.98,.52,.16)*pools*(.11+.48*(1.-day));
+    col=mix(col,pavement,estate*.88);
+  }
   col+=vec3(1.,.10,.42)*ring(N)*mix(.35,1.5,smoothstep(.05,.9,uAlt));
   float fr=pow(1.-max(dot(N,V),0.),3.); vec3 air=mix(vec3(.85,.34,.16),vec3(.20,.46,.86),smoothstep(-.05,.35,sun)); col=mix(col,air*(.04+.95*day),fr*.62*smoothstep(.05,.8,uAlt)*(.12+.88*day));
   if(uAlt<.018 && land>.0) {
