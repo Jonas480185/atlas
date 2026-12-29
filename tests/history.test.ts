@@ -3,11 +3,29 @@ import { Globe } from '../src/globe/Globe';
 import { Engine } from '../src/sim/engine';
 import { loadWorld } from '../src/sim/nodeWorld';
 import { closePassage } from '../src/ui/scenarios';
-import { pushSample, visibleHistory, visibleNews } from '../src/ui/store';
+import { importTrace, pushSample, visibleHistory, visibleNews } from '../src/ui/store';
 
 const w = loadWorld();
 
 describe('timeline review', () => {
+  it('shows the import trough even after daily deliveries recover at the destination', () => {
+    const sim = new Engine(w, 200);
+    const port = w.gateways.find(g => g.name === 'Rotterdam')!;
+    sim.advance(11.25);
+    sim.add(closePassage(w, 'suez', 1, 90));
+    const snapshots = [sim.snapshot()];
+    for (let day = 12; day <= 46; day++) {
+      sim.advance(day - sim.time);
+      snapshots.push(sim.snapshot());
+    }
+    const { points, low } = importTrace(port.area, 11.25, 46, snapshots);
+    expect(points).toHaveLength(36);
+    expect(points[0].day).toBe(11);
+    expect(points[low].day).toBe(30);
+    expect(points[low].value).toBeCloseTo(.84045, 4);
+    expect(points.at(-1)!.value).toBeCloseTo(1.002, 3);
+    expect(importTrace(port.area, 11.25, 18, snapshots).points.at(-1)?.day).toBe(18);
+  });
   it('moves a paused fleet even when a skip is shorter than the interpolation window', () => {
     const globe = Object.create(Globe.prototype) as Globe;
     globe.day = 12;

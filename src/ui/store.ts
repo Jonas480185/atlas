@@ -13,7 +13,7 @@ export interface Mark { id: number; label: string; start: number; end: number | 
 export interface State {
   rideDetour: Detour | null;
   suez: { shot: 'approach' | 'gate' | 'map'; detour: Detour | null }
-    | { shot: 'arrival' | 'impact'; port: number; detour: null } | null;
+    | { shot: 'arrival' | 'impact'; port: number; since: number; detour: null } | null;
   status: 'loading' | 'ready' | 'error'; step: string; error: string; world: World | null; snap: Snapshot | null; lanes: Lane[]; news: NewsItem[]; history: Sample[]; marks: Mark[];
   speed: number; playing: boolean; layer: Layer; fleet: number; sel: Pick; detail: AreaDetail | null; pass0: Float32Array; perMarker: number; span: number; model: boolean; toast: string; busy: boolean;
   /** armed event tool, and the first country of a tariff */ tool: Tool | null; first: Target | null; tray: boolean; drawer: boolean; review: number | null; caption: { text: string; i: number; n: number } | null; riding: boolean; intro: boolean; bare: boolean; sound: boolean; clouds: boolean; sun: number;
@@ -55,6 +55,21 @@ function change(m: Exclude<ToWorker, { type: 'init' | 'speed' | 'select' }>) {
 export const getGlobe = () => globe;
 /** the run so far, day by day, for the timeline */
 let snaps: Snapshot[] = [], nets: { day: number; edge: Float32Array; lanes: Lane[] }[] = [];
+
+/** One point per day, starting with the day the ship changed course. An
+ * edit can produce a second snapshot without another delivery that day. */
+export function importTrace(area: number, since: number, until: number, records = snaps) {
+  const points: { day: number; value: number }[] = [];
+  for (const s of records) {
+    if (s.day < since - 1e-6 || s.day > until + 1e-6) continue;
+    const day = Math.floor(s.day + 1e-6);
+    if (points.at(-1)?.day === day) points.pop();
+    points.push({ day, value: s.arrivals[area] });
+  }
+  let low = 0;
+  for (let i = 1; i < points.length; i++) if (points[i].value < points[low].value) low = i;
+  return { points, low };
+}
 
 function sample(s: Snapshot): Sample { return { day: s.day, gdp: s.world.gdp, cpi: s.world.cpi, arrivals: s.world.arrivals, energy: s.price[1], box: s.rate[0], tanker: s.rate[1], bulk: s.rate[3], waiting: s.waiting, rerouted: s.rerouted }; }
 /** Events come and go; the timeline keeps what happened. */

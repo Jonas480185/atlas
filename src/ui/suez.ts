@@ -22,14 +22,14 @@ export function stepOff() {
 export function visitDestination() {
   const { suez, busy } = get(), g = getGlobe();
   if (!g || busy || suez?.shot !== 'map' || !suez.detour) return;
-  const port = suez.detour.track.v.to, view = g.destination(port);
+  const { to: port, t0: since } = suez.detour.track.v, view = g.destination(port);
   if (!view) return;
   g.showDetour(null);
-  set({ suez: { shot: 'arrival', port, detour: null } });
+  set({ suez: { shot: 'arrival', port, since, detour: null } });
   setPlaying(false);
   skip(21);
   g.ctl.fly(view, 3.8, () => {
-    if (get().suez?.shot === 'arrival') set({ suez: { shot: 'impact', port, detour: null } });
+    if (get().suez?.shot === 'arrival') set({ suez: { shot: 'impact', port, since, detour: null } });
   });
 }
 

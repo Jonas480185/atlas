@@ -1,10 +1,31 @@
 import { useEffect, useRef } from 'react';
 import { fmt } from './charts';
 import { closeSuez, visitDestination } from './suez';
-import { endStory, getGlobe, ride, select, useAtlas } from './store';
+import { endStory, getGlobe, importTrace, ride, select, useAtlas } from './store';
 import './suez.css';
 
-function Destination({ port }: { port: number }) {
+function ImportTrend({ area, since, day }: { area: number; since: number; day: number }) {
+  const { points, low } = importTrace(area, since, day);
+  if (points.length < 2) return null;
+  const first = points[0], last = points[points.length - 1], trough = points[low];
+  const min = Math.min(.99, trough.value), max = Math.max(1, ...points.map(p => p.value));
+  const x = (d: number) => 3 + 92 * (d - first.day) / (last.day - first.day);
+  const y = (v: number) => 3 + 20 * (max - v) / (max - min);
+  const path = points.map(({ day, value }) => `${x(day).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
+  const label = trough.value >= .999 ? `Since day ${first.day}`
+    : last.value - trough.value >= .001 ? `Low of ${fmt.pct(trough.value)} on day ${trough.day}`
+    : `Low on day ${trough.day}`;
+  return <div className="import-trend">
+    <svg viewBox="0 0 98 26" role="img" aria-label={`Daily imports from day ${first.day} to ${last.day}. Dashed line at normal.`}>
+      <path d={`M3 ${y(1)}h92`} strokeDasharray="3 3" stroke="#90aebc" />
+      <polyline points={path} fill="none" stroke="#ffce82" strokeWidth="1.6" />
+      <circle cx={x(trough.day)} cy={y(trough.value)} r="2.6" fill="#ffce82" />
+    </svg>
+    <span>{label}</span>
+  </div>;
+}
+
+function Destination({ port, since }: { port: number; since: number }) {
   const { snap, world } = useAtlas();
   if (!world || !snap) return null;
   const { area, name } = world.gateways[port], region = world.areas[area], sector = snap.coverSector[area];
@@ -14,8 +35,9 @@ function Destination({ port }: { port: number }) {
       <small>Simulation · Day {Math.floor(snap.day)}</small>
       <strong>Port of {name}</strong>
       <p>{region.name} vs normal</p>
+      <dl><dt>Imports today</dt><dd>{fmt.pct(snap.arrivals[area])}</dd></dl>
+      <ImportTrend area={area} since={since} day={snap.day} />
       <dl>
-        <dt>Imports today</dt><dd>{fmt.pct(snap.arrivals[area])}</dd>
         {sector >= 0 && <><dt>{world.sectors[sector]} stocks</dt><dd>{fmt.pct(snap.cover[area])}</dd></>}
         <dt>Output</dt><dd>{fmt.pct(snap.gdp[area], 2)}</dd>
       </dl>
@@ -62,7 +84,7 @@ export function SuezCallout() {
   }, [invite, gate, vessel, suez?.shot]);
 
   if (!invite && !suez) return null;
-  if (suez?.shot === 'impact' && !busy) return <Destination port={suez.port} />;
+  if (suez?.shot === 'impact' && !busy) return <Destination port={suez.port} since={suez.since} />;
   if (suez && suez.shot !== 'map') return <button className="suez-stop text" onClick={endStory}>{suez.shot === 'approach' ? 'Cancel closure' : 'Take control'}</button>;
   const lane = lanes.find(l => l.name === 'Shanghai to Rotterdam');
   return (
@@ -80,7 +102,7 @@ export function SuezCallout() {
           <small>Simulated voyage</small>
           <strong>{world!.gateways[vessel.from].name} → {world!.gateways[vessel.to].name}</strong>
           <p role="status"><b>+{suez.detour.extraDays.toFixed(1)} days</b> via the Cape</p>
-          <div className="route-key"><i />New course<i />Via Suez</div>
+          <div className="route-key"><i />New course<i />Old route</div>
           <div className="voyage-actions">
             <button className="board" onClick={() => ride(vessel.id, suez.detour)}>Ride along <span aria-hidden="true">↗</span></button>
             <button className="visit" disabled={busy} onClick={visitDestination}
