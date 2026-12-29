@@ -39,13 +39,13 @@ Im Modell sinkt die Kapazität des Kanals um 45 %. Die Lieferzeit von Shanghai n
 
 ![Blick über den Pazifik mit je einem Zoll auf chinesische und amerikanische Waren](docs/media/zoelle.webp)
 
-Beide Länder erheben 60 % Zoll auf Waren aus dem jeweils anderen Land. Die Karte zeigt, wo die Produktion zurückgeht. Die Länderansicht schlüsselt die Folgen nach Branchen auf.
+Die neuen Zölle von 60 % gelten nur zwischen den USA und China. Nach 30 Tagen stellen im Modell auch Fabriken in Vietnam weniger Elektronik her.
 
 </td>
 </tr>
 </table>
 
-Über die Zeitleiste kannst du zu einem beliebigen Tag zurückkehren und einen anderen Verlauf ausprobieren. Öffnest du etwa einen Hafen früher wieder, rechnet Atlas ab diesem Tag mit der neuen Entscheidung weiter.
+Was ändert sich, wenn China seinen Zoll nach zehn Tagen wieder aufhebt? Auf der Zeitleiste kannst du zu diesem Tag zurückkehren. Atlas stellt die damaligen Schiffspositionen und Lagerbestände wieder her und rechnet mit deiner neuen Entscheidung weiter.
 
 ## Schiffe und Häfen
 
@@ -54,40 +54,60 @@ Beide Länder erheben 60 % Zoll auf Waren aus dem jeweils anderen Land. Die Kart
   <a href="docs/media/rotterdam.webp"><img src="docs/media/rotterdam.webp" width="49%" alt="Containerkräne am Kai von Rotterdam und die Entwicklung der niederländischen Importe"></a>
 </p>
 
-Bei einer kurzen Sperre lohnt sich oft das Warten. Dauert sie länger, ändern auch Schiffe auf See ihren Kurs. Du kannst einen Frachter auf seinem Umweg begleiten. Im Zielhafen zeigt Atlas, wie viel Ware im ganzen Land ankommt und welche Vorräte knapp werden.
+Wird eine Meerenge gesperrt, warten manche Schiffe vor der Einfahrt. Andere ändern mitten auf See ihren Kurs. Du kannst an Bord eines Frachters gehen, ihn bis Rotterdam begleiten und dort nachsehen, welche Vorräte in den Niederlanden knapp werden.
+
+<details>
+<summary>Wie Atlas bis zu 4.200 Schiffe bewegt</summary>
+
+Die Simulation läuft in einem [Web Worker](src/sim/worker.ts). Er meldet der 3D-Ansicht Abfahrten, Kurswechsel und Ankünfte. Dazwischen berechnet der [Renderer](src/globe/vessels.ts) die Position jedes Schiffs aus seiner Route und der Simulationszeit.
+
+Auf der Weltkarte nutzt Three.js für alle Schiffsmarker dieselbe Geometrie (Instancing). Beim Heranzoomen erscheinen die [3D-Modelle der Schiffe](src/globe/hulls.ts) und [feinere Küstenlinien](src/globe/harbours.ts). Die sichtbaren Schiffe bilden eine Stichprobe der Flotte. Häfen und Gebäude sind vereinfacht dargestellt.
+
+</details>
 
 ## Modell und Technik
 
-Laut [OECD](https://doi.org/10.5281/zenodo.25008797) bezog die deutsche Autoindustrie 2023 Vorleistungen im Wert von rund [165 Millionen US-Dollar](docs/MODEL.md#the-source-matrix) aus Taiwans Computer-, Elektronik- und Optikbranche. In der Tabelle belegt das eine einzige Zelle. Von den **23,04 Millionen Zellen** enthalten **13,54 Millionen** einen positiven Lieferwert.
-
-Die [Datenpipeline](pipeline/economy.py) fasst die Tabelle zu 92 Wirtschaftsgebieten und 14 Branchen zusammen. Mit [Handelsmengen und Hafenstatistiken](DATA.md) berechnet Atlas daraus **35.430 Warenströme zwischen 209 Häfen**. Die sechs Dateien für das Wirtschaftsmodell und das Seewegenetz sind zusammen [1,93 MB](docs/MODEL.md#what-the-browser-keeps) groß.
+Zwei Containerschiffe steuern Rotterdam an. Eines legt gerade in Shanghai ab, das andere passiert schon Gibraltar. Weil die [Routensuche](src/sim/router.ts) am Zielhafen beginnt, reicht für beide ein Durchlauf des Dijkstra-Algorithmus. Im Normalbetrieb genügen so [397 Suchläufe](tests/network.test.ts) für 35.430 Warenströme zwischen 209 Häfen.
 
 ### Wie Umwege die Frachtrate verändern
 
-Ein Schiff, das länger unterwegs ist, fehlt für die nächste Fahrt. Im Panama-Szenario steigt der weltweite Kapazitätsbedarf für Containertransporte um **2,8 %**. Weil kurzfristig kaum Schiffe hinzukommen, liegt die Frachtrate für neue Buchungen im Modell nach 30 Tagen **16,9 % über dem Normalwert**.
+Die Lieferzeit von Shanghai nach Los Angeles bleibt im Panama-Szenario bei 21 Tagen. Warum wird Containerfracht weltweit trotzdem teurer?
+
+Auf dem Weg nach New York sind die Schiffe im Schnitt zwei Tage länger unterwegs. Sie fehlen für die nächste Fahrt. Weil viele Routen betroffen sind, steigt der weltweite Bedarf an Transportkapazität schneller, als die Flotte wachsen kann.
 
 ![Panama-Szenario. Der weltweite Kapazitätsbedarf für Container steigt sofort um 2,8 %. Die Frachtrate liegt nach 10 Tagen rund 12 % und nach 30 Tagen 16,9 % über dem Normalwert.](docs/media/containerfracht.svg)
 
 <details>
-<summary>Die Rechnung für den ersten Tag</summary>
+<summary>Die Rechnung hinter der Kurve</summary>
 
-Atlas multipliziert für jeden [Warenstrom](src/sim/freight.ts) die Ladungsmenge in Tonnen mit der Reisezeit in Tagen. Die Summe misst, wie viel Kapazität die Flotte braucht. Teilt man diesen Bedarf durch die verfügbare Kapazität, erhält man die relative Auslastung *u*. Im Normalbetrieb ist *u* gleich 1.
+Im Panama-Szenario steigt der weltweite Kapazitätsbedarf für Container um 2,8 %. Nach 30 Tagen liegt die Frachtrate für neue Buchungen 16,9 % über dem Normalwert.
 
-Für Containerschiffe setzt Atlas den Zielwert der Frachtrate auf *u*<sup>8,5</sup>. Der Exponent ist eine [Modellannahme](src/sim/params.ts). Am ersten Tag ergibt die [Rechnung](docs/MODEL.md#container-freight-in-the-panama-scenario) **1,02797<sup>8,5</sup> ≈ 1,264**. Die Rate schließt pro Tag ein Vierzehntel der Lücke zum Zielwert. Sie steigt also zunächst um **26,4 % ÷ 14 ≈ 1,9 %**.
+Für jeden [Warenstrom](src/sim/freight.ts) multipliziert Atlas die Ladung in Tonnen mit der Reisezeit in Tagen. Die Summe misst den Kapazitätsbedarf. Teilt man ihn durch die verfügbare Kapazität, erhält man die relative Auslastung *u*. Im Normalbetrieb ist *u* gleich 1.
 
-Mit der Zeit fahren Schiffe schneller und die Flotte wächst. Dadurch sinkt der Zielwert. Ein [Test](tests/validation.test.ts) prüft die Grafik bei jedem Lauf gegen die 30 Tageswerte der Simulation.
+Für Containerschiffe setzt Atlas den Zielwert der Frachtrate auf *u*<sup>8,5</sup>. Der Exponent ist eine [Modellannahme](src/sim/params.ts). Am ersten Tag ergibt die [Rechnung](docs/MODEL.md#container-freight-in-the-panama-scenario) **1,02797<sup>8,5</sup> ≈ 1,264**. Die Rate schließt täglich ein Vierzehntel der Lücke. Sie steigt am ersten Tag also um **26,4 % ÷ 14 ≈ 1,9 %**.
+
+Wenn Schiffe schneller fahren und die Flotte wächst, sinkt der Zielwert wieder. Ein [Test](tests/validation.test.ts) spielt die 30 Tage nach und vergleicht die daraus erzeugte Grafik mit der Kurve oben.
 
 </details>
 
-### Was der Browser berechnet
+### Was an Land passiert
 
-- **[Routen](src/sim/router.ts)** · Für 35.430 Warenströme genügen im Normalbetrieb [397 Durchläufe](tests/network.test.ts) des Dijkstra-Algorithmus. Atlas sucht vom Zielhafen aus rückwärts. Schiffe mit demselben Ziel und Kostenprofil teilen sich das Ergebnis.
-- **[Wirtschaft](src/sim/economy.ts)** · Ein Input-Output-Modell berechnet täglich, welche Waren die einzelnen Branchen benötigen. Fehlen etwa Elektronikbauteile, greifen Autohersteller auf ihre Vorräte zurück. Werden diese knapp, sinkt die Produktion.
-- **[3D-Globus](src/globe/Globe.ts)** · Die Simulation läuft in einem [Web Worker](src/sim/worker.ts). Three.js bewegt bis zu 4.200 Schiffsmodelle und lädt beim Heranzoomen genauere Küstendaten. React zeigt die Werte für den gewählten Tag.
+Verspäten sich Elektronikbauteile, können Autohersteller zunächst auf ihre Vorräte zurückgreifen. Werden die Teile knapp, sinkt die Produktion. Welche Branchen voneinander abhängen, leitet das [Input-Output-Modell](src/sim/economy.ts) aus [rund 13,5 Millionen Einträgen](docs/MODEL.md#the-source-matrix) in der OECD-Tabelle für 2023 ab.
 
-Die sichtbaren Schiffe bilden eine Stichprobe der simulierten Flotte. Die Häfen sind vereinfacht dargestellt. Wie lange Vorräte reichen und welche Umwege sich lohnen, hängt von den Modellannahmen ab. Die Ergebnisse sind keine Prognosen.
+<details>
+<summary>Woher die Handelsdaten kommen</summary>
 
-[Architektur](docs/ARCHITECTURE.md) · [Modellannahmen und historische Vergleiche](docs/MODEL.md) · [Fallstudie zum Suezkanal](docs/SUEZ.md)
+In der [OECD-Tabelle für 2023](https://doi.org/10.5281/zenodo.25008797) stehen die Lieferanten in den Zeilen und die Abnehmer in den Spalten. Beide Achsen umfassen 96 Wirtschaftsgebiete mit jeweils 50 Branchen. Von 23,04 Millionen Zellen enthalten 13,54 Millionen einen positiven Lieferwert.
+
+In der Zeile für Taiwans Computer-, Elektronik- und Optikbranche und der Spalte für den deutschen Automobilbau stehen zum Beispiel rund 165 Millionen US-Dollar.
+
+Die [Datenpipeline](pipeline/economy.py) fasst die Tabelle zu 92 Wirtschaftsgebieten und 14 Branchen zusammen. [Handelsmengen und Hafenstatistiken](DATA.md) bestimmen, wie viel Fracht über welchen Hafen läuft. Die sechs Dateien für das Wirtschaftsmodell und das Seewegenetz sind zusammen [1,93 MB](docs/MODEL.md#what-the-browser-keeps) groß.
+
+</details>
+
+[Drei historische Vergleiche](docs/MODEL.md#5-historical-comparisons) zeigen, wie nah die Simulation bei Schiffsverkehr, Warteschlangen und Preisen an den beobachteten Werten liegt. Die Szenarien sind keine Prognosen.
+
+[Architektur](docs/ARCHITECTURE.md) · [Modellannahmen](docs/MODEL.md) · [Fallstudie zum Suezkanal](docs/SUEZ.md)
 
 ## Lokal starten
 
