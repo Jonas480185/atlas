@@ -5,7 +5,8 @@ import { makeTrack } from '../globe/vessels';
 import { portMoment, positionScene, remaining, views, type Chapter } from '../globe/journey';
 import { choices, HORIZON, type CaseId, type Trial } from '../sim/trials';
 import { caseIds, cases, chapters, chapterText, gapDay, settingName, shipHeld } from './lessons';
-import { computeTrial, endStudy, getGlobe, useAtlas, viewTime } from './store';
+import { useRuns } from './useRuns';
+import { endStudy, getGlobe, useAtlas, viewTime } from './store';
 import { pinLayout } from './pinLayout';
 import { fmt } from './charts';
 import { EffectChart } from './EffectChart';
@@ -22,26 +23,6 @@ const paths = {
 function Glyph({ d }: { d: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 }
-function useRuns(id: CaseId) {
-  const [value, pick] = useState<number>(cases[id].initial);
-  const [pair, update] = useState<{ run?: Trial; previous?: Trial }>({});
-  const [error, fail] = useState('');
-  const cache = useRef(new Map<number, Trial>());
-  useEffect(() => {
-    const accept = (run: Trial | string) => {
-      if (typeof run === 'string') { fail(run); return; }
-      cache.current.set(run.value, run);
-      update(p => p.run === run ? p : { run, previous: p.run });
-    };
-    fail('');
-    const ready = cache.current.get(value);
-    if (ready) accept(ready);
-    else computeTrial({ id, value }, accept);
-    return () => { if (!ready) computeTrial(null); };
-  }, [value,id]);
-  return { ...pair, value, pick, error, loading: pair.run?.value !== value };
-}
-
 function Pins({ run, previous, board }: { run: Trial; previous?: Trial; board: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const g = getGlobe()!, w = g.w, port = w.gateways[run.original.to];
@@ -142,6 +123,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
   };
   const selectValue = (v: number) => {
     if (v === value) return;
+    if (panel.current && run) panel.current.style.minHeight=`${panel.current.clientHeight}px`;
     if (clock) travel({day,playing:false});
     play(false); show(false); zoom(false); seek(null); pick(v);
   };
@@ -151,6 +133,9 @@ export function CaseRoom({ id }: { id: CaseId }) {
     : id === 'china' ? origin ? 'Fly to Los Angeles' : 'Fly to Guangzhou'
     : id === 'hormuz' ? 'Trace the missed delivery'
     : run?.berth?.day === previous.berth?.day ? 'Compare with the schedule' : 'Play both routes';
+  useLayoutEffect(() => {
+    if (!loading && panel.current) panel.current.style.removeProperty('min-height');
+  },[loading,value]);
   const move = () => {
     if (impact && previous) {
       if (id === 'china') { seek(day); choose(origin ? 'local' : 'other'); return; }
