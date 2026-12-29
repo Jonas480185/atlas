@@ -14,12 +14,15 @@ Constants named here are in [`src/sim/params.ts`](../src/sim/params.ts). Time mo
 - Route cost is distance plus a toll in equivalent kilometres (`toll`) covering fees, queues and size limits.
 - A closure of severity *s* diverts or stops the share *s* of traffic. With a known end date, captains compare the wait with the detour. Exports stop loading if the wait exceeds `holdLoadingAfter`.
 - Ships at sea turn off from where they are. Cargo already past the passage is unaffected.
+- The diversion count weights each rerouted marker by the number of ships it represents. A vessel leaves this count when the diverted voyage ends. New voyages that set out on a longer route are already planned that way. A highlighted delay compares the two estimated arrival times of one ship when it changed course.
 - Freight rates follow (work ÷ fleet) ^ `freightSteepness`, by vessel class. Work is tonne-kilometres, so detours absorb ships. `spotShare` of cargo pays the going rate. The fleet adapts over `fleetAdaptDays`.
 - Pipelines let part of Saudi and Emirati oil bypass Hormuz (`bypass`). It is then loaded at another port, so a delivery time can fall while volume is lost.
 
 ## 3. Production
 
 Each area holds one pooled stock of each good, with a normal cover of `stockDays`.
+
+“Goods arriving” is the value of goods imports cleared today after queues, divided by normal daily imports. The world total is a ratio of sums. A port visit shows this measure for the entire destination economy across all routes, alongside its output and lowest relative stock among goods with normal annual use above $500 million. The import series starts on the day of the diversion. Domestic deliveries and services are excluded. The animated ship illustrates one route. Production and imports follow the aggregate flows.
 
 1. Imports land, limited by port capacity (`portHandling`).
 2. With *r* = stock ÷ normal, the share of users still supplied is 1 − (1 − *r*) ^ `stockSpread`, because firms hold unequal stocks.

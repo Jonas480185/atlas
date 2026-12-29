@@ -23,10 +23,16 @@ flowchart LR
 - **Sea network.** Great-circle legs between coastal turning points, ports and surveyed channels, 1,700 nodes in all. Seventeen passages are gates that tag every leg crossing them.
 - **Routing.** Each of 35,430 cargo flows takes its cheapest route, by vessel type. When a passage shuts, waiting competes with the detour. A short blockage makes ships queue; a long one sends them round.
 - **Economy.** A daily input-output model of 92 economies and 14 sectors with stocks, rationing, supplier switching, tariffs and price pass-through.
-- **Fleet.** About 4,200 markers sail real flows, each standing for several ships. The worker only announces departures and course changes. Positions are a function of the clock, so no positions are streamed between threads.
-- **Rendering.** About a dozen draw calls. Land and sea are a cube-sphere quadtree that refines towards the camera and is displaced by real height and depth data. Thirteen straits and harbours load a sharper patch on approach. Output goes through HDR bloom and tone mapping, and resolution drops when frames run long.
+- **Fleet.** 4,200 markers (2,200 at low quality) sail modelled cargo flows, each standing for several ships. The worker announces departures, course changes and arrivals. The renderer computes positions from the clock.
+- **Rendering.** Land and sea are a cube-sphere quadtree that refines towards the camera and is displaced by real height and depth data. Thirteen straits and harbours load a sharper patch on approach. Output goes through HDR bloom and tone mapping. An initial pixel budget limits the cost on high-density screens. Resolution adapts to the frame interval. Moving the view for a panel updates the projection without reallocating the drawing buffers.
 - **Harbours and cities.** Close to the ground, 209 ports and 994 cities are built from three instanced shapes. Only what is near the camera is generated, and always the same way. On first approach, Atlas fetches a compressed set of local coastlines. Each 96 km window uses the finer land polygons that locate the quays. One 192 × 192 single-channel tile is on the GPU at a time. If the optional file is unavailable, the global coast still works.
-- **Time travel.** Every action is logged. The model runs on a fixed quarter-day grid, so replaying the log rebuilds any earlier day exactly; a test checks this.
+- **Time travel.** The worker takes snapshots at day boundaries even when a fast frame crosses several days. Network changes carry a version counter so a route returns to normal even when the closure ends within one frame. Review reads recorded snapshots. Branching rebuilds the day by replaying the action log on a fixed quarter-day grid. A hidden tab suspends both clocks.
+
+## Following a diversion
+
+The optional Suez shortcut keeps the current run. On reaching the canal it issues the same event as the 90-day scenario. [The comparison](../src/globe/detour.ts) matches the same laden voyage across the change, checks the old route for Suez and the new one for the Cape and measures the change in estimated arrival time. A single instanced mesh draws the two courses. If no voyage qualifies, Atlas shows a lane or canal reading instead.
+
+Boarding reuses that ship's track. A single detailed container ship model is built on demand and reused. Nearby hulls and wakes fade if they would block the camera. The fleet model is unchanged. The optional port visit advances the current run by 21 days and pauses at the destination, where the figures cover the [whole destination economy](MODEL.md#3-production).
 
 ## Drawn, not measured
 

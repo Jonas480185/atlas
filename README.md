@@ -30,11 +30,12 @@ Alle Bilder zeigen die laufende App. Kein Konto, kein Tracking, kein eigener Ser
 
 ## Zum Ausprobieren
 
-1. **Suez sperren.** Zieh „Close a strait“ auf den Kanal. Am Ring stellst du ein, wie viel des Verkehrs ausfällt.
-2. **Mitfahren.** Klick ein Schiff an und wähle „Ride along“.
-3. **Zurück in der Zeit.** Zieh an der Zeitleiste. Mit „Change history from here“ nimmt die Geschichte ab dort einen anderen Verlauf.
-4. **Befehle tippen.** Drück `/` und gib `close hormuz 95% 60 days`, `tariff us china 60%` oder `cut taiwan electronics 50%` ein.
-5. **Zurücklehnen.** Unter „Scenarios“ erklärt sich die Sperrung des Suezkanals in rund 70 Sekunden selbst.
+1. **Suez sperren.** Klick auf „Close Suez“. Sobald die Kamera den Kanal erreicht, beginnt die 90-tägige Sperre. Findet Atlas einen passenden Frachter auf See, siehst du seinen bisherigen Kurs gestrichelt und den Umweg ums Kap in Gold.
+2. **Mitfahren.** Wähle „Ride along“. Zieh zum Umschauen und zoome näher ans Deck. „Back to route“ bringt dich zum Kursvergleich desselben Schiffs zurück. Mit „Reopen“ öffnest du den Kanal vorzeitig.
+3. **Den Zielhafen besuchen.** „Visit port“ springt 21 Tage vor und hält die Uhr an. Vergleiche Importe, Lager und Produktion im Zielland mit dem Normalzustand. Die Kurve zeigt, wann die wenigsten Waren ankamen. Der Besuch ist unabhängig vom Ankunftstag des Schiffs.
+4. **Zurück in der Zeit.** Zieh an der Zeitleiste. Mit „Change history from here“ nimmt die Geschichte ab dort einen anderen Verlauf.
+5. **Eigene Szenarien ausprobieren.** Zieh „Close a strait“ auf eine Meerenge. Am Ring bestimmst du die Stärke. Oder drück `/` und gib `close hormuz 95% 60 days`, `tariff us china 60%` oder `cut taiwan electronics 50%` ein.
+6. **Zurücklehnen.** Die geführte Tour unter „Scenarios“ startet die Simulation neu und erklärt die Sperrung des Suezkanals in rund 70 Sekunden.
 
 <details>
 <summary>Alle Bedienelemente</summary>
@@ -45,6 +46,7 @@ Alle Bilder zeigen die laufende App. Kein Konto, kein Tracking, kein eigener Ser
 | Ereignis setzen | Symbol auf den Globus ziehen oder erst das Symbol, dann das Ziel anklicken. Ein Zoll braucht zwei Länder: erst das Land, das ihn erhebt, dann das betroffene |
 | Stärke ändern | Am Ring drehen oder die Pfeiltasten nutzen, wenn er den Fokus hat. Entf beendet das Ereignis |
 | Pause | Leertaste |
+| Einem beliebigen Schiff folgen | Schiff auf See anklicken und „Ride along“ wählen |
 | Befehlszeile | `/` |
 | Bedienelemente für ein Bildschirmfoto ausblenden | H |
 | Zurück | Esc |
@@ -54,7 +56,7 @@ Ereignisse lassen sich kombinieren. Ein Land wächst mit der Größe seiner Ver�
 
 </details>
 
-Am besten läuft Atlas am Computer mit Grafikbeschleunigung und WebGL 2. Handys und Geräte mit wenig Speicher bekommen kleinere Texturen und weniger Schiffe. Mit `?q=low` oder `?q=high` an der Adresse wählst du selbst.
+Am besten läuft Atlas am Computer mit Grafikbeschleunigung und WebGL 2. Handys und Geräte mit wenig Speicher bekommen kleinere Texturen und weniger Schiffe. Mit `?q=low` oder `?q=high` an der Adresse wählst du selbst. Im Hintergrund pausieren Kamera und Simulation. Beim Zurückwechseln läuft die Uhr nur weiter, wenn sie vorher lief.
 
 ## So funktioniert es
 
@@ -94,7 +96,7 @@ Der Ausgangszustand beruht auf gemessenen Daten. Die Reaktion auf ein Ereignis i
 - Atlas unterschätzt Preisspitzen. Die Folgen für die Produktion sind nicht mit beobachteten BIP-Daten abgeglichen.
 - Regierungen, Zentralbanken und Wechselkurse reagieren nicht.
 - Schiffe, Häfen und Kanäle sind viel größer gezeichnet als in Wirklichkeit, Berge sind überhöht. Kräne, Gebäude und Wellen sind generiert. [Was gezeichnet und was gemessen ist](docs/ARCHITECTURE.md#drawn-not-measured)
-- Die Bildrate ist bisher nur mit Software-Rendering gemessen, nicht auf echten Grafikkarten.
+- Die Bildrate hängt von Gerät, Auflösung und Szene ab. Im lokalen Test mit Chrome auf einem Mac mit M4 lag das 95. Perzentil der Abstände zwischen Animationsaufrufen beim Einstieg bei rund 17 ms (Median aus vier Läufen, 1440 × 900 CSS-Pixel, Pixeldichte 2). Das misst den Rhythmus der Browseraufrufe und lässt keine Aussage über jedes tatsächlich angezeigte Bild zu.
 
 ## Lokal starten
 
@@ -114,7 +116,7 @@ npm run dev
 | `npm test` | Testet Seewege, Simulation, Befehle, Häfen und Sicherheitsregeln |
 | `npm run backtest` | Rechnet die Ereignisse aus der Tabelle oben nach |
 
-[GitHub Actions](.github/workflows/ci.yml) testet und baut jede Änderung an `main` und veröffentlicht sie. Wer Atlas woanders hostet, setzt beim Build `SITE_URL` auf die eigene Adresse, damit geteilte Links ein Vorschaubild zeigen.
+[GitHub Actions](.github/workflows/ci.yml) prüft Pull Requests und Änderungen an `main`. Die Veröffentlichung auf GitHub Pages ist auf `main` in öffentlichen Repositories beschränkt. Wer Atlas woanders hostet, setzt beim Build `SITE_URL` auf die eigene Adresse, damit geteilte Links ein Vorschaubild zeigen.
 
 ## Sicherheit
 
