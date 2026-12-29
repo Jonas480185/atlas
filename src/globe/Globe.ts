@@ -41,7 +41,7 @@ export class Globe {
     const gate = this.marks.gates[w.net.passages.findIndex(p => p.id === 'suez')];
     this.courses = new Courses(this.res, this.camPos, gate ? toXYZ(gate.lon, gate.lat, [0, 0, 0]) : [0, 0, 0]);
     this.scene.add(this.courses.mesh);
-    this.ports = new Harbours(w, this.planet.u, hi ? 1 : 0.6); this.ships.berth = (p, k, len, a, b) => this.ports.berth(p, k, len, a, b);
+    this.ports = new Harbours(w, this.planet.u, hi ? 1 : 0.6, calm); this.ships.berth = (p, k, len, a, b) => this.ports.berth(p, k, len, a, b);
     this.heavens = new Heavens(this.planet.u); this.scene.add(this.heavens.group, this.planet.group, this.ports.group, this.solids.group, this.marks.group, this.lanes.mesh, this.route.mesh, this.ships.mesh, this.ships.hulls.group, this.arcs.mesh, this.policy.mesh); this.ctl = new Controller(this.cam, canvas, calm); this.ctl.ground = (x, y) => this.ground(x, y);
     this.ctl.onTap = (x, y) => this.onPick(this.pick(x, y)); this.ctl.onHover = (x, y) => this.hover(x, y);
     canvas.addEventListener('pointerleave', () => { this.setHover(255); this.onHover(null, 0, 0); });
@@ -131,6 +131,23 @@ export class Globe {
     this.ships.mat.uniforms.uSel.value = detour?.track.v.id ?? this.selShip;
   }
   private marker = new Vector3();
+  private harbourLight: { up: Vector3; along: Vector3 } | null = null;
+  /** Frame the quay from offshore, with light behind the gantries. */
+  destination(port: number | null) {
+    this.dirty = true;
+    this.harbourLight = null;
+    if (port == null) return;
+    const view = this.ports.view(port);
+    if (!view) return;
+    const portrait = this.cam.aspect < .85;
+    const heading = (view.heading - (portrait ? 29 : 21) + 540) % 360 - 180;
+    const offset = portrait ? 7 : Math.min(14, this.cam.aspect * 9.2);
+    const up = new Vector3().fromArray(toXYZ(view.lon, view.lat, [0, 0, 0]));
+    const along = new Vector3().fromArray(toXYZ(view.lon, view.lat + 90, [0, 0, 0]))
+      .applyAxisAngle(up, -(heading - offset) * Math.PI / 180);
+    this.harbourLight = { up, along };
+    return { ...view, heading, dist: portrait ? 1.0074 : 1.0066, tilt: 1.414 };
+  }
   shipScreen(id: number) {
     const p = this.marker.fromArray(this.ships.pos, 3 * id);
     if (p.dot(this.camPos) < 1.02) return null;
@@ -212,7 +229,7 @@ export class Globe {
     if (this.dirty) this.labels.sort((a, c) => Number(c.hot) - Number(a.hot) || c.prio - a.prio);
     for (const L of this.labels) {
       const focus = this.courses.mesh.visible;
-      const relevant = !focus || (L.kind === 'passage' && ['suez', 'good_hope'].includes(this.w.net.passages[+L.el.dataset.p!].id));
+      const relevant = !this.harbourLight && (!focus || (L.kind === 'passage' && ['suez', 'good_hope'].includes(this.w.net.passages[+L.el.dataset.p!].id)));
       let on = relevant && this.labelsOn && !this.ctl.ride && (dist < L.min || L.hot); if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
       if (on) {
         v.project(this.cam); const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, flip = L.kind !== 'land' && x + L.w > w - r, off = L.kind === 'land' ? -L.w / 2 : flip ? -L.w : 0, box: [number, number, number, number] = [x + off, y - 10, x + off + L.w, y + 10];
@@ -241,6 +258,10 @@ export class Globe {
       const angle = (4 + light) * Math.PI / 180;
       this.sunTo.copy(this.deckLight).addScaledVector(deck, -this.deckLight.dot(deck))
         .normalize().multiplyScalar(Math.cos(angle)).addScaledVector(deck, Math.sin(angle));
+    } else if (this.harbourLight && alt < .17) {
+      const { up, along } = this.harbourLight, angle = (1 + light) * Math.PI / 180;
+      deck.set(0, 0, 0);
+      this.sunTo.copy(along).multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle));
     } else {
       deck.set(0, 0, 0);
       const s = toXYZ(this.ctl.cur.lon - 52 + light, 16, [0, 0, 0]);
@@ -248,7 +269,7 @@ export class Globe {
     }
     (u.uSun.value as Vector3).lerp(this.sunTo, Math.min(1, dt * (ride ? 6 : 3))).normalize();
     this.leaning += ((ride ? 1 : Math.max(0, Math.min(1, (0.62 - alt) / 0.22))) - this.leaning) * Math.min(1, dt * 5); S.model = this.leaning; const px = (2 * Math.tan((this.cam.fov * Math.PI) / 360)) / this.canvas.clientHeight; S.len = Math.max(0.0011, alt * px * (alt > 0.12 ? 24 : 24 + (0.12 - alt) * 160)); if (ride) S.len = Math.min(S.len, 0.0024);
-    this.planet.update(dt, this.cam, this.ctl.cur.lon, this.ctl.cur.lat, alt); this.heavens.update(alt); S.mat.uniforms.uT.value = (now / 1000) % 2000; this.ports.update(dt, this.camPos, alt, S.len, this.ctl.cur); this.marks.update(dt); this.lanes.update(dt, alt); this.arcs.update(dt, now / 1000); this.policy.update(dt, now / 1000); this.drawRoute(); this.route.update(dt, now / 1000); this.route.mesh.visible = !ride; this.lanes.mesh.visible = !ride;
+    this.planet.update(dt, this.cam, this.ctl.cur.lon, this.ctl.cur.lat, alt); this.heavens.update(alt); S.mat.uniforms.uT.value = (now / 1000) % 2000; this.ports.update(dt, this.camPos, alt, S.len, this.ctl.cur); this.marks.update(dt); this.lanes.update(dt, alt); this.arcs.update(dt, now / 1000); this.policy.update(dt, now / 1000); this.drawRoute(); this.route.update(dt, now / 1000); this.route.mesh.visible = !ride; this.lanes.mesh.visible = !ride && !this.harbourLight;
     if (this.courses.mesh.visible) this.courses.update(dt, this.ctl.calm);
     const m = S.mat.uniforms; m.uAlt.value = alt; m.uPx.value = px; m.uModel.value = S.model; m.uLen.value = S.len; this.lanes.mat.uniforms.uDim.value += ((ride ? 0.25 : this.courses.mesh.visible ? 0.13 : this.selArcs() ? 0.45 : 1) - this.lanes.mat.uniforms.uDim.value) * Math.min(1, dt * 4);
     this.info = this.post.render(this.scene, this.cam, now / 1000); this.labelClock += dt;

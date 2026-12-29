@@ -17,10 +17,11 @@ export function App() {
   const canvas = useRef<HTMLCanvasElement>(null), labels = useRef<HTMLDivElement>(null), started = useRef(false), { status, step, error, sel, model, toast, drawer, caption, tool, riding, intro, bare: hidden } = useAtlas();
   useEffect(() => { if (!started.current) { started.current = true; void boot(canvas.current!, labels.current!); } }, []);
   const comparing = useAtlas(s => !!s.suez);
+  const atPort = useAtlas(s => s.suez?.shot === 'arrival' || s.suez?.shot === 'impact');
   useEffect(() => {
     const fit = () => {
       const narrow = innerWidth < 860, panel = drawer && !caption;
-      const column = comparing ? Math.max(0, Math.min(256, innerHeight * 1.12 + 320 - innerWidth)) : 0;
+      const column = atPort ? Math.min(322, innerWidth * .28) : comparing ? Math.max(0, Math.min(256, innerHeight * 1.12 + 320 - innerWidth)) : 0;
       const bottom = comparing ? Math.max(150, Math.min(264, 946 - innerHeight)) : 150;
       getGlobe()?.setInset(
         narrow || caption ? 0 : 96, narrow ? 0 : panel ? 372 : column,
@@ -30,7 +31,7 @@ export function App() {
     fit();
     addEventListener('resize', fit);
     return () => removeEventListener('resize', fit);
-  }, [status, drawer, caption, comparing]);
+  }, [status, drawer, caption, comparing, atPort]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement, s = useAtlas.getState(); if (/INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;

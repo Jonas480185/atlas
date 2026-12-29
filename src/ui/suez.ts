@@ -22,7 +22,7 @@ export function stepOff() {
 export function visitDestination() {
   const { suez, busy } = get(), g = getGlobe();
   if (!g || busy || suez?.shot !== 'map' || !suez.detour) return;
-  const port = suez.detour.track.v.to, view = g.ports.view(port);
+  const port = suez.detour.track.v.to, view = g.destination(port);
   if (!view) return;
   g.showDetour(null);
   set({ suez: { shot: 'arrival', port, detour: null } });
@@ -56,6 +56,7 @@ function follow(returning: Detour | null) {
     onStop(null);
     g.ctl.cancelFlight();
     g.showDetour(null);
+    g.destination(null);
     set({ suez: null });
   };
   const compare = (detour: Detour | null) => {

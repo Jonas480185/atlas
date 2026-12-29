@@ -83,6 +83,25 @@ void main(){
   float a=clamp(fr*.8,0.,.85); vec3 col=sky*a+warm*spec*day*(1.-.8*cl);
   float foam=0.; if(near>0.&&sd>-.2){ float sh=-sd, surf=1.-smoothstep(.0,.035,sh), sets=pow(.5+.5*sin(sh*120.+uTime*.9+noise(N*1500.)*2.5),7.)*(1.-smoothstep(.02,.15,sh))*smoothstep(.3,.7,noise(N*1100.+uTime*.05)); foam=near*(surf*.75+sets*.26)*mix(.30,1.,smoothstep(.3,.7,noise(N*15000.+uTime*.4)*.55+noise(N*5200.)*.45)); } col+=vec3(.75,.88,.90)*foam*.55*(.06+day); a=max(a,foam*.55);
   col+=vec3(1.,.12,.46)*ring(N)*mix(.25,1.1,smoothstep(.05,.9,uAlt));
+  if(uPort.w>0.) {
+    // Surface contact at the quay. Project the scattered yard lights along
+    // the view ray and perturb the reflections with the existing wave field.
+    vec2 p=localQuay(N);
+    if(p.y<0. && p.y> -1.6 && abs(p.x)<uQuay.w+1.6) {
+      vec2 eye=localQuay(uCam);
+      float depth=-p.y, edge=1.-smoothstep(uQuay.w,uQuay.w+.1,abs(p.x));
+      a=max(a,.53*edge*(1.-smoothstep(.06,.27,depth)));
+      float night=1.-smoothstep(-.02,.16,sun);
+      vec2 ray=p-eye;
+      if(night>.0 && ray.y>0.) {
+        float x=p.x+depth*ray.x/max(ray.y,.08)+w.x*.54;
+        float gate=1.-smoothstep(uQuay.w-.1,uQuay.w,abs(x));
+        float stripe=pow(.5+.5*cos(x*23.),7.)*smoothstep(.015,.23,w.z+.10);
+        float glints=gate*exp(-depth*2.2)*stripe*night;
+        col+=vec3(.95,.50,.22)*glints;
+      }
+    }
+  }
   gl_FragColor=vec4(col*wet,a*wet); }`;
 
 export type Country = [string, string, number, number, number];
