@@ -5,7 +5,7 @@ import { branch, endStory, getGlobe, live, select, useAtlas, visibleHistory, vis
 const spark = (h: Sample[], k: keyof Sample, base: number, pad: number) => { const s = h.slice(-160), lo = Math.min(base - pad, ...s.map((q) => q[k])), hi = Math.max(base + pad, ...s.map((q) => q[k])), x0 = s[0]?.day ?? 0, w = Math.max(1, (s[s.length - 1]?.day ?? 1) - x0); return s.map((q, i) => `${i ? 'L' : 'M'}${(((q.day - x0) / w) * 92).toFixed(1)} ${(20 - ((q[k] - lo) / (hi - lo)) * 18).toFixed(1)}`).join(''); };
 type Metric = { k: keyof Sample; n: string; f: (v: number) => string; b: number; p: number; bad: number };
 const ARRIVALS: Metric = { k: 'arrivals', n: 'Goods arriving', f: v => fmt.pct(v, 1), b: 1, p: .005, bad: -1 };
-const TOP: Metric[] = [{ k: 'gdp', n: 'World output', f: (v) => fmt.pct(v, 2), b: 1, p: 0.001, bad: -1 }, { k: 'cpi', n: 'Consumer prices', f: (v) => fmt.pct(v, 2), b: 1, p: 0.001, bad: 1 }, { k: 'energy', n: 'Energy price', f: (v) => fmt.pct(v, 0), b: 1, p: 0.02, bad: 1 }, { k: 'box', n: 'Container rate', f: fmt.x, b: 1, p: 0.05, bad: 1 }, { k: 'rerouted', n: 'Ships rerouted', f: fmt.n, b: 0, p: 20, bad: 1 }];
+const TOP: Metric[] = [{ k: 'gdp', n: 'World output', f: (v) => fmt.pct(v, 2), b: 1, p: 0.001, bad: -1 }, { k: 'cpi', n: 'Consumer prices', f: (v) => fmt.pct(v, 2), b: 1, p: 0.001, bad: 1 }, { k: 'energy', n: 'Energy price', f: (v) => fmt.pct(v, 0), b: 1, p: 0.02, bad: 1 }, { k: 'box', n: 'Container rate', f: fmt.x, b: 1, p: 0.05, bad: 1 }, { k: 'rerouted', n: 'Ships rerouted', f: v => v ? `≈${fmt.n(v)}` : '0', b: 0, p: 20, bad: 1 }];
 /** Headline figures along the top; opens the full set. */
 export function Readouts() {
   const state = useAtlas(), { drawer, suez, rideDetour } = state;

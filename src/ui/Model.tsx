@@ -13,6 +13,9 @@ export function Model() {
       <p className="lead">The starting point is measured data. What happens after an event is a model. It shows mechanisms and rough size, not a forecast.</p>
       <h3>From a closed strait to a dearer car</h3>
       <ol><li><b>Ships.</b> Every cargo flow takes its cheapest sea route. When a passage shuts, the captain compares waiting with going round, and ships already at sea turn off where the new route leaves the old one.</li><li><b>Freight.</b> Longer routes use up ships. Rates climb steeply once the fleet is short.</li><li><b>Stocks.</b> Goods arrive late or not at all. Firms live off stock, then ration.</li><li><b>Output.</b> A factory short of an essential input slows down, which leaves its own customers short.</li><li><b>Prices.</b> Scarcity and freight costs pass through to buyers, who spend less or buy elsewhere.</li></ol>
+      <h3>Following a ship around the Cape</h3>
+      <p>The extra days compare arrival times for one simulated ship just before and after the canal closes. The ship count estimates how many vessels changed course at sea and are still on that voyage.</p>
+      <p>“Visit port” pauses the run 21 days later. The figures cover the destination economy across all routes. Imports count goods that cleared the queue that day, by value. The chart marks the low since the diversion. Firms can draw on stocks while deliveries fall, so output may change much later.</p>
       <h3>What is measured</h3>
       <table className="txt"><thead><tr><th>Data</th><th>Used for</th></tr></thead><tbody>
         <tr><td><a href="https://www.oecd.org/en/data/datasets/inter-country-input-output-tables.html" target="_blank" rel="noreferrer">OECD Inter-Country Input-Output tables</a>, 2023</td><td>Which industry buys what from whom, in {w ? w.R : 92} economies and 14 sectors</td></tr>
