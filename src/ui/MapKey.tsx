@@ -7,6 +7,12 @@ const LAYERS: [Layer, string, string, string][] = [['output', 'Output', '−', '
 const FLEET: [number, string, string][] = [[0, 'Containers and cars', 'box'], [1, 'Oil and gas', 'tank'], [2, 'Dry bulk', 'bulk']];
 export function MapKey() {
   const { layer, fleet, span } = useAtlas(), end = (s: string) => (layer === 'stocks' ? s : `${s}${span * 100}%`), L = LAYERS.find((l) => l[0] === layer)!, [open, setOpen] = useState(innerWidth >= 1200);
+  useEffect(() => {
+    const wide = matchMedia('(min-width: 1200px)');
+    const sync = () => setOpen(wide.matches);
+    wide.addEventListener('change',sync);
+    return () => wide.removeEventListener('change',sync);
+  }, []);
   return (<div className={`key ${open ? '' : 'shut'}`}><button className="keybtn text" onClick={() => setOpen(!open)} aria-expanded={open}>Map key</button>{open && <>
     <div role="group" aria-label="Ships shown">{FLEET.map(([i, n, c]) => <button key={i} aria-pressed={fleet === i} className={fleet >= 0 && fleet !== i ? 'dim' : ''} onClick={() => setFleet(fleet === i ? -1 : i)}><i className={`hull ${c}`} />{n}</button>)}<span><i className="hull hot" />Waiting or rerouted</span></div>
     <div role="group" aria-label="Country colour"><em>Raise countries by</em>{LAYERS.map(([k, n]) => <button key={k} aria-pressed={layer === k} onClick={() => setLayer(k)}>{n}</button>)}{layer !== 'none' && <span className="ramp">{end(L[2])}<i className={layer} />{end(L[3])}</span>}</div></>}</div>);

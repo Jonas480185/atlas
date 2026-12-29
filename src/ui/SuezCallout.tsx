@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { fmt } from './charts';
 import { shortView } from './layout';
 import { closeSuez, visitDestination } from './suez';
-import { endStory, getGlobe, importTrace, ride, select, useAtlas } from './store';
+import { beginStudy, endStory, getGlobe, importTrace, ride, select, useAtlas } from './store';
 import './suez.css';
 
 function ImportTrend({ area, since, day }: { area: number; since: number; day: number }) {
@@ -95,10 +95,14 @@ export function SuezCallout() {
         <path ref={link} />
         <g ref={target}><circle r="13" /><circle r="9" /></g>
       </svg>
-      {invite ? <button className="callout launch" onClick={closeSuez}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3c4 4 4 14 0 18M19 3c-4 4-4 14 0 18M4 12h16M8 9l-3 3 3 3m8-6 3 3-3 3" /></svg>
-        <span>Close Suez</span><em>90 days</em>
-      </button> : <div className="callout course">
+      {invite ? <div className="callout try-suez">
+        <button className="try-case" onClick={() => beginStudy('suez')} disabled={busy}>
+          <strong>What if Suez closes?</strong><span>Follow a ship <i aria-hidden>→</i></span>
+        </button>
+        <button className="launch" onClick={closeSuez} disabled={busy} title="Apply a closure to the free globe">
+          Close Suez <em>90 days</em>
+        </button>
+      </div> : <div className="callout course">
         <button className="dismiss" onClick={endStory} aria-label="Hide route comparison">×</button>
         {vessel && suez?.detour ? <>
           <small>Simulated voyage</small>

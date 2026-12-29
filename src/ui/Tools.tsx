@@ -21,7 +21,7 @@ export function Tools() {
     <nav className="tools" aria-label="Events to place">
       <button className="more" aria-pressed={tray} aria-expanded={tray} onClick={() => { arm(null); useAtlas.setState({ tray: !tray }); }}><Icon d="M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4" /><span>Scenarios</span></button>
       {TOOLS.map((t) => <button key={t.id} aria-pressed={active === t.id} onPointerDown={(e) => down(e, t.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { from.current = null; setDrag(null); arm(null); }} onClick={() => { if (!suppress.current) arm(tool === t.id ? null : t.id); }}><Icon d={ICON[t.id]} /><span>{t.name}</span></button>)}
-</nav>
+    </nav>
     {T && <><div className={`ghost ${drag ? 'on' : ''}`} ref={ghost}><Icon d={ICON[T.id]} /></div>{over && !(T.id === 'tariff' && first?.i === over.i) && <div className="snap" style={{ transform: `translate(${over.x}px,${over.y}px)` }}><i /><b>{T.id === 'tariff' ? (first ? `${first.name} taxes ${over.name}` : `${over.name} raises a tariff`) : `${T.name}: ${over.name}`}</b></div>}
       <p className="prompt" role="status">{T.id === 'tariff' && first ? `Now pick the country ${first.name} puts the tariff on` : T.hint}<button className="text" onClick={() => arm(null)}>Cancel</button></p></>}
     {tray && <Tray />}{void world}
@@ -40,7 +40,7 @@ function Tray() {
     {!quick ? <div className="picks">
       {caseIds.map(id => <button key={id} className="case-entry" data-case={id} disabled={busy}
         onClick={() => beginStudy(id)}>
-        <img alt="" src={`${base}textures/close/${id === 'china' ? 'losangeles' : id}.webp`} />
+        <img alt="" src={`${base}textures/cases/${id}.jpg`} />
         <span><strong>{cases[id].name}</strong>{cases[id].question}</span>
         <Icon d="M3 12h17m-7-7 7 7-7 7" />
       </button>)}
