@@ -8,14 +8,14 @@ export class Kit {
   quad(a: number[], b: number[], c: number[], d: number[], k: RGB, g = 0) { this.tri(a, b, c, k, g); this.tri(a, c, d, k, g); }
   box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, k: RGB, g = 0) { const v = (x: number, y: number, z: number) => [x, y, z]; this.quad(v(x0, y1, z0), v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0), k, g); this.quad(v(x0, y0, z1), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z1), k, g); this.quad(v(x1, y0, z0), v(x0, y0, z0), v(x0, y1, z0), v(x1, y1, z0), k, g); this.quad(v(x1, y0, z1), v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, z1), k, g); this.quad(v(x0, y0, z0), v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0), k, g); }
   hull(w: number, h: number, side: RGB, deck: RGB) {
-    const top = [[-0.5, 0.82], [-0.46, 1], [0.3, 1], [0.41, 0.72], [0.47, 0.36], [0.5, 0]], low = [[-0.47, 0.6], [-0.43, 0.9], [0.27, 0.9], [0.37, 0.5], [0.42, 0.2], [0.44, 0]], red: RGB = [0.36, 0.05, 0.04];
+    const top = [[-0.5, 0.88], [-0.46, 1], [0.3, 1], [0.41, 0.72], [0.47, 0.36], [0.5, 0]], low = [[-0.493, 0.79], [-0.43, 0.9], [0.27, 0.9], [0.37, 0.5], [0.42, 0.2], [0.44, 0]], red: RGB = [0.36, 0.05, 0.04];
     for (const s of [1, -1]) for (let i = 0; i < 5; i++) { const T = (k: number) => [top[k][0], h, top[k][1] * w * s], M = (k: number) => [(top[k][0] + low[k][0] * 2) / 3, h * 0.28, ((top[k][1] + low[k][1] * 2) / 3) * w * s], L = (k: number) => [low[k][0], -0.01, low[k][1] * w * s]; if (s > 0) { this.quad(M(i), M(i + 1), T(i + 1), T(i), side); this.quad(L(i), L(i + 1), M(i + 1), M(i), red); } else { this.quad(M(i + 1), M(i), T(i), T(i + 1), side); this.quad(L(i + 1), L(i), M(i), M(i + 1), red); } }
     for (let i = 0; i < 5; i++) this.quad([top[i][0], h, -top[i][1] * w], [top[i][0], h, top[i][1] * w], [top[i + 1][0], h, top[i + 1][1] * w], [top[i + 1][0], h, -top[i + 1][1] * w], deck);
     // Match the chine on the side panels so there is no gap through the transom.
-    const topZ = .82 * w, midZ = ((.82 + .6 * 2) / 3) * w, lowZ = .6 * w;
-    const midX = (-.5 - .47 * 2) / 3, midY = h * .28;
-    this.quad([-.5, h, -topZ], [midX, midY, -midZ], [midX, midY, midZ], [-.5, h, topZ], side);
-    this.quad([midX, midY, -midZ], [-.47, -.01, -lowZ], [-.47, -.01, lowZ], [midX, midY, midZ], red);
+    const topZ = top[0][1] * w, lowZ = low[0][1] * w, midZ = (topZ + 2 * lowZ) / 3;
+    const topX = top[0][0], lowX = low[0][0], midX = (topX + lowX * 2) / 3, midY = h * .28;
+    this.quad([topX, h, -topZ], [midX, midY, -midZ], [midX, midY, midZ], [topX, h, topZ], side);
+    this.quad([midX, midY, -midZ], [lowX, -.01, -lowZ], [lowX, -.01, lowZ], [midX, midY, midZ], red);
   }
   dome(x: number, y: number, r: number, k: RGB) { const A = 8, B = 4, v = (i: number, j: number) => { const a = (i / A) * 6.2832, b = (j / B) * 1.5708; return [x + r * Math.cos(a) * Math.cos(b), y + r * Math.sin(b), r * Math.sin(a) * Math.cos(b)]; }; for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) this.quad(v(i + 1, j), v(i, j), v(i, j + 1), v(i + 1, j + 1), k); }
   bridge(x: number, w: number, h: number, t: number) { const W: RGB = [0.78, 0.80, 0.80]; this.box(x - 0.03, x + 0.03, h, h + t, -w * 0.8, w * 0.8, W, 3); this.box(x - 0.004, x + 0.004, h + t + 0.018, h + t + 0.062, -0.004, 0.004, W); this.box(x - 0.003, x + 0.003, h + t + 0.048, h + t + 0.052, -0.022, 0.022, W); this.box(x - 0.001, x + 0.001, h + t + 0.062, h + t + 0.066, -0.002, 0.002, [1, 0.3, 0.2], 1); for (const s of [-1, 1]) this.box(x - 0.022, x + 0.012, h + 0.022, h + 0.034, s * w * 0.8 - 0.006, s * w * 0.8 + 0.006, [0.86, 0.30, 0.05]); this.box(x - 0.0605, x - 0.0345, h + t + 0.006, h + t + 0.018, -0.0125, 0.0125, [0.06, 0.10, 0.16]); this.box(x - 0.022, x + 0.034, h + t, h + t + 0.018, -w * 1.05, w * 1.05, W); this.box(x + 0.031, x + 0.0345, h + t + 0.004, h + t + 0.014, -w, w, [1, 0.8, 0.45], 1); this.box(x - 0.06, x - 0.035, h, h + t + 0.03, -0.012, 0.012, [0.85, 0.42, 0.08]); }

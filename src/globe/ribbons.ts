@@ -48,14 +48,14 @@ export class Courses {
   private g = quad();
   private mat: ShaderMaterial;
   mesh: Mesh;
-  constructor(res: Vector2, cam: Vector3) {
+  constructor(res: Vector2, cam: Vector3, gate: ArrayLike<number>) {
     this.mat = new ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uRes: { value: res }, uCam: { value: cam }, uT: { value: 0 } },
+      uniforms: { uRes: { value: res }, uCam: { value: cam }, uGate: { value: gate }, uT: { value: 0 } },
       vertexShader: /* glsl */ `
         attribute vec3 a,b,info;
         uniform vec2 uRes;
-        uniform vec3 uCam;
+        uniform vec3 uCam,uGate;
         varying float vSide,vKm,vNew,vFade;
         ${EXPAND}
         void main(){
@@ -63,6 +63,8 @@ export class Courses {
           vKm=mix(info.x,info.y,position.x);
           vNew=info.z;
           vFade=smoothstep(0.,.16,dot(normalize(a),normalize(uCam-a)));
+          // Leave a gap where the original route hits the closure.
+          if(vNew<.5) vFade*=smoothstep(.022,.042,distance(mix(a,b,position.x),uGate));
           gl_Position=expand(a,b,vSide,position.x,mix(3.2,3.8,vNew),uRes);
         }`,
       fragmentShader: /* glsl */ `
@@ -72,7 +74,7 @@ export class Courses {
           float p=abs(vSide);
           float dash=1.-smoothstep(.22,.31,abs(fract(vKm/235.)-.5));
           float wave=smoothstep(.46,.93,fract(vKm/1150.-uT*.8));
-          float on=mix(dash*.99,smoothstep(vKm-550.,vKm+20.,uT*14200.),vNew);
+          float on=mix(dash*.7,smoothstep(vKm-550.,vKm+20.,uT*14200.),vNew);
           float core=1.-smoothstep(.25,.58,p);
           vec3 colour=mix(vec3(.72,1.3,1.65),vec3(1.6,.59,.08)+vec3(1.8,1.6,1.2)*wave,vNew);
           gl_FragColor=vec4(mix(vec3(.012,.024,.044),colour,core),on*vFade*(1.-smoothstep(.67,1.,p)));
