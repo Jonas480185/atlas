@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { chapterText, firstDrop, gapDay, shipHeld } from '../src/ui/lessons';
 import { location, passage, plannedCall } from '../src/globe/sailing';
 import { loadWorld } from '../src/sim/nodeWorld';
-import { HORIZON, intervention, simulateTrial, type CaseId } from '../src/sim/trials';
+import { CASE_FLEET, HORIZON, intervention, simulateTrial, type CaseId } from '../src/sim/trials';
 
 const w = loadWorld();
-function run(id: CaseId, value: number, ships = 2200) {
+function run(id: CaseId, value: number, ships = CASE_FLEET) {
   const gen = simulateTrial(w, ships, { id, value });
   let step = gen.next();
   while (!step.done) step = gen.next();
@@ -66,8 +66,19 @@ describe('scenario journeys', () => {
     expect(before.lat).toBeCloseTo(after.lat,2);
   }, 20000);
 
+  it('distinguishes a partial restriction from a successful call by this tanker', () => {
+    const r = run('hormuz', 50), { own } = passage(w,r);
+    expect(own.at(0).held).toBe(false);
+    expect(own.at(2.5).held).toBe(true);
+    expect(own.at(HORIZON).arrived).toBe(false);
+    expect(r.berth).toBeNull();
+    const otherGas = r.days.flatMap(d => d.docked).filter(s => s.cls === r.original.cls);
+    expect(otherGas.length).toBeGreaterThan(0);
+    expect(otherGas.every(s => s.id !== r.original.id)).toBe(true);
+  }, 15000);
+
   it('leaves the gas carrier at anchor without inventing a delivery', () => {
-    const r = run('hormuz', 95, 4200), v = r.sea.voyages[r.original.id];
+    const r = run('hormuz', 95), v = r.sea.voyages[r.original.id];
     expect(v.cls).toBe(2);
     expect(v.resume).toBe(Infinity);
     expect(r.berth).toBeNull();

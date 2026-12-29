@@ -10,10 +10,13 @@ export function Model() {
   return (
     <dialog ref={ref} className="model" onClose={close} onClick={(e) => e.target === ref.current && ref.current?.close()} aria-labelledby="mt"><div>
       <header><h2 id="mt">How Atlas works</h2><button className="text" onClick={() => ref.current?.close()}>Close</button></header>
-      <p className="lead">The starting point is measured data. What happens after an event is a model. It shows mechanisms and rough size, not a forecast.</p>
+      <p className="lead">Atlas starts with measured trade flows. The simulation shows how a disruption can spread and roughly how large the effects might be. It makes no forecasts.</p>
+      <h3>Following one shipment</h3>
+      <p>Choose “Scenarios” to test Suez, Hormuz or a cut in Chinese production. Each setting starts on day 0 with the same ships and goods in transit. Your free globe pauses while you compare the next 60 days.</p>
+      <p>During “Play voyage”, click the moving ship to step aboard at that moment. “Port” shows its arrival or the berth it missed. Under “Impact”, drag the chart to change the day. The stacks and tanks at the quay represent the wider economy. Tap the day for the exact measure.</p>
       <h3>From a closed strait to a dearer car</h3>
       <ol><li><b>Ships.</b> Every cargo flow takes its cheapest sea route. When a passage shuts, the captain compares waiting with going round, and ships already at sea turn off where the new route leaves the old one.</li><li><b>Freight.</b> Longer routes use up ships. Rates climb steeply once the fleet is short.</li><li><b>Stocks.</b> Goods arrive late or not at all. Firms live off stock, then ration.</li><li><b>Output.</b> A factory short of an essential input slows down, which leaves its own customers short.</li><li><b>Prices.</b> Scarcity and freight costs pass through to buyers, who spend less or buy elsewhere.</li></ol>
-      <h3>Following a ship around the Cape</h3>
+      <h3>Closing Suez on the free globe</h3>
       <p>The extra days compare arrival times for one simulated ship just before and after the canal closes. The ship count estimates how many vessels changed course at sea and are still on that voyage.</p>
       <p>“Visit port” pauses the run 21 days later. The figures cover the destination economy across all routes. Imports count goods that cleared the queue that day, by value. The chart marks the low since the diversion. Firms can draw on stocks while deliveries fall, so output may change much later.</p>
       <h3>What is measured</h3>

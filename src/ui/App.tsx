@@ -62,7 +62,7 @@ export function App() {
           {drawer && <aside aria-label={sel ? 'Selection' : 'World'}><button className="close text" onClick={() => { select(null); useAtlas.setState({ drawer: false }); }}>Close</button>{sel ? <Inspector sel={sel} /> : <><WorldPanel /><Events /></>}</aside>}
           <Timeline /><Banner />
         </div>
-        <Hover /><Caption />{intro && <div className="title"><h1>Atlas</h1><p>35,000 trade flows in motion. Close a strait and watch the ships change course.</p></div>}
+        <Hover /><Caption />{intro && <div className="title"><h1>Atlas</h1><p>What happens when Suez closes? Follow one ship to Rotterdam.</p></div>}
         {hidden && <button className="back solid" onClick={() => bare(false)}>Show controls</button>}
         <div className={`toast ${toast ? 'on' : ''}`} role="status">{toast}</div>
       </>}
