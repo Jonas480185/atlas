@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { PerspectiveCamera, Raycaster, Sphere, Vector2, Vector3 } from 'three';
 import { initialScale } from '../src/globe/Globe';
 import { Hulls } from '../src/globe/hulls';
+import { Tiles } from '../src/globe/tiles';
 
 describe('initial rendering scale', () => {
   it('budgets the first frames on large Retina displays', () => {
@@ -40,5 +42,32 @@ describe('ship models', () => {
     hulls.end();
     expect(hulls.group.children[5]).toBe(ship);
     expect(hulls.group.visible).toBe(true);
+  });
+});
+
+describe('terrain visibility', () => {
+  it.each([.46, 1.6])('keeps the water under and ahead of a deck camera at aspect %f', aspect => {
+    const tiles = new Tiles(40, 2, 8);
+    const camera = new PerspectiveCamera(32, aspect, .0002, 16);
+    camera.position.set(0, 0, 1.00064);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(0, .002, 1.0003);
+    camera.updateMatrixWorld();
+    tiles.update(camera);
+    const ray = new Raycaster(), sea = new Sphere(new Vector3(), 1.00025);
+    // At this altitude all hits lie on the +Z cube face. Test the actual
+    // per-instance offsets and axes used to draw the water.
+    const attr = (name: string, i: number) => new Vector3().fromBufferAttribute(tiles.g.getAttribute(name), i);
+    const boxes = Array.from({ length: tiles.count }, (_, i) => {
+      const start = attr('o', i);
+      return { start, end: start.clone().add(attr('ax', i)).add(attr('ay', i)) };
+    });
+    for (let x = -.99; x <= 1; x += .11) for (let y = -.99; y <= .4; y += .11) {
+      ray.setFromCamera(new Vector2(x, y), camera);
+      const p = ray.ray.intersectSphere(sea, new Vector3());
+      if (!p) continue;
+      p.divideScalar(p.z);
+      expect(boxes.some(({ start, end }) => p.x >= start.x && p.x <= end.x && p.y >= start.y && p.y <= end.y)).toBe(true);
+    }
   });
 });
