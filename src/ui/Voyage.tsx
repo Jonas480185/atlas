@@ -14,10 +14,11 @@ interface Props {
   suspended: boolean;
   set: (t: Clock | null) => void;
   port: () => void;
+  board: () => void;
 }
 const comparison = (p: Passage) => p.alternative == null ? 'Plan' : settingName('suez',p.alternative);
 
-export function VoyageText({ run, path, day }: { run: Trial; path: Passage; day: number }) {
+export function VoyageText({ run, path, day, aboard }: { run: Trial; path: Passage; day: number; aboard: boolean }) {
   const { own, ref } = path, { arrived, held, track } = own.at(day);
   const { id, value } = run, ship = track.v, d = run.days[Math.floor(day)];
   const other = ref?.at(day);
@@ -41,8 +42,19 @@ export function VoyageText({ run, path, day }: { run: Trial; path: Passage; day:
           'The ship follows its original route. Every hour spent waiting at Suez pushes back its arrival.'];
   const status = (done: boolean, waiting: boolean, eta: number | null) =>
     done ? `Day ${eta} · arrived` : waiting ? 'At anchor' : 'At sea';
+  const deck = () => {
+    if (held && id === 'suez') return body;
+    if (id === 'hormuz') return held
+      ? `The gas is still on board. This carrier was due in Karachi on day ${plannedCall(run)} and stays in the Gulf for all 60 days.`
+      : 'The tanker is heading for the Strait of Hormuz. There is no second route out of the Gulf by sea.';
+    const remaining = own.at(own.arrival!).km - own.at(day).km;
+    const destination = id === 'suez' ? 'Rotterdam' : 'Los Angeles';
+    const comparison = other?.arrived ? `The ${path.alternative ? 'shorter closure' : 'original plan'} would have put it at the quay by now.`
+      : `It will reach the quay on day ${own.arrival}.`;
+    return `This ship has ${fmt.n(remaining)} km left to ${destination}. ${comparison}`;
+  };
   return <>
-    <h2>{title}</h2><p>{body}</p>
+    <h2>{title}</h2><p>{aboard ? deck() : body}</p>
     <div className="reading voyage-reading">
       {id === 'china' ? <><span>Sent from China</span><b>{fmt.pct(d.other)}</b><i>Due in the US · {fmt.pct(d.local)}</i></>
       : <><span>{settingName(id,value)}</span><b>{status(arrived,held,own.arrival)}</b>
@@ -53,7 +65,7 @@ export function VoyageText({ run, path, day }: { run: Trial; path: Passage; day:
 
 /** Update only the two projected pins and the distance uniforms per frame.
  * React sees the engine's quarter days. The renderer interpolates within them. */
-export function Voyage({run,path,clock,suspended,set,port}: Props) {
+export function Voyage({run,path,clock,suspended,set,port,board}: Props) {
   const globe=getGlobe()!, { own, ref, end }=path;
   const root=useRef<HTMLDivElement>(null), time=useRef(clock.day);
   const day=Math.min(end,clock.day), playing=clock.playing;
@@ -109,10 +121,11 @@ export function Voyage({run,path,clock,suspended,set,port}: Props) {
   const status=(arrived:boolean,held:boolean)=>arrived?'arrived':held?'waiting':'at sea';
   const separate=path.alternative!=null && day>=Math.min(path.alternative,run.value);
   return <>
-    <div className="pins sailing" ref={root} aria-hidden="true">
-      <div className={a.held?'pin-ship blocked':'pin-ship'}>
-        <span>{settingName(run.id,run.value)} · {status(a.arrived,a.held)}</span>
-      </div>
+    <div className="pins sailing" ref={root}>
+      <button className={a.held?'pin-ship blocked':'pin-ship'} onClick={a.arrived?port:board}
+        disabled={suspended} aria-label={a.arrived ? 'Visit the berth' : `Board the ship on day ${day}`}>
+        <span>{settingName(run.id,run.value)} · {status(a.arrived,a.held)} ↗</span>
+      </button>
       <div className="pin-ghost"><span>{comparison(path)}{b && ` · ${status(b.arrived,b.held)}`}</span></div>
       <div><span>{run.id==='china'?'Los Angeles':destination.name}</span></div>
       <div className="restricted"><span>{run.id==='suez'

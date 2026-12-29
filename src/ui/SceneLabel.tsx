@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Trial } from '../sim/trials';
 import type { Chapter } from '../globe/journey';
+import type { Sailing } from '../globe/sailing';
 import { cases, settingName, shipHeld } from './lessons';
 import { CargoHandling } from './CargoHandling';
 import { fmt } from './charts';
@@ -17,6 +18,7 @@ interface Props {
   suspended: boolean;
   focus: () => void;
   origin: boolean;
+  course?: Sailing;
 }
 
 function Call({ run }: { run: Trial }) {
@@ -39,15 +41,15 @@ function Call({ run }: { run: Trial }) {
 
 /** One caption on the model itself. The chart always retains both lines.
  * Switching the pictured run leaves time and the orbit camera untouched. */
-export function SceneLabel({ chapter, run, previous, day, comparing, toggle, inspect, focus, suspended, origin }: Props) {
+export function SceneLabel({ chapter, run, previous, day, comparing, toggle, inspect, focus, suspended, origin, course }: Props) {
   const { id, original, sea, berth } = run;
-  const ship = sea.voyages[original.id];
   const inspectButton = (text: string) => <button className="inspect" onClick={focus} aria-pressed={inspect}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a7 7 0 1 1 14 0A7 7 0 1 1 2 9M14 14l7 7M6 9h6M9 6v6" /></svg>
     {inspect ? 'Pull back' : text}
   </button>;
   if (chapter === 'ship') {
-    const held = shipHeld(run);
+    const moment = course?.at(day);
+    const held = moment?.held ?? shipHeld(run), ship = moment?.track.v ?? sea.voyages[original.id];
     const speed = held ? '0' : (ship.speed / 44.45).toFixed(1);
     return <div className="scene-label">
       <b>{held ? 'At anchor' : ship.status === 2 ? 'Rerouted' : 'Under way'}</b>

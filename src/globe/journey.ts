@@ -3,6 +3,7 @@ import type { Globe } from './Globe';
 import type { View } from './controller';
 import { BAY, bayX } from './cargo';
 import { makeTrack, Vessels, type Track } from './vessels';
+import type { Sailing } from './sailing';
 
 export type Chapter = 'route' | 'ship' | 'port' | 'impact';
 export const views: Record<CaseId, View> = {
@@ -23,6 +24,34 @@ export function remaining(track: Track, day: number): Float32Array {
   return part;
 }
 
+function board(g: Globe, run: Trial, high: boolean, inspect: boolean, held: boolean) {
+  const { id, original } = run;
+  g.ports.handle(-1,-2);
+  const focus = inspect && id !== 'hormuz' ? bayX(BAY) : 0;
+  g.ride(original.id, id === 'china' ? 16 : id === 'hormuz' ? 6 : 3,focus);
+  const ride = g.ctl.ride;
+  if (!ride) return;
+  ride.r *= high ? 2.22 : .91;
+  if (held && id === 'suez') { ride.pitch = .255; ride.yaw = -.78; }
+  if (high) { ride.pitch = .63; ride.yaw = .7; }
+  if (inspect) {
+    ride.pitch = id === 'hormuz' ? .39 : .385;
+    ride.yaw = id === 'hormuz' ? -2.54 : -2.63;
+    ride.r *= id === 'hormuz' ? .64 : .49;
+  }
+}
+
+/** When the user boards during playback the fleet checkpoint would
+ * rewind the journey. Hold the selected quarter-day and its exact orders. */
+export function boardAt(g: Globe, run: Trial, course: Sailing, day: number, high: boolean, inspect: boolean) {
+  const moment = course.at(day);
+  g.showDetour(null);
+  g.destination(null);
+  g.ships.preview([moment.track.v]);
+  g.traceVoyage(day,moment.km,0);
+  board(g,run,high,inspect,moment.held);
+}
+
 /** One live WebGL scene throughout. The ship view plays the remaining
  * fraction of a fleet tick slowly. No path extends through a closed gate. */
 export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: boolean, previous?: Trial, inspect = false, origin = false) {
@@ -34,24 +63,12 @@ export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: bool
   ctl.drift = false;
   const ocean = chapter === 'route' || chapter === 'ship';
   if (ocean) {
-    if (g.ships.tracks[ship.id]?.v !== ship) g.ships.preview(sea.voyages);
+    if (g.ships.tracks.length !== sea.voyages.length || g.ships.tracks[ship.id]?.v !== ship) g.ships.preview(sea.voyages);
     g.momentAt(sea.snapshot.day, chapter === 'ship' ? .019 : .013);
     g.paint('none', sea.snapshot);
     g.setEdges(sea.edge, true);
     if (chapter === 'ship') {
-      g.ports.handle(-1,-2);
-      const focus = inspect && id !== 'hormuz' ? bayX(BAY) : 0;
-      g.ride(ship.id, id === 'china' ? 16 : id === 'hormuz' ? 6 : 3,focus);
-      if (ctl.ride) {
-        ctl.ride.r *= high ? 2.22 : .91;
-        if (ship.stop >= 0 && id === 'suez') { ctl.ride.pitch = .255; ctl.ride.yaw = -.78; }
-        if (high) { ctl.ride.pitch = .63; ctl.ride.yaw = .7; }
-        if (inspect) {
-          ctl.ride.pitch = id === 'hormuz' ? .39 : .385;
-          ctl.ride.yaw = id === 'hormuz' ? -2.54 : -2.63;
-          ctl.ride.r *= id === 'hormuz' ? .64 : .49;
-        }
-      }
+      board(g,run,high,inspect,ship.stop>=0);
       return;
     }
     const track = g.ships.tracks[ship.id];

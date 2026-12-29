@@ -409,7 +409,7 @@ aside:has(.dock-detail) .close {
 .start-voyage:hover { background: #291d10; color: white; }
 .journey .start-voyage svg { width: 15px; height: 15px; fill: currentColor; }
 .sailing .pin-ship::before { background: #ffb242bd; }
-.sailing .pin-ship { pointer-events: none; }
+.sailing .pin-ship:hover::before { background: #ffde9a; }
 .sailing .pin-ghost::before { background: #004065ad; }
 .voyage-clock b span { color: #d3e2e8; font-size: 14px; }
 @media (max-width: 760px), (max-height: 540px) {
