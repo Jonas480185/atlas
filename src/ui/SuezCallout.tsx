@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { fmt } from './charts';
+import { shortView } from './layout';
 import { closeSuez, visitDestination } from './suez';
 import { endStory, getGlobe, importTrace, ride, select, useAtlas } from './store';
 import './suez.css';
@@ -13,7 +14,7 @@ function ImportTrend({ area, since, day }: { area: number; since: number; day: n
   const y = (v: number) => 3 + 20 * (max - v) / (max - min);
   const path = points.map(({ day, value }) => `${x(day).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
   const label = trough.value >= .999 ? `Since day ${first.day}`
-    : last.value - trough.value >= .001 ? `Low of ${fmt.pct(trough.value)} on day ${trough.day}`
+    : last.value - trough.value >= .001 ? `Day ${trough.day} low · ${fmt.pct(trough.value)}`
     : `Low on day ${trough.day}`;
   return <div className="import-trend">
     <svg viewBox="0 0 98 26" role="img" aria-label={`Daily imports from day ${first.day} to ${last.day}. Dashed line at normal.`}>
@@ -65,8 +66,9 @@ export function SuezCallout() {
     };
     const draw = () => {
       const p = vessel ? g.shipScreen(vessel.id) : g.screen(at.lon, at.lat);
-      const small = innerWidth < 860;
-      const visible = !!p && p.x >= (small ? 24 : 115) && p.x < innerWidth - 14 && p.y > (small ? 125 : 82) && p.y < innerHeight - (small ? 142 : 84);
+      const short = shortView(), small = innerWidth < 860 && !short;
+      const visible = !!p && p.x >= (small ? 24 : 115) && p.x < innerWidth - 14
+        && p.y > (short ? 54 : small ? 125 : 82) && p.y < innerHeight - (short ? 75 : small ? 142 : 84);
       const show = visible && (!invite || (g.ctl.cur.dist >= 2.8 && (small || p!.x > startX + 32)));
       el.classList.toggle('visible', show || !invite);
       if (!show || !p) { line.setAttribute('d', ''); pin.style.visibility = 'hidden'; return; }

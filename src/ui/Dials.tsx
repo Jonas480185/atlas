@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as PE } from 'react';
 import type { SimEvent } from '../sim/events';
 import { editEvent, getGlobe, removeEvent, select, useAtlas } from './store';
+import { shortView } from './layout';
 
 const R = 27, C = 2 * Math.PI * R;
 /** One ring per event, standing on the globe where it happens. Turn it to change how hard the event bites. */
@@ -14,12 +15,25 @@ export function Dials() {
       const nodes = root.current?.children;
       if (!nodes?.length) return;
       const used: [number, number][] = [], narrow = innerWidth < 860;
-      const left = narrow ? 0 : 86, right = innerWidth - (!narrow && useAtlas.getState().drawer ? 374 : 0);
+      const short = shortView(), left = narrow || short ? 0 : 86, right = innerWidth - (!narrow && useAtlas.getState().drawer ? 374 : 0);
       for (let i = 0; i < nodes.length; i++) {
         const el = nodes[i] as HTMLElement, p = g.screen(+el.dataset.lon!, +el.dataset.lat!);
         const hide = !p || g.ctl.ride || p.x < left + 36 || p.x > right - 36 || p.y < 60 || p.y > innerHeight - 90;
         el.classList.toggle('on', !hide);
         if (hide || !p) continue;
+        // Move the dial to the left margin instead of covering the route down
+        // the African coast on short screens.
+        const side = short && p.x >= 135 && p.y >= 82 && p.y < innerHeight - 200 && el.dataset.reopen === 'true';
+        el.classList.toggle('side', side);
+        if (side) {
+          const x = Math.max(50, p.x - innerHeight * .52);
+          used.push([x, p.y]);
+          g.dialBounds.push([x - 50, p.y - 36, x + 50, p.y + 128]);
+          el.classList.remove('left', 'below');
+          el.style.transform = `translate(${x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+          el.style.setProperty('--stem', `${(p.x - x).toFixed(0)}px`);
+          continue;
+        }
         let y = p.y - 78;
         while (used.some(([x0, y0]) => Math.abs(x0 - p.x) < 74 && Math.abs(y0 - y) < 74)) y -= 78;
         if (y < (narrow ? 142 : 96)) y = p.y + 78;
@@ -47,7 +61,7 @@ function Dial({ e, lon, lat, locked }: { e: SimEvent; lon: number; lat: number; 
   const at = (x: PE) => { const r = ref.current!.getBoundingClientRect(), a = (Math.atan2(x.clientX - r.left - r.width / 2, -(x.clientY - r.top - r.height / 2)) / (2 * Math.PI) + 1) % 1; let f = a; if (last.current > 0.8 && a < 0.25) f = 1; else if (last.current < 0.2 && a > 0.75) f = 0; if (f === a) last.current = a; return Math.max(0.05, Math.round(f * max * 20) / 20); };
   const commit = (n: number) => { if (Math.abs(n - e.severity) > 0.004) editEvent(e.id, { severity: n }); }, key = (d: number) => { const n = Math.max(0.05, Math.min(max, Math.round((v + d) * 20) / 20)); setV(n); commit(n); }, f = v / max, left = e.duration == null ? '' : `${Math.max(0, Math.ceil(e.start + e.duration - day))} d left`;
   const go = () => e.passage != null ? select({ kind: 'passage', passage: e.passage }) : e.gateway != null ? select({ kind: 'port', port: e.gateway }) : useAtlas.setState({ drawer: true });
-  return (<div className={`dial ${locked ? 'locked' : ''}`} data-lon={lon} data-lat={lat} data-width={Math.max(120, 52 + e.label.length * 7.3)}><div className="ring" ref={ref} role="slider" tabIndex={locked ? -1 : 0} aria-disabled={locked} aria-label={`${e.label}: strength`} aria-valuemin={5} aria-valuemax={max * 100} aria-valuenow={Math.round(v * 100)} title={locked ? 'Recorded strength' : 'Turn to change the strength'}
+  return (<div className={`dial ${locked ? 'locked' : ''}`} data-reopen={reopen} data-lon={lon} data-lat={lat} data-width={Math.max(120, 52 + e.label.length * 7.3)}><div className="ring" ref={ref} role="slider" tabIndex={locked ? -1 : 0} aria-disabled={locked} aria-label={`${e.label}: strength`} aria-valuemin={5} aria-valuemax={max * 100} aria-valuenow={Math.round(v * 100)} title={locked ? 'Recorded strength' : 'Turn to change the strength'}
     onPointerDown={(x) => { if (locked) return; held.current = true; last.current = f; x.currentTarget.setPointerCapture(x.pointerId); setV(at(x)); }} onPointerCancel={() => { held.current = false; setV(e.severity); }} onPointerMove={(x) => !locked && held.current && setV(at(x))} onPointerUp={(x) => { if (held.current) { held.current = false; if (!locked) commit(at(x)); } }}
     onKeyDown={(x) => { if (locked) return; if (x.key === 'ArrowUp' || x.key === 'ArrowRight') { key(0.05); x.preventDefault(); } else if (x.key === 'ArrowDown' || x.key === 'ArrowLeft') { key(-0.05); x.preventDefault(); } else if (x.key === 'Delete') removeEvent(e.id); }}>
     <svg viewBox="0 0 68 68" aria-hidden><circle cx="34" cy="34" r={R} className="rail" /><circle cx="34" cy="34" r={R} className="val" strokeDasharray={`${C * f} ${C}`} transform="rotate(-90 34 34)" /><circle r="4.5" className="knob" cx={34 + R * Math.sin(f * 2 * Math.PI)} cy={34 - R * Math.cos(f * 2 * Math.PI)} /></svg><b>{Math.round(v * 100)}<small>%</small></b></div>

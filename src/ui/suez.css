@@ -97,3 +97,48 @@
 @media (max-width: 1240px), (max-aspect-ratio: 3/2) {
   .chrome:has(.detour) .feed { visibility: hidden; }
 }
+
+/* Use the sides of a landscape phone for controls, leaving the view from
+   Suez to the Cape clear and the timeline available throughout the trip. */
+@media (min-width: 540px) and (max-height: 550px) {
+  .chrome > header { min-height: 46px; gap: 8px; padding: 3px 10px; flex-wrap: nowrap; }
+  .chrome header h1 { font-size: 19px; }
+  .cmd { flex: 1; min-width: 0; max-width: 280px; }
+  .reads, .open .reads { width: auto; order: 0; padding: 1px 0; gap: 10px; margin-left: auto; }
+  .reads > span { width: auto; }
+  .reads b { font-size: 15px; }
+  .reads svg, header:has(.cmd:focus-within) .reads { display: none; }
+  .links { gap: 8px; }
+  .launch { left: 10px; top: 52px; height: 40px; }
+  .tools { left: 8px; right: auto; top: calc(50% + 15px); bottom: auto; translate: 0 -50%;
+    gap: clamp(0px, 2vh - 7px, 8px) 5px; padding: 0; grid-auto-flow: row; grid-template-columns: repeat(2, 64px); }
+  .tools button { width: 64px; padding: 2px 0; gap: 1px; font-size: 11px; }
+  .tools svg { width: 31px; height: 31px; padding: 7px; }
+  .tools .more { margin-top: 0; }
+  .chrome:has(.detour, .suez-stop) :is(.tools, .feed, .key) { visibility: hidden; }
+  .feed { left: 148px; bottom: 76px; }
+  .feed li:nth-child(n+2) { display: none; }
+  .time { height: 72px; }
+  .key { top: 50px; bottom: auto; }
+  .tray, .open .tray { left: 146px; right: 0; bottom: 72px; padding: 8px; }
+  .prompt { top: 50px; }
+  .view .menu { max-height: calc(100dvh - 48px); overflow: auto; }
+  .suez-stop { bottom: 76px; left: 12px; translate: none; }
+  .suez .course { top: calc(50% - 12px); left: auto; right: 6px; bottom: auto;
+    translate: 0 -50%; width: 220px; padding: 10px 12px; background: transparent; }
+  .suez .course::before { display: block; inset: -42px -72px; background: radial-gradient(closest-side, #02080ff2 16%, #02080fbc 56%, transparent); }
+  .course strong { padding-right: 22px; font-size: 15px; }
+  .course p, .at-port .course p { font-size: 14px; margin: 4px 0; }
+  .course .dismiss { top: 0; translate: none; right: 0; }
+  .voyage-actions { position: static; translate: none; margin-top: 10px; flex-direction: row; gap: 12px; }
+  .course .board, .visit { margin-top: 0; font-size: 13px; }
+  .course .board span { display: none; }
+  .at-port dl { gap: 2px 6px; font-size: 14px; }
+  .import-trend { font-size: 12px; margin-bottom: 4px; }
+  .banner.voyage { bottom: 76px; padding: 6px 8px; }
+}
+.dial.side::before { top: -1px; left: 33px; width: calc(var(--stem) - 33px); height: 2px; background: linear-gradient(90deg, var(--mag), #ff3d8644); }
+.dial.side .cap { left: -48px; top: 38px; width: 96px; padding: 0; margin: 0; text-align: center; white-space: normal; gap: 2px; text-shadow: 0 1px 3px #000, 0 0 5px #000, 0 0 10px #000; }
+.dial.side .cap button { text-align: center; }
+.dial.side .end { top: 95px; left: 0; translate: -50% 0; }
+.import-trend span { text-wrap: balance; }

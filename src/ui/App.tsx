@@ -12,6 +12,7 @@ import { Tools, ViewMenu } from './Tools';
 import { WorldPanel } from './WorldPanel';
 import { stepOff } from './suez';
 import { SuezCallout } from './SuezCallout';
+import { shortView } from './layout';
 
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null), labels = useRef<HTMLDivElement>(null), started = useRef(false), { status, step, error, sel, model, toast, drawer, caption, tool, riding, intro, bare: hidden } = useAtlas();
@@ -21,6 +22,10 @@ export function App() {
   useEffect(() => {
     const fit = () => {
       const narrow = innerWidth < 860, panel = drawer && !caption;
+      if (shortView() && !panel && !caption) {
+        getGlobe()?.setInset(comparing || riding ? 0 : 104, comparing ? 222 : 0, 44, riding ? 94 : 70);
+        return;
+      }
       const column = atPort ? Math.min(322, innerWidth * .28) : comparing ? Math.max(0, Math.min(256, innerHeight * 1.12 + 320 - innerWidth)) : 0;
       const bottom = comparing ? Math.max(150, Math.min(264, 946 - innerHeight)) : 150;
       getGlobe()?.setInset(
@@ -31,7 +36,7 @@ export function App() {
     fit();
     addEventListener('resize', fit);
     return () => removeEventListener('resize', fit);
-  }, [status, drawer, caption, comparing, atPort]);
+  }, [status, drawer, caption, comparing, atPort, riding]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement, s = useAtlas.getState(); if (/INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
