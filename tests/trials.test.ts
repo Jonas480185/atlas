@@ -57,6 +57,9 @@ describe('scenario journeys', () => {
   it('separates departures, a shipment already at sea and the delayed drop in goods due', () => {
     const r = run('china', 15), v = r.sea.voyages[r.original.id];
     expect(v.departed).toBeLessThan(0);
+    // Reviewing the route must not move its origin while leaving the
+    // original sailing time and waypoints in place.
+    expect(v).toEqual(r.original);
     expect(r.berth!.day).toBe(Math.ceil(r.original.eta * 4) / 4);
     expect(r.days[5].other).toBeLessThan(.96);
     expect(r.days[5].local).toBeCloseTo(1, 5);

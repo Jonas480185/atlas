@@ -86,12 +86,12 @@ export class Fleet {
     if (s.stop >= 0 && d > s.stop) d = t < s.resume ? s.stop : s.stop + Math.max(0, Math.min(d - s.stop, (t - s.resume) * s.speed));
     return Math.min(d, L);
   }
-  private locate(s: Ship, d: number) {
-    let i = 1; while (i < s.cum.length - 1 && s.cum[i] < d) i++;
-    if (s.cum.length < 2) return i;
+  /** Rebase only when replacing the path. On an unchanged course lon/lat
+   * remain the start at t0, even when a new full snapshot is requested. */
+  private rebase(s: Ship, d: number, i: number) {
     const seg = s.cum[i] - s.cum[i - 1], f = seg > 0 ? (d - s.cum[i - 1]) / seg : 0, o = seg / KM, so = Math.sin(o);
     const a = so > 1e-9 ? Math.sin((1 - f) * o) / so : 1 - f, b = so > 1e-9 ? Math.sin(f * o) / so : f, v = [0, 1, 2].map((q) => a * s.xyz[3 * i - 3 + q] + b * s.xyz[3 * i + q]);
-    s.lon = (Math.atan2(v[0], v[2]) * 180) / Math.PI; s.lat = (Math.asin(Math.min(1, Math.max(-1, v[1]))) * 180) / Math.PI; return i;
+    s.lon = (Math.atan2(v[0], v[2]) * 180) / Math.PI; s.lat = (Math.asin(Math.min(1, Math.max(-1, v[1]))) * 180) / Math.PI;
   }
 
   /** Every ship reconsiders its route after the passages change. */
@@ -102,16 +102,20 @@ export class Fleet {
       if (s.held >= 0 && !this.shut(s.held, s)) { // reopened: leave in convoy
         s.resume = t + (this.queueRank(s) * this.perMarker) / (1.4 * Math.max(20, this.f.passLoad0[s.held])); s.eta = s.resume + (L - s.stop) / s.speed; s.held = -1; s.status = 1; this.dirty.add(s.id); continue;
       }
-      const i = this.locate(s, d), r = this.router(s), dest = this.w.gateways[s.to].node, tree = r.tree(dest, Router.profile(s.cls));
+      let i = 1;
+      while (i < s.cum.length - 1 && s.cum[i] < d) i++;
+      const r = this.router(s), dest = this.w.gateways[s.to].node, tree = r.tree(dest, Router.profile(s.cls));
       const next = s.nodes[i - 1], prev = i > 1 ? s.nodes[i - 2] : this.w.gateways[s.from].node;
       // still crossing the passage itself: carry on
       const inside = i > 1 && this.maskOf(prev, next) !== 0 && d - s.cum[i - 1] > 5;
       const viaNext = s.cum[i] - d + tree.dist[next], viaPrev = d - s.cum[i - 1] + tree.dist[prev];
       if (!isFinite(viaNext) && !isFinite(viaPrev)) { // nowhere to go: hold position before the passage
+        this.rebase(s,d,i);
         const was = s.held; const keep = s.nodes.slice(i - 1); this.setPath(s, keep, t); if (s.held >= 0 && was < 0) s.status = 1; continue;
       }
       const back = !inside && viaPrev < viaNext - 40, tail = r.path(back ? prev : next, dest, Router.profile(s.cls))!;
       const old = s.nodes.slice(i - 1); if (!back && old.length === tail.length && old.every((v, q) => v === tail[q]) && s.held < 0 && !this.crossesShut(tail, s)) continue;
+      this.rebase(s,d,i);
       const before = s.held; const wasShorter = L - d; this.setPath(s, tail, t);
       if (s.held >= 0) s.status = 1; else if (s.cum[s.cum.length - 1] > wasShorter + 200 || before >= 0) { s.status = 2; this.rerouted++; } else s.status = 0;
     }
