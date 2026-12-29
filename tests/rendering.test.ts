@@ -3,6 +3,9 @@ import { PerspectiveCamera, Raycaster, Sphere, Vector2, Vector3 } from 'three';
 import { initialScale } from '../src/globe/Globe';
 import { Hulls } from '../src/globe/hulls';
 import { Tiles } from '../src/globe/tiles';
+import { Vessels } from '../src/globe/vessels';
+import { toXYZ, type World } from '../src/sim/data';
+import type { Voyage } from '../src/sim/ships';
 
 describe('initial rendering scale', () => {
   it('budgets the first frames on large Retina displays', () => {
@@ -18,6 +21,31 @@ describe('initial rendering scale', () => {
 });
 
 describe('ship models', () => {
+  it('clears the camera sightline only while aboard, preserving the rest of the traffic', () => {
+    const world = { net: { xyz: toXYZ(30, 0, new Float32Array(3)) } } as World;
+    const cam = new Vector3();
+    const fleet = new Vessels(world, new Vector2(), cam, 3, {});
+    // A car carrier in the foreground, the ship we are on, and a distant tanker.
+    const sail = (id: number, cls: number, lon: number): Voyage => ({
+      id, cls, lon, lat: 0, laden: true, from: 0, to: 1, nodes: [0], flow: 0, t0: 1,
+      speed: 500, stop: -1, resume: 0, status: 2, departed: 0, eta: 7,
+    });
+    fleet.set([sail(0, 4, -.08), sail(1, 0, 0), sail(2, 1, .22)], 1);
+    fleet.model = 1;
+    fleet.sel = 1;
+    fleet.update(1, 0);
+    cam.fromArray(fleet.pos, 3).setLength(1.00061);
+    cam.x -= .0025;
+    const visibility = () => [0, 1, 2].map(i => fleet.mesh.geometry.getAttribute('q').getW(i));
+    fleet.aboard = true;
+    fleet.update(1, 0);
+    expect(visibility()).toEqual([0, 1, 1]);
+    expect(fleet.hulls.n).toEqual([0, 1, 0, 0, 0, 1]);
+    fleet.aboard = false;
+    fleet.update(1, 0);
+    expect(visibility()).toEqual([1, 1, 1]);
+    expect(fleet.hulls.n).toEqual([1, 1, 0, 0, 1, 0]);
+  });
   it('only builds a detailed hull for the container ship being followed and reuses it', () => {
     const hulls = new Hulls({}, {});
     const draw = (c: number, selected: number, aboard: boolean) =>

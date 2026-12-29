@@ -1,4 +1,4 @@
-import { BufferAttribute, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector2, Vector3, type IUniform } from 'three';
+import { BufferAttribute, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Line3, Mesh, ShaderMaterial, Vector2, Vector3, type IUniform } from 'three';
 import type { World } from '../sim/data';
 import { toXYZ } from '../sim/data';
 import type { Voyage } from '../sim/ships';
@@ -10,6 +10,20 @@ const KM = 6371;
 export class Vessels {
   mesh: Mesh; mat: ShaderMaterial; tracks: Track[] = []; pos: Float32Array; dir: Float32Array; private inf: Float32Array; private P: InstancedBufferAttribute; private D: InstancedBufferAttribute; private I: InstancedBufferAttribute; private g: InstancedBufferGeometry; filter = -1; hulls: Hulls; sel = -1; model = 0; len = 0.001; private past: Track[][] = []; berth: ((port: number, slot: number, len: number, p: Vector3, d: Vector3) => boolean) | null = null; private slots = new Map<number, number>(); private bp = new Vector3(); private bd = new Vector3();
   aboard = false;
+  private sight = new Line3();
+  private center = new Vector3();
+  private closest = new Vector3();
+  /** Other hulls are deliberately oversized for visibility on the globe. When
+   * riding, fade just the ones that would overlap the camera or its subject. */
+  private opacity(x: number, y: number, z: number) {
+    const p = this.center.set(x, y, z);
+    if (p.distanceToSquared(this.cam) > .01) return 1;
+    p.setLength(1.00026);
+    this.sight.closestPointToPoint(p, true, this.closest);
+    const d = p.distanceTo(this.closest) / this.len;
+    const t = Math.max(0, Math.min(1, (d - 1.05) / .55));
+    return t * t * (3 - 2 * t);
+  }
   constructor(readonly w: World, res: Vector2, readonly cam: Vector3, n: number, shared: Record<string, IUniform>) {
     this.pos = new Float32Array(n * 3); this.dir = new Float32Array(n * 3); this.inf = new Float32Array(n * 4); this.g = new InstancedBufferGeometry();
     this.g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); this.g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -88,11 +102,24 @@ export class Vessels {
   replay(day: number | null) { for (let k = 0; k < this.past.length; k++) { const h = this.past[k]; if (!h?.length) continue; let i = h.length - 1; if (day != null) while (i > 0 && h[i].at > day) i--; this.tracks[k] = h[i]; } }
   update(t: number, real: number) {
     const { pos, dir, inf, cam, model } = this, cl = Math.hypot(cam.x, cam.y, cam.z), near = model > 0.01; if (near) { this.hulls.begin(); this.slots.clear(); }
+    let aboard = near && this.aboard && this.sel >= 0;
+    if (aboard) {
+      // The camera and its target both refer to the previous displayed frame.
+      this.sight.start.copy(cam);
+      this.sight.end.fromArray(pos, this.sel * 3).setLength(1.00026);
+      const length = this.sight.distanceSq();
+      aboard = length > 1e-12 && length < .08 ** 2;
+    }
     for (let k = 0; k < this.tracks.length; k++) {
       const T = this.tracks[k]; if (!T) continue; const { v, xyz, cum } = T, n = cum.length, L = cum[n - 1];
       if (n < 2) { // in port: lies alongside while there is a berth free
         inf[4 * k + 3] = 0; if (!near || !this.berth) continue; const q = this.slots.get(v.to) ?? 0, y = Math.min(0.0026, this.len); if (!this.berth(v.to, q, y, this.bp, this.bd)) continue; this.slots.set(v.to, q + 1); const b = this.bp, d = this.bd; pos[3 * k] = b.x; pos[3 * k + 1] = b.y; pos[3 * k + 2] = b.z;
-        if (b.distanceTo(cam) < (cl - 1) * 3.2 + 0.02) this.hulls.push(v.cls, b.x * 1.00026, b.y * 1.00026, b.z * 1.00026, d.x, d.y, d.z, y * 0.96, model, 0.4, 0, 0, 0.5); continue; }
+        if (b.distanceTo(cam) < (cl - 1) * 3.2 + 0.02) {
+          const alpha = aboard && k !== this.sel ? this.opacity(b.x, b.y, b.z) : 1;
+          if (alpha > .02) this.hulls.push(v.cls, b.x * 1.00026, b.y * 1.00026, b.z * 1.00026, d.x, d.y, d.z, y * 0.96, model * alpha, 0.4, 0, 0, 0.5);
+        }
+        continue;
+      }
       const s = Vessels.along(v, L, t); let i = T.i; if (cum[i - 1] > s) i = 1; while (i < n - 1 && cum[i] < s) i++; T.i = i;
       const seg = cum[i] - cum[i - 1], f = seg > 0 ? (s - cum[i - 1]) / seg : 0, o = seg / KM, so = Math.sin(o), a = so > 1e-6 ? Math.sin((1 - f) * o) / so : 1 - f, b = so > 1e-6 ? Math.sin(f * o) / so : f, A = 3 * i - 3, B = 3 * i;
       let x = a * xyz[A] + b * xyz[B], y = a * xyz[A + 1] + b * xyz[B + 1], z = a * xyz[A + 2] + b * xyz[B + 2];
@@ -102,6 +129,7 @@ export class Vessels {
       x += rx * off; y += ry * off; z += rz * off; pos[3 * k] = x; pos[3 * k + 1] = y; pos[3 * k + 2] = z; dir[3 * k] = dx; dir[3 * k + 1] = dy; dir[3 * k + 2] = dz;
       const waiting = v.stop >= 0 && s >= v.stop - 0.5 && !(t >= v.resume), show = this.filter < 0 || (this.filter === 0 ? v.cls === 0 || v.cls === 4 : this.filter === 1 ? v.cls === 1 || v.cls === 2 : v.cls === 3) ? 1 : 0;
       inf[4 * k] = v.cls; inf[4 * k + 1] = waiting ? 1 : v.status === 2 ? 2 : 0; inf[4 * k + 2] = v.laden ? 1 : 0; inf[4 * k + 3] = show * Math.max(0, Math.min(1, v.departed < v.t0 ? 1 : (s - 4) / 60, (L - s - 4) / 60)) * (waiting ? 0.75 + 0.25 * Math.sin(real * 3 + h * 6) : 1);
+      if (aboard && k !== this.sel && show) inf[4 * k + 3] *= this.opacity(x, y, z);
       if (near && inf[4 * k + 3] > 0.02) { const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z); if (d < (cl - 1) * 3.2 + 0.02 && x * cam.x + y * cam.y + z * cam.z > 0.99) { const u = 1.00026 / Math.hypot(x, y, z); this.hulls.push(v.cls, x * u, y * u, z * u, dx, dy, dz, this.len * (0.8 + 0.35 * h), model * Math.min(1, inf[4 * k + 3] * 1.4), v.laden ? 1 : 0, waiting ? 1 : 0, k === this.sel ? 1 : 0, h, this.aboard); } }
     }
     if (near) this.hulls.end(); else this.hulls.group.visible = false; this.P.needsUpdate = this.D.needsUpdate = this.I.needsUpdate = true;
