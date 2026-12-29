@@ -1,5 +1,5 @@
 import { HORIZON, type Trial } from '../sim/trials';
-import { cases, gapDay, settingName } from './lessons';
+import { cases, firstDrop, gapDay, settingName } from './lessons';
 import { fmt } from './charts';
 
 interface Props {
@@ -16,7 +16,12 @@ interface Props {
 export function EffectChart({ run, previous, day, seek, field, choose }: Props) {
   const spec = cases[run.id], local = field === 'local';
   const values = run.days.map(o => o[field]);
-  const past = previous?.days.map(o => o[field]) ?? [];
+  // Before a second run is chosen, China has a natural pair on one scale.
+  // After that, both lines always compare the selected measure.
+  const lag = run.id === 'china' && !previous;
+  const past = lag ? run.days.map(o => local ? o.other : o.local) : previous?.days.map(o => o[field]) ?? [];
+  const reference = lag ? '#d4e5e6' : '#75dfeb';
+  const start = lag ? firstDrop(run,field) : undefined;
   const max = Math.max(1.005, ...values, ...past), min = Math.min(.995, ...values, ...past);
   const x = (n: number) => 4 + 308 * n/HORIZON;
   const y = (v: number) => 7 + 68*(max - v)/(max - min);
@@ -44,10 +49,11 @@ export function EffectChart({ run, previous, day, seek, field, choose }: Props) 
     <div className="trace">
       <svg viewBox="0 0 316 82" preserveAspectRatio="none" aria-hidden="true">
         <line x1="4" x2="312" y1={y(1)} y2={y(1)} stroke="#99b8be" strokeDasharray="2 4" />
-        {past.length > 0 && <polyline stroke="#75dfeb" strokeDasharray="5 3" points={line(past)} />}
+        {past.length > 0 && <polyline stroke={reference} strokeDasharray="5 3" points={line(past)} />}
         <polyline stroke="#ffbf64" points={line(values)} />
+        {start != null && <circle cx={x(start)} cy={y(values[start])} r="3" stroke="#ffbf64" fill="#05131f" />}
         <line x1={x(day)} x2={x(day)} y1="0" y2="82" stroke="#f8f6e8" />
-        {past.length > 0 && <circle cx={x(day)} cy={y(past[day])} r="3" fill="#75dfeb" />}
+        {past.length > 0 && <circle cx={x(day)} cy={y(past[day])} r="3" fill={reference} />}
         <circle cx={x(day)} cy={y(values[day])} r="4" fill="#ffbf64" />
       </svg>
       <input type="range" min="0" max={HORIZON} value={day} step="1" aria-label="Day at the port"
@@ -55,14 +61,19 @@ export function EffectChart({ run, previous, day, seek, field, choose }: Props) 
         onChange={e => seek(Number(e.target.value))} />
     </div>
     <div className="day-row"><span>Day 0</span>
-      <button onClick={() => seek(extreme)}>{extreme===HORIZON ? 'At' : bottom ? 'Low ·' : 'Peak ·'} day {extreme}{!previous && ` · ${format(values[extreme])}`}</button>
+      {start != null && <button onClick={() => seek(start)} aria-label={`First drop in ${label} on day ${start}`}>First dip · {start}</button>}
+      {gap !== extreme && <button onClick={() => seek(extreme)}>{extreme===HORIZON ? 'At' : bottom ? 'Low ·' : 'Peak ·'} day {extreme}{!previous && !lag && ` · ${format(values[extreme])}`}</button>}
       {gap != null && <button aria-label={`Largest gap on day ${gap}`} onClick={() => seek(gap)}>Max gap · {gap}</button>}
       {same && <span>Same curve</span>}
       <span>60</span>
     </div>
-    <div className="keyline">
+    {lag ? <div className="keyline lag">
+      <span>{label}</span>
+      <span>{spec.measures[local ? 1 : 0]}</span>
+      <i>vs normal</i>
+    </div> : <div className="keyline">
       <span>{settingName(run.id, run.value)} <b>{format(values[day])}</b></span>
       {previous ? <span>{settingName(previous.id, previous.value)} <b>{format(past[day])}</b></span> : <i>vs normal</i>}
-    </div>
+    </div>}
   </div>;
 }

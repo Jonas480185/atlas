@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gapDay, shipHeld } from '../src/ui/lessons';
+import { chapterText, firstDrop, gapDay, shipHeld } from '../src/ui/lessons';
 import { location, passage, plannedCall } from '../src/globe/sailing';
 import { loadWorld } from '../src/sim/nodeWorld';
 import { HORIZON, intervention, simulateTrial, type CaseId } from '../src/sim/trials';
@@ -98,6 +98,9 @@ describe('scenario journeys', () => {
     expect(r.berth!.day).toBe(Math.ceil(r.original.eta * 4) / 4);
     expect(r.days[5].other).toBeLessThan(.96);
     expect(r.days[5].local).toBeCloseTo(1, 5);
+    expect(firstDrop(r,'other')).toBe(1);
+    expect(firstDrop(r,'local')).toBe(20);
+    expect(chapterText(r,'impact')[1]).toContain('5 days after');
     expect(r.low).toBeGreaterThan(15);
     expect(r.days[r.low].local).toBeLessThan(.9);
     expect(r.days[r.low].other).toBeGreaterThan(.97);
@@ -109,6 +112,7 @@ describe('scenario journeys', () => {
 
   it('distinguishes overlapping deliveries from dispatches at the end of the horizon', () => {
     const medium = run('china', 45), long = run('china', 90);
+    expect(chapterText(medium,'impact')[1]).toContain('19 days later');
     expect(gapDay(medium,long,'local')).toBeNull();
     expect(gapDay(medium,long,'other')).toBe(60);
     expect(medium.days[60].other-long.days[60].other).toBeGreaterThan(.1);

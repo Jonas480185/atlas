@@ -74,9 +74,14 @@ export function SceneLabel({ chapter, run, previous, day, comparing, toggle, ins
   const title = id==='hormuz' ? 'Pakistan’s fuel stocks' : cases[id].measures[origin ? 1 : 0];
   const mode = settingName(id,picture.value);
   const other = settingName(id,comparing ? run.value : previous?.value ?? run.value);
+  const delta = previous ? Math.round((comparing ? run : previous).days[day][metric]*100)-value : 0;
+  const more = delta > 0 ? other : mode;
+  const accent = (delta > 0) !== comparing ? 'Blue' : 'Gold';
+  const key = id === 'hormuz' ? '100 = normal' : delta === 0 ? '1 bay = 1% of a normal day'
+    : `${accent} · ${Math.abs(delta)} extra bay${Math.abs(delta) === 1 ? '' : 's'} with ${more}`;
   return <div className={`scene-label meter-label ${comparing ? 'past' : ''}`}>
     <b>{title} · {value}/100</b>
-    <span>{mode} · {id==='hormuz' ? '100 = normal' : '1 bay = 1% of a normal day'}</span>
+    <span>{mode} · {key}</span>
     {previous && <button className="swap" onClick={toggle} aria-pressed={comparing}
       aria-label={`Show ${other} at the same time. ${title} ${fmt.pct((comparing ? run : previous).days[day][metric])}`}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17l-4-4M21 16H4l4 4" /></svg>

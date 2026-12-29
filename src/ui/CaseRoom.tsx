@@ -89,7 +89,8 @@ function Scope({ run, hide }: { run: Trial; hide: () => void }) {
     return () => el.close();
   }, []);
   return <dialog className="scope" ref={dialog} onCancel={hide} aria-label="About this simulation">
-    <h2>How this case works</h2><p>{spec.context}</p><p>{spec.scale}</p>
+    <h2>How this case works</h2><p>{spec.context}</p><p>{spec.scale}
+      {run.id !== 'hormuz' && ' The yard rounds to the nearest full bay. The chart shows tenths of a percent.'}</p>
     <p>Each choice starts on day 0 with the same fleet and 2023 trading patterns. All changes are relative to normal. The chart spans 60 days. Government responses are outside the model.</p>
     <p>Ships, channels and berths are enlarged for visibility. The crane illustrates unloading at an occupied berth. It does not set the timing of national deliveries. One vessel represents roughly {fmt.n(run.sea.perMarker)} ships. The port illustrates a route. The figures come from the full network. Atlas simulates possible outcomes. It uses no live tracking or forecasts.</p>
     <button className="solid" onClick={hide}>Back to the case</button>
@@ -131,7 +132,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
   const action = !impact ? tracking ? 'Visit port' : next[chapter]
     : !previous ? `Compare with ${settingName(id,compare)}`
     : id === 'china' ? origin ? 'Fly to Los Angeles' : 'Fly to Guangzhou'
-    : id === 'hormuz' ? 'Trace the missed delivery'
+    : id === 'hormuz' ? 'Trace our tanker'
     : run?.berth?.day === previous.berth?.day ? 'Compare with the schedule' : 'Play both routes';
   useLayoutEffect(() => {
     if (!loading && panel.current) panel.current.style.removeProperty('min-height');
@@ -254,7 +255,8 @@ export function CaseRoom({ id }: { id: CaseId }) {
           : loading ? <div className="pending" role="status"><h2>{spec.question}</h2><p>Simulating 60 days…</p></div>
           : run && path ? <VoyageText {...{run,path,day}} />
           : origin ? <><h2>Leaving China</h2><p>The yard shows goods sent from across China to the US today, by all modes. Choose “Due in the US” to check the same day at the destination.</p></>
-          : run && <Details run={run} chapter={chapter} previous={previous} inspect={inspect} />}
+          : run && <Details run={comparing && previous ? previous : run} chapter={chapter}
+            previous={comparing ? run : previous} inspect={inspect} />}
       </div>
       {run && !loading && impact && <>
         <EffectChart {...{run,previous,day,field}} seek={seekTo} choose={f=>{ seek(day); choose(f); }} />

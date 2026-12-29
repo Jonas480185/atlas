@@ -59,6 +59,7 @@ export function Voyage({run,path,clock,suspended,set,port}: Props) {
   const day=Math.min(end,clock.day), playing=clock.playing;
   const destination=globe.w.gateways[run.original.to];
   const gate=globe.marks.gates[globe.w.net.passages.findIndex(q=>q.id===run.id)];
+  const closedUntil=run.id==='suez' ? Math.max(run.value,path.alternative ?? 0) : Infinity;
   const seek = (t: number, live=false) => {
     time.current=t;
     set({day:t,playing:live});
@@ -95,7 +96,7 @@ export function Voyage({run,path,clock,suspended,set,port}: Props) {
       };
       const here=point(a), other=b && point(b);
       pins.draw([here,other,globe.screen(destination.lon,destination.lat),
-        gate && !(run.id==='suez' && t>=run.value) ? globe.screen(gate.lon,gate.lat) : null]);
+        gate && t<closedUntil ? globe.screen(gate.lon,gate.lat) : null]);
     };
     update();
     globe.overlays.add(update);
@@ -105,14 +106,18 @@ export function Voyage({run,path,clock,suspended,set,port}: Props) {
     };
   },[globe,run,path,playing,suspended]);
   const a=own.at(day), b=ref?.at(day);
+  const status=(arrived:boolean,held:boolean)=>arrived?'arrived':held?'waiting':'at sea';
+  const separate=path.alternative!=null && day>=Math.min(path.alternative,run.value);
   return <>
     <div className="pins sailing" ref={root} aria-hidden="true">
       <div className={a.held?'pin-ship blocked':'pin-ship'}>
-        <span>{a.arrived ? `Arrived · ${own.arrival}` : a.held ? 'Waiting' : settingName(run.id,run.value)}</span>
+        <span>{settingName(run.id,run.value)} · {status(a.arrived,a.held)}</span>
       </div>
-      <div className="pin-ghost"><span>{b?.arrived ? `${comparison(path)} · arrived` : comparison(path)}</span></div>
+      <div className="pin-ghost"><span>{comparison(path)}{b && ` · ${status(b.arrived,b.held)}`}</span></div>
       <div><span>{run.id==='china'?'Los Angeles':destination.name}</span></div>
-      <div className="restricted"><span>{run.id==='suez'?'Suez':'Hormuz'}</span></div>
+      <div className="restricted"><span>{run.id==='suez'
+        ? separate ? `Suez closed in ${closedUntil}-day run` : 'Suez closed'
+        : 'Hormuz'}</span></div>
     </div>
     <div className="scene-label handling voyage-clock">
       <b>Day {day} <span>· Due on day {plannedCall(run)}</span></b>

@@ -121,6 +121,8 @@
 .keyline span::before { content: ''; display: inline-block; vertical-align: middle; width: 13px; margin-right: 5px; border-top: 2px solid; }
 .keyline span + span { color: var(--sky); }
 .keyline span + span::before { border-top-style: dashed; }
+.keyline.lag span + span { color: #d4e5e6; }
+.keyline.lag { font-size: clamp(11px,3vw,13px); }
 .keyline i { color: var(--ink2); font-style: normal; }
 .playDays { height: 46px; gap: 6px; color: #d7ecf2; }
 .journey .playDays svg { width: 16px; height: 16px; }

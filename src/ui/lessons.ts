@@ -32,6 +32,21 @@ export const shipHeld = (run: Trial) => {
   const { snapshot, voyages } = run.sea, s = voyages[run.original.id];
   return s.stop >= 0 && (snapshot.day - s.t0) * s.speed >= s.stop && snapshot.day < s.resume;
 };
+/** First decline that is visible at the chart's precision of 0.1%. */
+export function firstDrop(run: Trial, field: 'local' | 'other') {
+  return run.days.find(d => d[field] <= 1 - .0005)?.day;
+}
+
+function deliveryLag(run: Trial) {
+  const sent = firstDrop(run,'other'), due = firstDrop(run,'local');
+  if (sent == null || due == null || due <= sent) {
+    return 'Compare goods shipped from China with deliveries due in the US on the same day.';
+  }
+  const after = due - run.value;
+  const timing = after > 0 ? `${after} day${after === 1 ? '' : 's'} after the cut ends` : `${due-sent} days later`;
+  return `Shipments fall on day ${sent}. US deliveries first dip on day ${due}, ${timing}.`;
+}
+
 /** Compare like with like. A tied result keeps the first visible split.
  * The US delivery series can still coincide after dispatches diverge. */
 export function gapDay(a: Trial, b: Trial, field: 'local' | 'other') {
@@ -91,9 +106,12 @@ export function chapterText(run: Trial, chapter: Chapter, previous?: Trial, insp
     if (id === 'china') return ['China to the US', split == null
       ? 'US deliveries match for 60 days. Tap “Sent from China” to see the difference already under way.'
       : `After ${first} days, production starts to recover. A ${last}-day cut leaves more gaps in US deliveries. Each bay is 1% of a normal day.`];
-    return ['Pakistan’s fuel stocks', `At ${last}% the tanks drain faster. The two lines mark national reserves under each restriction.`];
+    const end = run.days.at(-1)!;
+    const detail = berth || previous.berth ? 'Each line marks a different restriction.'
+      : 'Other ships can dock. Our tanker stays in the Gulf in both runs.';
+    return ['Pakistan’s fuel stocks', `With a ${run.value}% restriction, stocks end at ${Math.round(end.local*100)}% of normal. ${detail}`];
   }
   if (id === 'hormuz') return ['Pakistan’s fuel stocks', 'The tanks show national stocks of oil, gas and coal. Prices respond before reserves run down.'];
-  if (id === 'china') return ['China to the US', 'Each bay is 1% of a normal day’s deliveries from China to the US. Tap ‘Sent from China’ to see the earlier drop.'];
+  if (id === 'china') return ['China to the US', deliveryLag(run)];
   return ['The Netherlands', 'Each bay is 1% of a normal day’s Dutch imports. Drag the chart to see delayed cargo leave gaps in the yard.'];
 }
