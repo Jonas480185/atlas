@@ -269,7 +269,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
         {error ? <p role="alert">{error}. Change the setting or go back to the globe.</p>
           : loading ? <div className="pending" role="status"><h2>{spec.question}</h2><p>Simulating 60 days…</p></div>
           : run && path && !inspect ? <VoyageText {...{run,path,day,aboard}} />
-          : origin ? <><h2>Leaving China</h2><p>The yard shows goods sent from across China to the US today, by all modes. Choose “Due in the US” to check the same day at the destination.</p></>
+          : origin ? <><h2>Leaving China</h2><p>This yard shows goods sent to the US from all of China by every mode. Check “Due in the US” for the same day.</p></>
           : run && <Details run={comparing && previous ? previous : run} chapter={chapter}
             previous={comparing ? run : previous} inspect={inspect} />}
       </div>
