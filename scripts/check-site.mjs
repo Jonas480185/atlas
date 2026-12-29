@@ -10,6 +10,10 @@ const assets = readdirSync('dist/assets');
 const routes = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]).filter(x => !x.startsWith('data:'));
 assert(routes.some(x => x.endsWith('.js')) && routes.some(x => x.endsWith('.css')));
 for (const path of routes) assert(assets.some(file => path === `./assets/${file}`), `Invalid asset path: ${path}`);
+const css = routes.filter(path => path.endsWith('.css')).map(path => read(join('dist', path))).join('\n');
+const fonts = [...css.matchAll(/url\(["']?(\.\/[^"')]+\.woff2)["']?\)/g)].map(m => m[1]);
+assert(fonts.length > 0, 'No bundled fonts');
+for (const path of fonts) assert(assets.some(file => path === `./${file}`), `Missing font: ${path}`);
 assert(assets.some(x => /^worker-.*\.js$/.test(x)), 'Missing simulation worker');
 assert(page.includes('http-equiv="Content-Security-Policy"') && page.includes("connect-src 'self'"));
 assert(!page.includes('%SITE%'));
@@ -28,4 +32,4 @@ for (const entry of files) {
   const target = source.replace(/^public/, 'dist');
   assert(readFileSync(source).equals(readFileSync(target)), `Changed file: ${target}`);
 }
-console.log(`Checked ${routes.length} entry assets, worker, policy, credits and ${files.filter(e => e.isFile()).length} public files.`);
+console.log(`Checked ${routes.length} entry assets, ${fonts.length} fonts, worker, policy, credits and ${files.filter(e => e.isFile()).length} public files.`);
