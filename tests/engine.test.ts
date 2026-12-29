@@ -7,6 +7,45 @@ const run = (days: number, ...ev: Parameters<Engine['add']>[0][]) => { const e =
 const close = (id: string, duration: number | null = null, severity = 1) => ({ kind: 'passage' as const, label: id, passage: pass(id), severity, duration });
 
 describe('economy', () => {
+  it('distinguishes goods arriving today from new shipments during a diversion', () => {
+    const e = run(21, close('suez', 90)), { eco } = e;
+    const stockBefore = eco.stock.slice(), domestic = eco.ship.slice(0, w.R * w.S);
+    e.advance(1);
+    let received = 0, normal = 0;
+    for (let k = 0; k < stockBefore.length; k++) {
+      if (k % w.S >= w.G) continue;
+      received += eco.stock[k] - stockBefore[k] + eco.use[k] - domestic[k];
+      normal += eco.imp0[k];
+    }
+    const { world } = e.snapshot();
+    expect(world.arrivals).toBeCloseTo(received / normal, 6);
+    expect(world.arrivals).toBeLessThan(world.trade - .05);
+  });
+  it('counts current detours and retires them as ships return to normal service', () => {
+    const e = run(2, close('suez', 90));
+    const current = () => e.fleet.ships.filter(s => s.status === 2 && s.nodes.length > 0).length * e.fleet.perMarker;
+    expect(e.snapshot().rerouted).toBeGreaterThan(0);
+    expect(e.snapshot().rerouted).toBe(current());
+    e.remove(e.events[0].id);
+    expect(e.snapshot().rerouted).toBeLessThan(e.fleet.rerouted * e.fleet.perMarker);
+    e.advance(120);
+    expect(e.snapshot().rerouted).toBe(current());
+    expect(current()).toBe(0);
+  });
+  it('keeps the stronger restriction and clears non-goods flows after both policies expire', () => {
+    const us = area('USA'), cn = area('CHN');
+    const e = run(1,
+      { kind: 'embargo', label: 'Embargo', from: [us], to: [cn], severity: 1, duration: 2 },
+      { kind: 'blockade', label: 'Blockade', area: us, severity: .5, duration: 4 });
+    const { eco } = e;
+    const links = Array.from(eco.ps.keys()).filter(i => eco.ps[i] >= w.G && eco.po[i] === cn && eco.pd[i] === us);
+    expect(links.length).toBeGreaterThan(0);
+    for (const i of links) expect(eco.blocked[i]).toBe(1);
+    e.advance(2);
+    for (const i of links) expect(eco.blocked[i]).toBeCloseTo(.46);
+    e.advance(2);
+    for (const i of links) expect(eco.blocked[i]).toBe(0);
+  });
   it('stays at rest without events', () => {
     const e = run(200); for (const g of e.eco.gdp) expect(Math.abs(g - 1)).toBeLessThan(2e-4); expect(Math.abs(e.eco.worldCPI() - 1)).toBeLessThan(1e-4); expect(e.eco.tradeIndex).toBeCloseTo(1, 3);
   });

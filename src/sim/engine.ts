@@ -7,7 +7,7 @@ import { P } from './params';
 
 export interface NewsItem { day: number; tone: 'event' | 'bad' | 'good' | 'info'; text: string; area?: number; passage?: number }
 export interface Snapshot {
-  day: number; gdp: Float32Array; cpi: Float32Array; world: { gdp: number; cpi: number; trade: number; queue: number };
+  day: number; gdp: Float32Array; cpi: Float32Array; world: { gdp: number; cpi: number; trade: number; arrivals: number; queue: number };
   rate: number[]; price: number[]; passMt: Float32Array; passLoad: Float32Array; severity: Float32Array; waiting: number; rerouted: number; events: SimEvent[];
   /** lowest stock cover per area over goods */ cover: Float32Array;
 }
@@ -76,8 +76,8 @@ export class Engine {
   snapshot(): Snapshot {
     const { eco, freight: f, w } = this, cover = new Float32Array(w.R);
     for (let d = 0; d < w.R; d++) { let m = 2; for (let s = 0; s < w.G; s++) if (eco.q0[d * w.S + s] * 365 > 500) m = Math.min(m, eco.cover(d, s)); cover[d] = m; }
-    return { day: this.time, gdp: Float32Array.from(eco.gdp), cpi: Float32Array.from(eco.cpi), world: { gdp: eco.worldGDP(), cpi: eco.worldCPI(), trade: eco.tradeIndex, queue: eco.queueIndex }, rate: [...eco.rate], price: [...eco.worldPrice],
-      passMt: Float32Array.from(f.passMt), passLoad: Float32Array.from(f.passLoad), severity: Float32Array.from(f.severity), waiting: this.fleet.waiting * this.fleet.perMarker, rerouted: this.fleet.rerouted * this.fleet.perMarker, events: this.events.map((e) => ({ ...e })), cover };
+    return { day: this.time, gdp: Float32Array.from(eco.gdp), cpi: Float32Array.from(eco.cpi), world: { gdp: eco.worldGDP(), cpi: eco.worldCPI(), trade: eco.tradeIndex, arrivals: eco.arrivalsIndex, queue: eco.queueIndex }, rate: [...eco.rate], price: [...eco.worldPrice],
+      passMt: Float32Array.from(f.passMt), passLoad: Float32Array.from(f.passLoad), severity: Float32Array.from(f.severity), ...this.fleet.atSea(this.time), events: this.events.map((e) => ({ ...e })), cover };
   }
   lanes(): Lane[] {
     const { w, freight: f } = this, g = (n: string) => w.gateways.findIndex((x) => x.name === n);

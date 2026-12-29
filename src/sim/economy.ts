@@ -24,7 +24,7 @@ export class Economy {
   readonly fd0: Float64Array; readonly price: Float64Array; readonly cost: Float64Array; private vaCost: Float64Array; private cpiW: Float64Array;
   readonly worldPrice: Float64Array; readonly income: Float64Array; readonly gdp: Float64Array; readonly cpi: Float64Array; readonly gdp0: Float64Array;
   readonly rate = new Float64Array(5).fill(1); private fleet = new Float64Array(5).fill(1);
-  day = 0; tradeIndex = 1; queueIndex = 0;
+  day = 0; tradeIndex = 1; arrivalsIndex = 1; queueIndex = 0;
   private ord: Float64Array; private lost: Float64Array; private eff: Float64Array; private frt: Float64Array; private arr: Float64Array; private leadT: Float64Array;
   private crit: Float64Array;
 
@@ -95,7 +95,10 @@ export class Economy {
   onNetwork(caught: boolean) {
     const { R, S, G, C } = this.w, { f, n } = this, sc = this.w.sectorClass;
     for (let i = R * S; i < n; i++) {
-      const s = this.ps[i]; if (s >= G) continue;
+      const s = this.ps[i];
+      // Services have no route to recalculate. Clear the previous policy
+      // before onPolicy applies any restrictions still in force.
+      if (s >= G) { this.blocked[i] = 0; continue; }
       const q = (this.po[i] * R + this.pd[i]) * C; let days = 0, blk = 0, w = 0, sf = 0, sa = 0, se = 0, sl = 0;
       for (let c = 0; c < C; c++) {
         const x = sc[s][c] * this.w.sea[q + c]; if (!x || !f.oDays0[q + c]) continue;
@@ -128,7 +131,7 @@ export class Economy {
     for (const e of events) {
       if (e.kind === 'output') for (let s = 0; s < S; s++) { if (e.sector == null || e.sector === s) this.cap[e.area! * S + s] *= 1 - e.severity * (e.sector == null && s >= G ? 0.6 : 1); }
       else if (e.kind === 'tariff') pairs.push(e);
-      else if (e.kind === 'blockade') { for (let b = 0; b < R; b++) if (b !== e.area) emb[e.area! * R + b] = emb[b * R + e.area!] = Math.round(e.severity * 184); }
+      else if (e.kind === 'blockade') { for (let b = 0; b < R; b++) if (b !== e.area) emb[e.area! * R + b] = emb[b * R + e.area!] = Math.max(emb[b * R + e.area!], Math.round(e.severity * 184)); }
       else if (e.kind === 'embargo') for (const a of e.from!) for (const b of e.to!) if (a !== b) emb[a * R + b] = emb[b * R + a] = Math.max(emb[a * R + b], Math.round(e.severity * 200));
     }
     for (let i = R * S; i < this.n; i++) {
@@ -143,15 +146,18 @@ export class Economy {
     this.day++;
     const slot = (this.day % RING) * n, { arr, ord, lost, eff, frt, leadT } = this;
     arr.fill(0);
-    for (let i = 0; i < rs; i++) arr[i] = 0;
     for (let i = rs; i < n; i++) { const v = this.ring[slot + i]; if (v) { arr[pd[i] * S + ps[i]] += v; this.ring[slot + i] = 0; } }
-    let qu = 0, im = 0;
+    let qu = 0, im = 0, landed = 0;
     for (let i = 0; i < rs; i++) { // imports pass through ports of finite capacity
       if (i % S >= G) continue;
       const want = this.queue[i] + arr[i], ok = Math.min(want, this.imp0[i] * P.portHandling + 1e-9);
+      landed += ok;
       this.queue[i] = want - ok; this.pipe[i] -= ok; this.stock[i] += ok + this.ship[i]; qu += this.queue[i]; im += this.imp0[i];
     }
-    this.queueIndex = qu / im;
+    // Value of imports cleared today, after port queues. Domestic deliveries
+    // and services never enter this measure, including on the baseline day.
+    this.arrivalsIndex = im > 0 ? landed / im : 1;
+    this.queueIndex = im > 0 ? qu / im : 0;
 
     // desired output, rationing, production
     for (let d = 0; d < R; d++) {

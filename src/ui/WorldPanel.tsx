@@ -4,7 +4,7 @@ import { select, useAtlas, type Sample } from './store';
 type Key = Exclude<keyof Sample, 'day'>;
 const HEAD: { k: Key; name: string; note: string; f: (v: number) => string; base: number; pad: number; bad: 1 | -1 }[] = [
   { k: 'gdp', name: 'World output', note: 'GDP against normal', f: (v) => fmt.pct(v, 2), base: 1, pad: 0.003, bad: -1 }, { k: 'cpi', name: 'Consumer prices', note: 'against normal', f: (v) => fmt.pct(v, 2), base: 1, pad: 0.003, bad: 1 },
-  { k: 'trade', name: 'Goods arriving', note: 'imports landed against normal', f: (v) => fmt.pct(v, 1), base: 1, pad: 0.02, bad: -1 }, { k: 'energy', name: 'Oil, gas and coal price', note: 'against normal', f: (v) => fmt.pct(v, 0), base: 1, pad: 0.04, bad: 1 },
+  { k: 'arrivals', name: 'Goods arriving', note: 'value of goods imports cleared today against normal', f: (v) => fmt.pct(v, 1), base: 1, pad: 0.02, bad: -1 }, { k: 'energy', name: 'Oil, gas and coal price', note: 'against normal', f: (v) => fmt.pct(v, 0), base: 1, pad: 0.04, bad: 1 },
   { k: 'box', name: 'Container freight rate', note: 'against normal', f: fmt.x, base: 1, pad: 0.06, bad: 1 }, { k: 'tanker', name: 'Tanker freight rate', note: 'against normal', f: fmt.x, base: 1, pad: 0.06, bad: 1 }, { k: 'bulk', name: 'Dry bulk freight rate', note: 'against normal', f: fmt.x, base: 1, pad: 0.06, bad: 1 },
   { k: 'waiting', name: 'Ships at anchor, waiting', note: 'estimate', f: fmt.n, base: 0, pad: 60, bad: 1 }, { k: 'rerouted', name: 'Ships sent the long way', note: 'estimate, at sea now', f: fmt.n, base: 0, pad: 60, bad: 1 }];
 export function WorldPanel() {

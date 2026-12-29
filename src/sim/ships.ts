@@ -113,7 +113,7 @@ export class Fleet {
       const back = !inside && viaPrev < viaNext - 40, tail = r.path(back ? prev : next, dest, Router.profile(s.cls))!;
       const old = s.nodes.slice(i - 1); if (!back && old.length === tail.length && old.every((v, q) => v === tail[q]) && s.held < 0 && !this.crossesShut(tail, s)) continue;
       const before = s.held; const wasShorter = L - d; this.setPath(s, tail, t);
-      if (s.held >= 0) s.status = 1; else if (s.cum[s.cum.length - 1] > wasShorter + 200 || before >= 0) { s.status = 2; this.rerouted++; }
+      if (s.held >= 0) s.status = 1; else if (s.cum[s.cum.length - 1] > wasShorter + 200 || before >= 0) { s.status = 2; this.rerouted++; } else s.status = 0;
     }
   }
   private crossesShut(p: number[], s: Ship) { for (let i = 1; i < p.length; i++) { const m = this.maskOf(p[i - 1], p[i]); for (let b = m, q = 0; b; b >>>= 1, q++) if (b & 1 && this.shut(q, s)) return true; } return false; }
@@ -141,6 +141,17 @@ export class Fleet {
       } else if (this.f.blocked[s.flow] > 0.5 || flows.o[s.flow] !== here) { s.flow = -1; this.anchor(s, t, 1.5); } else this.sail(s, here, flows.d[s.flow], s.flow, true, t);
     }
     this.waiting = wait;
+  }
+  /** Current estimates. The cumulative reroute counter can include several
+   * decisions about the same ship, and vessels that have already arrived. */
+  atSea(day: number) {
+    let waiting = 0, rerouted = 0;
+    for (const s of this.ships) {
+      if (!s.nodes.length) continue;
+      if (s.stop >= 0 && day < s.resume && this.at(s, day) >= s.stop) waiting++;
+      else if (s.status === 2) rerouted++;
+    }
+    return { waiting: waiting * this.perMarker, rerouted: rerouted * this.perMarker };
   }
   voyage(id: number): Voyage {
     const { cls, laden, from, to, flow, lon, lat, nodes, t0, speed, stop, resume, status, departed, eta } = this.ships[id];
