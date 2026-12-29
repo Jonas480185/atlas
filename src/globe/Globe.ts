@@ -149,11 +149,20 @@ export class Globe {
   }
   selectShip(id: number) { this.selShip = id; this.ships.sel = id; this.routeOf = null; if (id < 0) this.route.set([], () => []); this.ships.mat.uniforms.uSel.value = id; }
   showDetour(detour: { track: Detour['track']; original: Float32Array; alternative?: Float32Array } | null, passage = 'suez') {
+    this.lanes.mesh.visible = true;
     const gate = this.marks.gates[this.w.net.passages.findIndex(p => p.id === passage)];
     this.courses.set(detour, gate ? toXYZ(gate.lon, gate.lat, [0,0,0]) as number[] : [0,0,0]);
     this.dirty = true;
     this.ships.mat.uniforms.uFocus.value = detour ? 1 : 0;
     this.ships.mat.uniforms.uSel.value = detour?.track.v.id ?? this.selShip;
+  }
+  /** While tracking a voyage only the two chosen courses have a clock.
+   * Never display other traffic extrapolated from an earlier checkpoint. */
+  traceVoyage(day: number, km: number, other: number) {
+    if (!this.moment) this.momentAt(day);
+    else { this.moment.day = this.day = day; this.moment.speed = 0; }
+    this.lanes.mesh.visible = false;
+    this.courses.sailed(km,other);
   }
   private marker = new Vector3();
   private bow = new Vector3();

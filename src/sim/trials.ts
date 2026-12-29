@@ -41,6 +41,9 @@ export interface Observation {
 }
 export interface Trial extends Experiment {
   original: Voyage;
+  /** The subject's instructions, including any later release from anchor.
+   * Never include a second sailing by the same vessel. */
+  course: { day: number; ship: Voyage }[];
   sea: { snapshot: Snapshot; voyages: Voyage[]; edge: Float32Array; perMarker: number };
   /** First quarter-day tick at the berth, if the original voyage arrived. */
   berth: { day: number; docked: Voyage[] } | null;
@@ -84,6 +87,8 @@ export function* simulateTrial(w: World, ships: number, experiment: Experiment):
   let low = 0, high = 0;
   yield;
   e.add(event);
+  const course: Trial['course'] = [{ day: 0, ship: e.fleet.voyage(original.id) }];
+  e.fleet.dirty.delete(original.id);
   yield;
   for (let day = 0; day <= HORIZON; day++) {
     // Read before step() consumes this day's delivery slot.
@@ -93,6 +98,9 @@ export function* simulateTrial(w: World, ships: number, experiment: Experiment):
       const s = e.fleet.ships[original.id];
       if (!berth && !s.nodes.length && s.to === original.to && s.departed === original.departed) {
         berth = { day: e.time, docked: atQuay() };
+      }
+      if (!berth && e.fleet.dirty.delete(original.id)) {
+        course.push({ day: e.time, ship: e.fleet.voyage(original.id) });
       }
       if (e.time === seaDay) {
         if (!s.nodes.length || s.departed !== original.departed) throw new Error('Voyage ended before the observation');
@@ -112,5 +120,5 @@ export function* simulateTrial(w: World, ships: number, experiment: Experiment):
     if (day % 5 === 0) yield;
   }
   if (!sea) throw new Error('Missing observation');
-  return { ...experiment, original, sea, berth, days, low, high };
+  return { ...experiment, original, course, sea, berth, days, low, high };
 }

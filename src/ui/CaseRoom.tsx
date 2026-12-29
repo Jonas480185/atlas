@@ -1,9 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { passage, plannedCall } from '../globe/sailing';
+import { Voyage, VoyageText, type Clock } from './Voyage';
 import { makeTrack } from '../globe/vessels';
 import { portMoment, positionScene, remaining, type Chapter } from '../globe/journey';
 import { choices, HORIZON, type CaseId, type Trial } from '../sim/trials';
 import { caseIds, cases, chapters, chapterText, gapDay, settingName, shipHeld } from './lessons';
 import { computeTrial, endStudy, getGlobe, useAtlas, viewTime } from './store';
+import { pinLayout } from './pinLayout';
 import { fmt } from './charts';
 import { EffectChart } from './EffectChart';
 import { CargoMark } from './CargoHandling';
@@ -48,37 +51,17 @@ function Pins({ run, previous, board }: { run: Trial; previous?: Trial; board: (
   const atSuez = run.id === 'suez' && shipHeld(run);
   const split = run.id === 'suez' && previous && shipHeld(previous) !== atSuez;
   useLayoutEffect(() => {
-    const nodes = [...ref.current!.children] as HTMLElement[];
     const alt = split && previous && remaining(makeTrack(w,previous.sea.voyages[run.original.id]),previous.sea.snapshot.day);
     const ghost = alt && { lon: Math.atan2(alt[0],alt[2])*180/Math.PI, lat: Math.asin(alt[1])*180/Math.PI };
-    const bounds = { end: 0, bottom: 0 };
-    const layout = () => {
-      const area = document.querySelector('.experiment')!.getBoundingClientRect();
-      bounds.end = (area.left > 5 ? area.left : innerWidth) - 5;
-      bounds.bottom = area.left > 5 ? innerHeight-58 : area.top-8;
-    };
-    const ro = new ResizeObserver(layout);
-    ro.observe(document.querySelector('.experiment')!);
-    addEventListener('resize',layout);
-    layout();
+    const layout = pinLayout(ref.current!);
     const draw = () => {
       const center = g.shipScreen(run.original.id);
-      const points = [center, g.screen(port.lon,port.lat), gate ? g.screen(gate.lon,gate.lat) : g.screen(from.lon,from.lat),
-        g.screen(cape.lon,cape.lat), ghost ? g.screen(ghost.lon,ghost.lat) : null];
-      nodes.forEach((el,i) => {
-        const p = points[i];
-        const merged = i === 2 && center && p && Math.hypot(center.x - p.x, center.y - p.y) < 38;
-        const hide = !p || !!merged || p.x < 5 || p.x > bounds.end || p.y < 48 || p.y > bounds.bottom;
-        if (el.hidden !== hide) el.hidden = hide;
-        if (!p || hide) return;
-        const left = p.x > bounds.end - 138 || (p.x > 124 && (i === 0 && run.id === 'hormuz' || i === 4));
-        el.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0)`;
-        el.classList.toggle('left',left);
-      });
+      layout.draw([center, g.screen(port.lon,port.lat), gate ? g.screen(gate.lon,gate.lat) : g.screen(from.lon,from.lat),
+        g.screen(cape.lon,cape.lat), ghost ? g.screen(ghost.lon,ghost.lat) : null]);
     };
     draw();
     g.overlays.add(draw);
-    return () => { ro.disconnect(); removeEventListener('resize',layout); g.overlays.delete(draw); };
+    return () => { layout.close(); g.overlays.delete(draw); };
   }, [g,w,run,from,port,gate,cape,previous,split]);
   return <div className="pins" ref={ref}>
     <button className={`pin-ship ${atSuez ? 'blocked' : ''}`} onClick={board} aria-label="Board the highlighted ship">
@@ -104,14 +87,15 @@ function Details({ run, chapter, previous, inspect }: { run: Trial; chapter: Cha
   return <>
     <h2>{title}</h2><p>{body}</p>
     {chapter !== 'impact' && <div className="reading">
-      {previous && (chapter !== 'port' || id === 'suez')
+      {chapter === 'port' && (!previous || id !== 'suez')
+        ? <><span>{id === 'hormuz' ? 'Due in Karachi' : 'Scheduled arrival'}</span><b>Day {plannedCall(run)}</b></>
+        : chapter === 'ship' && id !== 'china'
+          ? <><span>{id === 'hormuz' ? 'Arrival by day 60' : 'Arrival in Rotterdam'}</span><b>{date(run)}</b></>
+        : previous
         ? <><span>{chapter === 'port' ? 'At the quay' : label}</span>
           <b>{chapter === 'port' ? date(run) : change(run)}</b>
           <i>{settingName(id,previous.value)} · {chapter === 'port' ? date(previous) : change(previous)}</i></>
-        : chapter === 'port'
-          ? <><span>{id === 'hormuz' ? 'Pakistan energy stocks' : id === 'suez' ? 'Dutch imports' : 'US imports'}</span>
-            <b>{fmt.pct(id === 'hormuz' ? run.days[30].local : run.days[Math.floor(run.berth!.day)].imports)}</b></>
-          : <><span>{key}{id === 'suez' ? ' · est.' : ''}</span><b>{measure}</b></>}
+        : <><span>{key}{id === 'suez' ? ' · est.' : ''}</span><b>{measure}</b></>}
     </div>}
   </>;
 }
@@ -138,21 +122,30 @@ export function CaseRoom({ id }: { id: CaseId }) {
   const [when, seek] = useState<number | null>(null), [playing, play] = useState(false);
   const [scope, explain] = useState(false), [clean, cinema] = useState(false);
   const [inspect, zoom] = useState(false);
+  const [clock, travel] = useState<Clock | null>(null);
+  const tracking = clock != null;
+  const path = useMemo(() => tracking && run ? passage(g.w,run,previous) : null,[tracking,g,run,previous]);
   const [preview, show] = useState(false);
   const [revision, center] = useState(0);
   const panel = useRef<HTMLDivElement>(null), exit = useRef<HTMLButtonElement>(null);
   const spec = cases[id], impact = chapter === 'impact', route = chapter === 'route', port = chapter === 'port';
   const comparing = !!previous && preview && impact && !loading;
   const low = run && previous ? gapDay(run,previous,'local') ?? run.low : run?.low ?? 0;
-  const day = run ? (impact ? (when ?? low) : port ? (run.berth?.day ?? 30) : run.sea.snapshot.day) : 0;
+  const day = run ? (impact ? (when ?? low) : port ? (run.berth?.day ?? 30)
+    : path && clock ? Math.min(clock.day,path.end) : run.sea.snapshot.day) : 0;
   const go = (to: Chapter) => {
-    play(false); show(false); zoom(false); angle(false); turn(to);
+    play(false); travel(null); show(false); zoom(false); angle(false); turn(to);
     if (to === chapter) center(n => n+1);
   };
-  const selectValue = (v: number) => { if (v !== value) { play(false); show(false); zoom(false); seek(null); pick(v); } };
+  const selectValue = (v: number) => {
+    if (v === value) return;
+    if (clock) travel({day,playing:false});
+    play(false); show(false); zoom(false); seek(null); pick(v);
+  };
   const compare = previous?.value ?? (value === spec.initial ? spec.contrast : spec.initial);
   const move = () => {
     if (impact) selectValue(compare);
+    else if (tracking) go('port');
     else go(chapters[chapters.indexOf(chapter)+1]);
   };
   const focus = () => { angle(false); zoom(v => !v); };
@@ -161,12 +154,12 @@ export function CaseRoom({ id }: { id: CaseId }) {
     const original = g.onPick, hover = g.onHover;
     g.onHover = () => {};
     g.onPick = p => {
-      if (loading || clean || p?.kind !== 'ship' || p.id !== run?.original.id) return;
+      if (loading || clean || tracking || p?.kind !== 'ship' || p.id !== run?.original.id) return;
       if (route) go('ship');
       else if (chapter === 'ship' || (port && run.berth)) focus();
     };
     return () => { g.onPick = original; g.onHover = hover; };
-  }, [g,route,run,chapter,port,loading,clean]);
+  }, [g,route,run,chapter,port,loading,clean,tracking]);
   useEffect(() => {
     exit.current?.focus({ preventScroll: true });
     const target = id === 'suez' ? { lon: 32.4, lat: 30.55, dist: 1.21 }
@@ -174,9 +167,9 @@ export function CaseRoom({ id }: { id: CaseId }) {
     g.ctl.fly({ ...target, tilt: .58 }, 1.7);
   }, [g,id]);
   useLayoutEffect(() => {
-    if (!run) return;
+    if (!run || tracking) return;
     positionScene(g, run, chapter, high, previous, inspect);
-  }, [g,run,chapter,high,revision,previous,inspect]);
+  }, [g,run,chapter,high,revision,previous,inspect,tracking]);
   useLayoutEffect(() => {
     if (!run || (!port && !impact)) return;
     // Keep the seagoing model until the outbound camera can see a coastline.
@@ -230,7 +223,11 @@ export function CaseRoom({ id }: { id: CaseId }) {
   }, [chapter,scope,clean,loading]);
   const w = g.w, title = run && `${w.gateways[run.original.from].name} → ${spec.destination}`;
   return <section className={`journey ${chapter} ${clean ? 'clean' : ''}`} aria-label="Scenario">
-    {run && route && !clean && <Pins run={run} previous={previous} board={() => go('ship')} />}
+    {run && route && !clean && !tracking && <Pins run={run} previous={previous} board={() => go('ship')} />}
+    {run && route && clock && path && <Voyage {...{run,path,clock}} set={travel} suspended={loading || scope} port={() => go('port')} />}
+    {run && route && !tracking && !loading && <button className="start-voyage" onClick={()=>travel({day:0,playing:true})}>
+      <Glyph d="M6 4v16l13-8z"/> Play voyage
+    </button>}
     {run && !loading && !clean && id !== 'hormuz' && (chapter === 'ship' || port) &&
       <CargoMark id={run.original.id} port={port ? run.original.to : null} inspect={inspect} focus={focus} />}
     <div className="journey-head">
@@ -253,6 +250,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
       <div className="account" aria-live="polite">
         {error ? <p role="alert">{error}. Change the setting or go back to the globe.</p>
           : loading ? <div className="pending" role="status"><h2>{spec.question}</h2><p>Simulating 60 days…</p></div>
+          : run && path ? <VoyageText {...{run,path,day}} />
           : run && <Details run={run} chapter={chapter} previous={previous} inspect={inspect} />}
       </div>
       {run && !loading && impact && <>
@@ -260,7 +258,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
         <button className="playDays" onClick={() => { if (!playing && day >= HORIZON) seek(0); play(!playing); }}>
           <Glyph d={playing ? 'M9 5v14M15 5v14' : 'M6 4v16l13-8z'} />{playing ? 'Pause' : day >= HORIZON ? 'Replay 60 days' : 'Play from here'}</button>
       </>}
-      <button className="forward" disabled={loading} onClick={move}>{impact ? `Compare with ${settingName(id,compare)}` : next[chapter]}<Glyph d={arrow} /></button>
+      <button className="forward" disabled={loading} onClick={move}>{impact ? `Compare with ${settingName(id,compare)}` : tracking ? 'Visit port' : next[chapter]}<Glyph d={arrow} /></button>
     </div>
     <div className="rail">
       <nav aria-label="Scenes">{chapters.map(k => <button key={k} className={`to-${k}`}
@@ -269,7 +267,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
       <div className="views">
         {run && (chapter === 'ship' || (port && run.berth)) &&
           <button className="angle" onClick={() => { zoom(false); angle(!high); }}>{high ? 'Close view' : chapter === 'ship' ? 'From above' : 'Whole port'}</button>}
-        <button className="refocus" aria-label="Recenter camera" title="Recenter camera" onClick={() => center(n => n+1)}><Glyph d="M12 2v4m0 12v4M2 12h4m12 0h4m-2 0a8 8 0 1 1-16 0 8 8 0 0 1 16 0" /></button>
+        <button className="refocus" aria-label="Recenter camera" title="Recenter camera" onClick={() => { travel(null); center(n => n+1); }}><Glyph d="M12 2v4m0 12v4M2 12h4m12 0h4m-2 0a8 8 0 1 1-16 0 8 8 0 0 1 16 0" /></button>
         <button className="hideCase" title="Hide controls (H)" aria-label="Hide controls" onClick={() => cinema(true)}><Glyph d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></button>
       </div>
     </div>

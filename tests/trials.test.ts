@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gapDay, shipHeld } from '../src/ui/lessons';
+import { location, passage, plannedCall } from '../src/globe/sailing';
 import { loadWorld } from '../src/sim/nodeWorld';
 import { HORIZON, intervention, simulateTrial, type CaseId } from '../src/sim/trials';
 
@@ -41,6 +42,28 @@ describe('scenario journeys', () => {
     }
     expect(long.days[long.high].other).toBeGreaterThan(2);
     expect(short.days[short.high].other).toBeLessThan(2);
+    const {own, ref, alternative, end} = passage(w,short,long);
+    expect(alternative).toBe(90);
+    expect(end).toBe(long.berth!.day);
+    expect(own.at(5).held).toBe(false);
+    expect(own.at(6.75).held).toBe(true);
+    expect(own.at(5.5).km).toBeCloseTo(own.at(6.75).km,5);
+    expect(own.at(8).held).toBe(false);
+    expect(own.at(short.berth!.day).arrived).toBe(true);
+    expect(ref!.at(short.berth!.day).arrived).toBe(false);
+    expect(ref!.at(end).arrived).toBe(true);
+    expect(own.at(0).km).toBe(0);
+    expect(own.at(end).km).toBeLessThan(ref!.at(end).km);
+    expect(own.track.xyz.every(Number.isFinite)).toBe(true);
+    for (let t=.25; t<=end; t+=.25) {
+      const sailed=own.at(t).km-own.at(t-.25).km;
+      expect(sailed).toBeGreaterThanOrEqual(0);
+      expect(sailed).toBeLessThanOrEqual(short.original.speed/4+.01);
+    }
+    // The animation can run backwards across the route review.
+    const before = location(own.at(4.99999)), after = location(own.at(5));
+    expect(before.lon).toBeCloseTo(after.lon,2);
+    expect(before.lat).toBeCloseTo(after.lat,2);
   }, 20000);
 
   it('leaves the gas carrier at anchor without inventing a delivery', () => {
@@ -52,6 +75,12 @@ describe('scenario journeys', () => {
     expect(r.days[5].other).toBeGreaterThan(1.1);
     expect(r.days[60].local).toBeLessThan(.85);
     expect(r.days.every(d => !d.docked.some(s => s.id === v.id))).toBe(true);
+    const {own,ref,end}=passage(w,r);
+    expect(ref!.at(plannedCall(r)).arrived).toBe(true);
+    expect(own.at(end).arrived).toBe(false);
+    expect(own.at(end).km).toBeCloseTo(v.stop,2);
+    expect(own.at(end).held).toBe(true);
+    expect(own.track.xyz.every(Number.isFinite)).toBe(true);
   }, 15000);
 
   it('separates departures, a shipment already at sea and the delayed drop in goods due', () => {
@@ -60,6 +89,12 @@ describe('scenario journeys', () => {
     // Reviewing the route must not move its origin while leaving the
     // original sailing time and waypoints in place.
     expect(v).toEqual(r.original);
+    const { own,ref,end }=passage(w,r);
+    expect(ref).toBeNull();
+    expect(own.at(0).km).toBe(0);
+    expect(own.at(end).arrived).toBe(true);
+    expect(location(own.at(0)).lon).toBeGreaterThan(-170);
+    expect(location(own.at(0)).lon).toBeLessThan(-140);
     expect(r.berth!.day).toBe(Math.ceil(r.original.eta * 4) / 4);
     expect(r.days[5].other).toBeLessThan(.96);
     expect(r.days[5].local).toBeCloseTo(1, 5);

@@ -140,8 +140,7 @@
 .pins .blocked::after { top: 20px; left: 16px; }
 .pins .pin-ghost { color: var(--sky); }
 .pins .pin-ghost::before { width: 18px; height: 18px; top: -10px; left: -10px; border: 1.5px dashed; background: #0517277a; }
-.pins .pin-ghost span { top: 16px; margin-inline: 5px; background: #00202dea; }
-.pins .pin-ghost.left span { top: 0; }
+.pins .pin-ghost span { top: 0; margin-inline: 5px; background: #00202dea; }
 .pins .pin-ship { width: 44px; height: 44px; margin: -22px; background: #ffb44d1c; border-radius: 50%; color: var(--gold); }
 .pins .pin-ship::before { top: 7px; left: 7px; width: 26px; height: 26px; border: 2px solid; background: transparent; box-shadow: 0 0 0 1px #462b0e, 0 0 20px #ffae4566; }
 .pins .pin-ship span { top: 50%; left: 41px; background: #ffcb82; color: #0e161c; padding: 6px 9px; }
@@ -396,4 +395,30 @@
 aside:has(.dock-detail) .close {
   position: sticky; top: -6px; z-index: 1; background: #04131cf5;
   margin: -6px -9px 0 0; padding: 6px 9px; border-radius: 4px; color: var(--ink);
+}
+
+/* Follow only one shipment and its reference on the same clock. */
+.start-voyage {
+  position: absolute; left: var(--pad); bottom: calc(var(--floor) + 32px);
+  display: flex; gap: 8px; align-items: center; padding: 10px 15px;
+  color: #ffce8b; background: #04121cef; font-size: 15px; font-weight: 580;
+  border: 1px solid #e8af59aa; border-radius: 5px;
+}
+.start-voyage:hover { background: #291d10; color: white; }
+.journey .start-voyage svg { width: 15px; height: 15px; fill: currentColor; }
+.sailing .pin-ship::before { background: #ffb242bd; }
+.sailing .pin-ship { pointer-events: none; }
+.sailing .pin-ghost::before { background: #004065ad; }
+.voyage-clock b span { color: #d3e2e8; font-size: 14px; }
+@media (max-width: 760px), (max-height: 540px) {
+  .start-voyage { font-size: 13px; padding: 9px 11px; bottom: calc(var(--floor) + 9px); }
+  .voyage-clock b span { font-size: 12px; }
+  .voyage-clock .transport input { width: clamp(68px,31vw,150px); }
+}
+@media (max-width: 760px) and (min-height: 541px), (max-width: 539px) {
+  .journey.route:has(.voyage-clock) .views { top: 76px; bottom: auto; }
+}
+@media (min-width: 540px) and (max-height: 540px) {
+  .start-voyage { bottom: 60px; }
+  .voyage-clock .transport input { width: 20vw; }
 }

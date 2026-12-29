@@ -51,7 +51,8 @@ export class Courses {
   constructor(res: Vector2, cam: Vector3, gate: ArrayLike<number>) {
     this.mat = new ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uRes: { value: res }, uCam: { value: cam }, uGate: { value: gate }, uT: { value: 0 } },
+      uniforms: { uRes: { value: res }, uCam: { value: cam }, uGate: { value: gate }, uT: { value: 0 },
+        uSailed: { value: new Vector2(-1,-1) } },
       vertexShader: /* glsl */ `
         attribute vec3 a,b,info;
         uniform vec2 uRes;
@@ -70,6 +71,7 @@ export class Courses {
       fragmentShader: /* glsl */ `
         varying float vSide,vKm,vNew,vFade;
         uniform float uT;
+        uniform vec2 uSailed;
         void main(){
           float p=abs(vSide);
           float dash=1.-smoothstep(.22,.31,abs(fract(vKm/235.)-.5));
@@ -77,6 +79,12 @@ export class Courses {
           float on=vNew>1.5 ? dash : mix(dash*.96,smoothstep(vKm-550.,vKm+20.,uT*14200.),vNew);
           float core=1.-smoothstep(.26,.5,p);
           vec3 colour=vNew>1.5 ? vec3(.12,1.7,2.4) : mix(vec3(.85,1.2,1.45),vec3(1.6,.59,.08)+vec3(1.8,1.6,1.2)*wave,vNew);
+          if(uSailed.x>=0.){
+            float km = vNew>1.5 ? uSailed.y : uSailed.x;
+            float passed = 1.-smoothstep(km-12.,km+12.,vKm);
+            on = mix(.38*dash,vNew>1.5 ? dash : 1.,passed);
+            colour = vNew>1.5 ? vec3(.17,1.44,2.) : vec3(1.75,.71,.13);
+          }
           gl_FragColor=vec4(mix(vec3(.012,.024,.044),colour,core),on*vFade*(1.-smoothstep(.67,1.,p)));
         }`
     });
@@ -88,6 +96,7 @@ export class Courses {
   set(detour: Pick<Detour, 'track' | 'original'> & { alternative?: Float32Array } | null, gap?: number[]) {
     this.mesh.visible = !!detour;
     this.mat.uniforms.uT.value = 0;
+    this.sailed(-1,-1);
     if (!detour) return;
     if (gap) this.mat.uniforms.uGate.value = gap;
     const a: number[] = [], b: number[] = [], info: number[] = [];
@@ -116,6 +125,9 @@ export class Courses {
     this.g.instanceCount = info.length / 3;
     this.mesh.geometry = this.g;
     previous.dispose();
+  }
+  sailed(actual: number, other: number) {
+    this.mat.uniforms.uSailed.value.set(actual,other);
   }
   update(dt: number, calm: boolean) {
     this.mat.uniforms.uT.value = calm ? 3 : this.mat.uniforms.uT.value + dt;
