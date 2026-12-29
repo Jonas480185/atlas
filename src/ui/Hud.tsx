@@ -29,7 +29,7 @@ export function Banner() {
     const detour = rideDetour && rideDetour.track === track ? rideDetour : null;
     return <div className="banner voyage">
       <strong>{v ? `${w!.gateways[v.from].name} → ${w!.gateways[v.to].name}` : 'Riding along'}
-        {detour && <span>+{detour.extraDays.toFixed(1)} days via the Cape</span>}
+        <span>Simulation{detour && ` · +${detour.extraDays.toFixed(1)} days via the Cape`}</span>
       </strong>
       <em>Drag to look around, scroll to move closer</em>
       <button className="solid" onClick={stepOff}>{detour ? 'Back to route' : 'Step off'}</button>

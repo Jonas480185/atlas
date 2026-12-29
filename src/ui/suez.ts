@@ -1,6 +1,6 @@
 import { findDetour, type Detour } from '../globe/detour';
 import { SCENARIOS } from './scenarios';
-import { addEvents, arm, endStory, getGlobe, leave, onStop, select, setFleet, useAtlas } from './store';
+import { addEvents, arm, endStory, getGlobe, leave, onStop, select, setFleet, setPlaying, skip, useAtlas } from './store';
 
 const get = useAtlas.getState, set = useAtlas.setState;
 
@@ -15,6 +15,22 @@ export function stepOff() {
   const { rideDetour } = get();
   leave();
   if (rideDetour) follow(rideDetour);
+}
+
+/** Visit the destination three weeks further into the same run. This is a
+ * look at the whole economy, independent of the selected vessel's ETA. */
+export function visitDestination() {
+  const { suez, busy } = get(), g = getGlobe();
+  if (!g || busy || suez?.shot !== 'map' || !suez.detour) return;
+  const port = suez.detour.track.v.to, view = g.ports.view(port);
+  if (!view) return;
+  g.showDetour(null);
+  set({ suez: { shot: 'arrival', port, detour: null } });
+  setPlaying(false);
+  skip(21);
+  g.ctl.fly(view, 3.8, () => {
+    if (get().suez?.shot === 'arrival') set({ suez: { shot: 'impact', port, detour: null } });
+  });
 }
 
 function follow(returning: Detour | null) {
@@ -55,6 +71,8 @@ function follow(returning: Detour | null) {
       stop();
       return;
     }
+    // At the port the visit can outlast the closure or the individual voyage.
+    if (s.suez.shot === 'arrival' || s.suez.shot === 'impact') return;
     const closure = s.snap!.events.find(e => e.passage === passage);
     if (s.suez.shot === 'approach' && (s.busy || closure)) { stop(); return; }
     if (eventId != null) {

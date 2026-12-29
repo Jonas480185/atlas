@@ -16,6 +16,7 @@
 .course { top: 39%; right: 3vw; width: min(22vw, 276px); translate: 0 -50%; padding: 14px 0 14px 16px; text-shadow: 0 1px 4px #000, 0 1px 16px #000a; }
 .course::before { content: ''; position: absolute; inset: -42px -60px; z-index: -1; background: radial-gradient(closest-side, #02080eee 10%, #02080e8c 65%, transparent); }
 .course strong { display: block; font-size: clamp(17px, 1.45vw, 23px); line-height: 1.16; font-stretch: 102%; text-wrap: balance; padding-right: 22px; }
+.course small { display: block; margin-bottom: 4px; font-size: 13px; color: #caf0ef; }
 .course p { font-size: 16px; margin: 5px 0; }
 .course b { color: #ffbf64; }
 .course .dismiss { position: absolute; top: 4px; right: -12px; width: 38px; height: 38px; font-size: 23px; text-align: center; text-shadow: 0 1px 4px #000; }
@@ -23,9 +24,26 @@
 .route-key { display: flex; align-items: center; gap: 7px; color: #d3e7ec; font-size: 13px; }
 .route-key i { width: 20px; border-top: 2px solid #ffb657; }
 .route-key i + i { margin-left: 6px; border-top: 2px dashed #cae9f4; }
-.board { display: inline-flex; gap: 16px; align-items: center; background: var(--ink); color: var(--deep); border-radius: 23px; padding: 9px 16px; margin-top: 15px; font-weight: 640; }
+.voyage-actions { display: flex; align-items: center; gap: 0 12px; margin-top: 14px; }
+.board { display: inline-flex; gap: 8px; align-items: center; background: var(--ink); color: var(--deep); border-radius: 23px; padding: 9px 13px; font-weight: 640; }
 .board span { font-size: 18px; line-height: 1; }
 .board:hover { background: white; }
+.visit, .explore { color: #c8eff2; font-size: 14px; font-weight: 550; text-shadow: 0 1px 5px #000; padding: 10px 0; }
+.visit { text-align: center; padding: 4px 7px; }
+.visit span { display: block; font-size: 12px; font-weight: 450; color: #c8d6dd; margin-top: 2px; }
+.visit:hover, .explore:hover { color: white; text-decoration: underline; text-underline-offset: 3px; }
+.at-port .course { top: 45%; }
+.at-port .course::before { inset: -105px -145px; background: radial-gradient(closest-side, #02080ff2 16%, #02080fbc 56%, transparent); }
+.at-port p { margin: 15px 0 6px; color: #d9e7ea; }
+.at-port dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; align-items: baseline; font-size: 15px; }
+.at-port dd { margin: 0; text-align: right; font-weight: 640; color: #ffce82; }
+.chrome:has(.at-port) :is(.feed, .key) { visibility: hidden; }
+@media (min-width: 860px) and (max-width: 1190px) {
+  .voyage-actions { gap: 6px; }
+  .voyage-actions button { font-size: 13px; }
+  .board { padding-inline: 12px; }
+  .board span { display: none; }
+}
 @media (min-width: 860px) and (max-width: 1120px) {
   .course { width: 218px; }
 }
@@ -36,7 +54,13 @@
   .course strong { font-size: 15px; padding-right: 0; }
   .course p { font-size: 14px; margin: 3px 0; }
   .course .dismiss { top: 50%; translate: 0 -50%; right: 2px; }
-  .course .board { position: absolute; top: 50%; right: 40px; translate: 0 -50%; margin: 0; padding: 11px 12px; gap: 5px; font-size: 13px; }
+  .course small { font-size: 12px; margin-bottom: 2px; }
+  .voyage-actions { position: absolute; top: 50%; right: 40px; translate: 0 -50%; margin: 0; flex-direction: column; }
+  .course .board { padding: 11px 12px; gap: 5px; font-size: 13px; }
+  .visit { font-size: 13px; margin-top: 4px; }
+  .at-port .course { top: auto; padding: 18px 48px 10px 16px; background: linear-gradient(transparent, #02070ce6 10%, #02070ce6 90%, transparent); }
+  .at-port .course p { font-size: 13px; margin: 8px 0 4px; }
+  .at-port dl { gap: 2px 6px; font-size: 14px; }
   .course .route-key { gap: 4px; font-size: 12px; }
   .route-key i { width: 15px; }
   .chrome:has(.detour, .suez-stop) .feed { visibility: hidden; }
@@ -58,7 +82,8 @@
   .chrome:has(.detour, .suez-stop) .key > div { justify-content: flex-start; }
 }
 @media (max-width: 370px) {
-  .course .board { right: 34px; padding-inline: 10px; }
+  .voyage-actions { right: 32px; }
+  .course .board { padding-inline: 10px; }
   .course .board span { display: none; }
   .course { padding-inline: 10px 118px; }
   .dial .cap button { font-size: 12.5px; }

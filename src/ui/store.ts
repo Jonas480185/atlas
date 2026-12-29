@@ -12,7 +12,8 @@ export interface Sample { day: number; gdp: number; cpi: number; arrivals: numbe
 export interface Mark { id: number; label: string; start: number; end: number | null }
 export interface State {
   rideDetour: Detour | null;
-  suez: { shot: 'approach' | 'gate' | 'map'; detour: Detour | null } | null;
+  suez: { shot: 'approach' | 'gate' | 'map'; detour: Detour | null }
+    | { shot: 'arrival' | 'impact'; port: number; detour: null } | null;
   status: 'loading' | 'ready' | 'error'; step: string; error: string; world: World | null; snap: Snapshot | null; lanes: Lane[]; news: NewsItem[]; history: Sample[]; marks: Mark[];
   speed: number; playing: boolean; layer: Layer; fleet: number; sel: Pick; detail: AreaDetail | null; pass0: Float32Array; perMarker: number; span: number; model: boolean; toast: string; busy: boolean;
   /** armed event tool, and the first country of a tariff */ tool: Tool | null; first: Target | null; tray: boolean; drawer: boolean; review: number | null; caption: { text: string; i: number; n: number } | null; riding: boolean; intro: boolean; bare: boolean; sound: boolean; clouds: boolean; sun: number;
