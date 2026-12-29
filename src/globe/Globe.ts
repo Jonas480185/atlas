@@ -13,11 +13,17 @@ import { Vessels } from './vessels';
 
 export type Layer = 'none' | 'output' | 'prices' | 'stocks';
 export type Pick = { kind: 'area'; area: number; iso: string; name: string } | { kind: 'ship'; id: number } | { kind: 'passage'; passage: number } | { kind: 'port'; port: number } | null;
-interface Label { el: HTMLElement; p: Vector3; prio: number; kind: 'passage' | 'land' | 'port'; min: number; w: number }
+interface Label { el: HTMLElement; p: Vector3; prio: number; kind: 'passage' | 'land' | 'port'; min: number; w: number; hot: boolean }
 export type Tool = 'passage' | 'port' | 'blockade' | 'lockdown' | 'tariff';
 export interface Target { kind: 'passage' | 'port' | 'area'; i: number; name: string; x: number; y: number }
 const LOSS = new Color('#ff2f7d'), GAIN = new Color('#19c9b0'), NONE = { c: new Color(0), a: 0, h: 0 };
 const MAJOR = ['suez', 'panama', 'hormuz', 'malacca', 'mandeb', 'gibraltar', 'good_hope', 'taiwan', 'bosporus'];
+
+/** Leave room for HDR, multisampling and bloom before measuring the first frames. */
+export function initialScale(width: number, height: number, device: number, hi: boolean) {
+  const budget = hi ? 2_025_000 : 1_350_000;
+  return Math.min(device, hi ? 2 : 1.5, Math.max(0.6, Math.sqrt(budget / (width * height))));
+}
 
 export class Globe {
   private gl: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(32, 1, 0.01, 20); ctl: Controller; planet: Planet; private solids: Solids; marks: Markers; ports: Harbours; private heavens: Heavens; private post: Post; private lanes: Lanes; private arcs: Arcs; private policy: Arcs; private route: Arcs; ships: Vessels;
@@ -38,8 +44,22 @@ export class Globe {
   start() { this.last = performance.now(); const f = () => { this.raf = requestAnimationFrame(f); this.frame(); }; f(); }
   dispose() { cancelAnimationFrame(this.raf); this.gl.dispose(); }
   setInset(l: number, r: number, t: number, b: number) { this.inset = { l, r, t, b }; this.resize(); }
+  private nativeRatio = 0;
   private resize() {
-    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.gl.setPixelRatio(this.dpr); this.gl.setSize(w, h, false); this.post.size(Math.round(w * this.dpr), Math.round(h * this.dpr)); this.res.set(w, h); this.cam.aspect = w / h;
+    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
+    const changed = w !== this.res.x || h !== this.res.y || devicePixelRatio !== this.nativeRatio;
+    if (changed) {
+      this.nativeRatio = devicePixelRatio;
+      this.dpr = initialScale(w, h, devicePixelRatio, this.hi);
+      this.fast = this.slow = 0;
+    }
+    // Panel changes only move the camera. Reallocating the drawing buffers here
+    // used to cause a hitch each time an inspector or a story caption changed.
+    if (changed || this.gl.getPixelRatio() !== this.dpr) {
+      this.gl.setDrawingBufferSize(w, h, this.dpr);
+      this.post.size(this.canvas.width, this.canvas.height);
+      this.res.set(w, h);
+    }
     // narrow windows need a wider lens so the globe still fits
     const { l, r, t, b } = this.inset, free = Math.max(0.36, Math.min(w - l - r, h - t - b) / h); this.cam.fov = free < 0.86 ? (2 * Math.atan((Math.tan((16 * Math.PI) / 180) * 0.86) / free) * 180) / Math.PI : 32;
     this.cam.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h); this.dirty = true;
@@ -61,7 +81,10 @@ export class Globe {
       const v = val(i) / span, m = Math.min(1, Math.abs(v)), k = Math.pow(m, 0.8); return { c: v < 0 ? LOSS : GAIN, a: m < 0.03 ? 0 : 0.12 + 0.8 * k, h: m < 0.06 ? 0 : k };
     }; const rings = new Map(s.events.filter((e) => e.area != null && (e.kind === 'blockade' || e.kind === 'output')).map((e) => [e.area!, e.severity])); this.planet.setColors((i) => ({ ...f(i), ring: rings.has(i) ? 0.45 + 0.55 * rings.get(i)! : 0 })); this.marks.set(s.events);
     const at = (i: number): [number, number] => [this.w.areas[i].lon, this.w.areas[i].lat], pol = s.events.filter((e) => e.from && e.to).flatMap((e) => e.from!.flatMap((a) => e.to!.map((b) => ({ a: at(a), b: at(b), width: 3.2, kind: 0 as const, blocked: 1 })))); this.policy.set(pol, (lo, la) => toXYZ(lo, la, [0, 0, 0]) as number[]);
-    for (const l of this.labels) if (l.kind === 'passage') { const p = +l.el.dataset.p!; l.el.classList.toggle('hot', s.severity[p] > 0.02); }
+    for (const l of this.labels) if (l.kind === 'passage') {
+      const hot = s.severity[+l.el.dataset.p!] > 0.02;
+      if (hot !== l.hot) { l.el.classList.toggle('hot', hot); l.hot = hot; this.dirty = true; }
+    }
     return span;
   }
   select(area: number | null, detail?: AreaDetail) {
@@ -110,7 +133,7 @@ export class Globe {
   private hover(x: number, y: number) { if (this.armed) return; const p = this.pick(x, y); this.setHover(p?.kind === 'area' ? p.area : 255); this.canvas.style.cursor = p ? 'pointer' : 'grab'; this.onHover(p, x, y); }
   // --- labels
   private add(text: string, lon: number, lat: number, kind: Label['kind'], prio: number, min: number, el = document.createElement('span')) {
-    el.className = `lb ${kind}`; el.textContent = text; this.root.append(el); const p = toXYZ(lon, lat, [0, 0, 0]); this.labels.push({ el, p: new Vector3(p[0], p[1], p[2]).multiplyScalar(1.002), prio, kind, min, w: text.length * 6.2 + 16 }); return el;
+    el.className = `lb ${kind}`; el.textContent = text; this.root.append(el); const p = toXYZ(lon, lat, [0, 0, 0]); this.labels.push({ el, p: new Vector3(p[0], p[1], p[2]).multiplyScalar(1.002), prio, kind, min, w: text.length * 6.2 + 16, hot: false }); return el;
   }
   private makeLabels() {
     this.w.net.passages.forEach((p, i) => {
@@ -124,20 +147,28 @@ export class Globe {
   }
   private landLabels() { for (const [, n, lon, lat, rank] of this.countries) if (rank <= 5) this.add(n, lon, lat, 'land', 30 - rank * 2, rank <= 2 ? 3.6 : rank <= 3 ? 2.1 : 1.6); this.dirty = true; }
   private placeLabels() {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, v = new Vector3(), dist = this.ctl.cur.dist, used: [number, number, number, number][] = [], { l, r, t, b } = this.inset;
-    for (const L of [...this.labels].sort((a, c) => c.prio + (c.el.classList.contains('hot') ? 200 : 0) - a.prio - (a.el.classList.contains('hot') ? 200 : 0))) {
-      let on = this.labelsOn && !this.ctl.ride && (dist < L.min || L.el.classList.contains('hot')); if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
+    const { x: w, y: h } = this.res, v = new Vector3(), dist = this.ctl.cur.dist, used: [number, number, number, number][] = [], { l, r, t, b } = this.inset;
+    if (this.dirty) this.labels.sort((a, c) => Number(c.hot) - Number(a.hot) || c.prio - a.prio);
+    for (const L of this.labels) {
+      let on = this.labelsOn && !this.ctl.ride && (dist < L.min || L.hot); if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
       if (on) {
         v.project(this.cam); const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, flip = L.kind !== 'land' && x + L.w > w - r, off = L.kind === 'land' ? -L.w / 2 : flip ? -L.w : 0, box: [number, number, number, number] = [x + off, y - 10, x + off + L.w, y + 10];
         L.el.classList.toggle('flip', flip); on = x + Math.min(off, 0) > l + 4 && x < w - r - 8 && box[2] < w - r && y > Math.max(t, 64) + 8 && y < h - b - 20 && !used.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]); if (on) { used.push(box); L.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; }
-      } L.el.classList.toggle('on', on); if (L.el instanceof HTMLButtonElement) L.el.tabIndex = on ? 0 : -1;
+      } L.el.classList.toggle('on', on); if (L.el instanceof HTMLButtonElement && L.el.tabIndex !== (on ? 0 : -1)) L.el.tabIndex = on ? 0 : -1;
     }
   }
   // --- loop
   private frame() {
     const now = performance.now(), raw = (now - this.last) / 1000, dt = Math.min(0.1, raw); this.last = now; this.mean += (Math.min(raw, 2) - this.mean) * 0.08; this.fps = 1 / this.mean;
     // drop resolution when frames run long, restore it when there is headroom
-    if (raw > 0.024 && raw < 1.5) { this.fast = 0; if (++this.slow > 45 && this.dpr > 0.6) { this.dpr = Math.max(0.6, this.dpr * 0.85); this.slow = 0; this.resize(); } } else { this.slow = Math.max(0, this.slow - 2); if (raw < 0.0175 && ++this.fast > 600 && this.dpr < Math.min(devicePixelRatio, 2)) { this.dpr = Math.min(devicePixelRatio, 2, this.dpr * 1.12); this.fast = 0; this.resize(); } }
+    const ceiling = Math.min(devicePixelRatio, this.hi ? 2 : 1.5);
+    if (raw > 0.024 && raw < 1.5) {
+      this.fast = 0;
+      if (++this.slow > 45 && this.dpr > 0.6) { this.dpr = Math.max(0.6, this.dpr * 0.85); this.slow = 0; this.resize(); }
+    } else {
+      this.slow = Math.max(0, this.slow - 2);
+      if (raw < 0.0175 && ++this.fast > 600 && this.dpr < ceiling) { this.dpr = Math.min(ceiling, this.dpr * 1.12); this.fast = 0; this.resize(); }
+    }
     if (this.rate > 0) { this.day += this.rate * dt; this.target += this.rate * dt; const e = this.target - this.day; this.day += e * Math.min(1, dt * 3); }
     const S = this.ships, ride = !!this.ctl.ride; S.update(this.day, now / 1000); this.ctl.update(Math.min(0.25, raw)); this.camPos.copy(this.cam.position); this.cam.updateMatrixWorld(); const alt = this.cam.position.length() - 1, u = this.planet.u;
     // the sun hangs off to one side, so relief always throws shade and the night side stays in view
