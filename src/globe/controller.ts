@@ -23,7 +23,10 @@ export class Controller {
   orbit = false;
   get flying() { return this.flight != null; }
   private released: Ride['at'] | null = null;
-  get pullingAway() { return !!this.released && !!this.flight && this.flight.b.dist > 2; }
+  get pullingAway() {
+    const f = this.flight;
+    return !!this.released && !!f && (f.b.dist > 2 || Math.hypot(f.b.lon - f.a.lon, f.b.lat - f.a.lat) > 2);
+  }
   private pts = new Map<number, { x: number; y: number }>(); private pinch = 0; private vx = 0; private vy = 0; moved = 0; idle = 0; drift = true; spin = 0;
   onTap: (x: number, y: number) => void = () => {}; onHover: (x: number, y: number) => void = () => {}; onTouch: () => void = () => {}; ground: (x: number, y: number) => [number, number] | null = () => null;
   constructor(readonly cam: PerspectiveCamera, readonly el: HTMLElement, readonly calm: boolean) {

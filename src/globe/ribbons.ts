@@ -65,7 +65,7 @@ export class Courses {
           vFade=smoothstep(0.,.16,dot(normalize(a),normalize(uCam-a)));
           // Leave a gap where the original route hits the closure.
           if(vNew<.5) vFade*=smoothstep(.022,.042,distance(mix(a,b,position.x),uGate));
-          gl_Position=expand(a,b,vSide,position.x,mix(3.2,3.8,vNew),uRes);
+          gl_Position=expand(a,b,vSide,position.x,mix(4.,4.4,min(1.,vNew)),uRes);
         }`,
       fragmentShader: /* glsl */ `
         varying float vSide,vKm,vNew,vFade;
@@ -74,9 +74,9 @@ export class Courses {
           float p=abs(vSide);
           float dash=1.-smoothstep(.22,.31,abs(fract(vKm/235.)-.5));
           float wave=smoothstep(.46,.93,fract(vKm/1150.-uT*.8));
-          float on=mix(dash*.7,smoothstep(vKm-550.,vKm+20.,uT*14200.),vNew);
-          float core=1.-smoothstep(.25,.58,p);
-          vec3 colour=mix(vec3(.72,1.3,1.65),vec3(1.6,.59,.08)+vec3(1.8,1.6,1.2)*wave,vNew);
+          float on=vNew>1.5 ? dash : mix(dash*.96,smoothstep(vKm-550.,vKm+20.,uT*14200.),vNew);
+          float core=1.-smoothstep(.26,.5,p);
+          vec3 colour=vNew>1.5 ? vec3(.12,1.7,2.4) : mix(vec3(.85,1.2,1.45),vec3(1.6,.59,.08)+vec3(1.8,1.6,1.2)*wave,vNew);
           gl_FragColor=vec4(mix(vec3(.012,.024,.044),colour,core),on*vFade*(1.-smoothstep(.67,1.,p)));
         }`
     });
@@ -85,13 +85,15 @@ export class Courses {
     this.mesh.renderOrder = 7;
     this.mesh.visible = false;
   }
-  set(detour: Detour | null) {
+  set(detour: Pick<Detour, 'track' | 'original'> & { alternative?: Float32Array } | null, gap?: number[]) {
     this.mesh.visible = !!detour;
     this.mat.uniforms.uT.value = 0;
     if (!detour) return;
+    if (gap) this.mat.uniforms.uGate.value = gap;
     const a: number[] = [], b: number[] = [], info: number[] = [];
     const from = new Vector3(), to = new Vector3(), point = new Vector3();
-    for (const [k, xyz] of [detour.original, detour.track.xyz].entries()) {
+    for (const [k, xyz] of [detour.original, detour.track.xyz, detour.alternative].entries()) {
+      if (!xyz) continue;
       let km = 0;
       for (let i = 3; i < xyz.length; i += 3) {
         from.fromArray(xyz, i - 3);

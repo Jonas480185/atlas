@@ -34,6 +34,17 @@ export const SEAM = /* glsl */ `vec2 uvPix(vec3 n){ vec2 uv=uvOf(n); float b=fra
  * match Harbours, so the bed, water and cranes still meet as scale changes. */
 export const BASIN = /* glsl */ `
 uniform vec4 uPort,uQuay;
+uniform vec3 uHeading;
+// At deck scale the route can be narrower than one terrain pixel. Give
+// the tracked vessel a navigable channel with low banks. The cut is
+// local to this camera and has no effect on navigation or trade.
+float fairway(vec3 n) {
+  vec3 d=n-uDeck;
+  if(dot(d,d)>.000121) return 1.;
+  float side=abs(dot(d,cross(uDeck,uHeading)));
+  float end=abs(dot(d,uHeading));
+  return max(side-.00072,end-.008)*256.;
+}
 uniform sampler2D uShore;
 uniform float uShoreK;
 vec2 localQuay(vec3 n) {
@@ -46,7 +57,7 @@ float basin(vec2 p) {
   return length(max(q,0.))+min(max(q.x,q.y),0.)-.17;
 }
 float localCoast(vec3 n,float sd) {
-  if(uPort.w<=0.) return sd;
+  if(uPort.w<=0.) return min(sd,fairway(n));
   vec3 c=uPort.xyz,d=n-c;
   if(dot(d,d)>.0004) return sd;
   if(uShoreK>0.) {
@@ -58,7 +69,13 @@ float localCoast(vec3 n,float sd) {
   return min(sd,basin(localQuay(n)));
 }
 float bed(vec3 n,float h) {
-  if(uPort.w<=0.) return h;
+  if(uPort.w<=0.) {
+    vec3 d=n-uDeck;
+    if(dot(d,d)>.000121) return h;
+    float cut=fairway(n);
+    float shore=mix(.00016,.00029,smoothstep(-.012,.025,cut));
+    return mix(min(h,shore),h,smoothstep(.004,.009,length(d)));
+  }
   vec2 p=localQuay(n);
   float quay=max(abs(p.x)-uQuay.w,abs(p.y-.45)-.49);
   h=mix(min(h,.00026),h,smoothstep(.0,.32,quay));

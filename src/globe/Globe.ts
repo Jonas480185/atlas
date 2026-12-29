@@ -33,6 +33,14 @@ export class Globe {
   readonly overlays = new Set<() => void>();
   readonly dialBounds: [number, number, number, number][] = [];
   private courses: Courses;
+  private moment: { day: number; speed: number } | null = null;
+  /** A case is a short excerpt from the worker, not a second live clock.
+   * Never extrapolate beyond the next unobserved fleet update. */
+  momentAt(day: number | null, speed = 0) {
+    this.moment = day == null ? null : { day, speed: this.ctl.calm ? 0 : speed };
+    this.day = day ?? this.live;
+    this.dirty = true;
+  }
   labelsOn = true; private replayDay: number | null = null; private routeOf: unknown = null; private armed = false; private leaning = 0;
   onPick: (p: Pick) => void = () => {}; onHover: (p: Pick, x: number, y: number) => void = () => {};
   constructor(readonly canvas: HTMLCanvasElement, readonly root: HTMLElement, readonly w: World, n: number, calm: boolean, readonly hi: boolean) {
@@ -98,6 +106,7 @@ export class Globe {
   // --- data
   clock(day: number, rate: number) {
     this.live = day;
+    if (this.moment) return;
     if (this.replayDay != null) return;
     this.target = day;
     this.rate = rate;
@@ -138,8 +147,9 @@ export class Globe {
     this.arcs.set(l.map((x) => ({ a: x.k ? at(area) : at(x.a), b: x.k ? at(x.a) : at(area), width: 0.9 + 3.4 * Math.sqrt(x.v / m), kind: x.k, blocked: x.b / x.v })), (lo, la) => toXYZ(lo, la, [0, 0, 0]) as number[]);
   }
   selectShip(id: number) { this.selShip = id; this.ships.sel = id; this.routeOf = null; if (id < 0) this.route.set([], () => []); this.ships.mat.uniforms.uSel.value = id; }
-  showDetour(detour: Detour | null) {
-    this.courses.set(detour);
+  showDetour(detour: { track: Detour['track']; original: Float32Array; alternative?: Float32Array } | null, passage = 'suez') {
+    const gate = this.marks.gates[this.w.net.passages.findIndex(p => p.id === passage)];
+    this.courses.set(detour, gate ? toXYZ(gate.lon, gate.lat, [0,0,0]) as number[] : [0,0,0]);
     this.dirty = true;
     this.ships.mat.uniforms.uFocus.value = detour ? 1 : 0;
     this.ships.mat.uniforms.uSel.value = detour?.track.v.id ?? this.selShip;
@@ -168,6 +178,7 @@ export class Globe {
   destination(port: number | null) {
     this.dirty = true;
     this.harbourLight = null;
+    this.ports.gauge();
     this.ships.focusPort = this.ships.alongside = -1;
     this.ctl.orbit = false;
     if (port == null) return;
@@ -210,6 +221,7 @@ export class Globe {
         if (d.lengthSq() < 0.5) d.copy(h);
       }
       this.planet.u.uDeck.value.copy(p).normalize();
+      this.planet.u.uHeading.value.copy(h);
       return { p, d };
     });
   }
@@ -290,7 +302,8 @@ export class Globe {
       this.slow = Math.max(0, this.slow - 2);
       if (raw < 0.0175 && ++this.fast > 600 && this.dpr < ceiling) { this.dpr = Math.min(ceiling, this.dpr * 1.12); this.fast = 0; this.resize(); }
     }
-    if (this.rate > 0) { this.day += this.rate * dt; this.target += this.rate * dt; const e = this.target - this.day; this.day += e * Math.min(1, dt * 3); }
+    if (this.moment) this.day = Math.min(this.moment.day + .249, this.day + this.moment.speed * dt);
+    else if (this.rate > 0) { this.day += this.rate * dt; this.target += this.rate * dt; const e = this.target - this.day; this.day += e * Math.min(1, dt * 3); }
     const S = this.ships, ride = !!this.ctl.ride || this.ctl.pullingAway;
     S.aboard = ride;
     S.sel = ride ? this.deckShip : this.selShip;

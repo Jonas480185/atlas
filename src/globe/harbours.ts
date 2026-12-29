@@ -1,4 +1,4 @@
-import { BufferAttribute, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NotEqualStencilFunc, ReplaceStencilOp, ShaderMaterial, Vector3, type BufferGeometry, type IUniform } from 'three';
+import { BufferAttribute, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NotEqualStencilFunc, ReplaceStencilOp, ShaderMaterial, Vector3, Vector4, type BufferGeometry, type IUniform } from 'three';
 import { toXYZ, type World } from '../sim/data';
 import { BASIN, COMMON } from './glsl';
 import { Kit } from './hulls';
@@ -8,7 +8,8 @@ import { Shorelines } from './shorelines';
 const QUAY = 0, BOXES = 1, TOWER = 2, SHED = 3, TANK = 4, LIGHT = 5, ROCK = 6, CRANE = 7;
 /** x along the quay, z inland, base height, width, height, depth, kind, seed; all lengths in ship lengths */
 type Part = [number, number, number, number, number, number, number, number];
-interface Site { c: Vector3; e: Vector3; port: number; sea: number; pop: number; berths: number; parts: [Part[], Part[], Part[]] | null }
+type Parts = [Part[], Part[], Part[]];
+interface Site { c: Vector3; e: Vector3; port: number; sea: number; pop: number; berths: number; parts: Parts | null; yard?: Parts }
 const CAP = [16000, 700, 500];
 
 const place = /* glsl */ `${BASIN}
@@ -16,6 +17,13 @@ attribute vec3 c,e; attribute vec4 l,s,col; attribute float seed; uniform float 
 // s.w is set only for a container ship actually berthed beneath the
 // gantry. The shadow, load, trolley and cables share one hoist cycle.
 uniform float uCraneMotion;
+uniform vec4 uMeter, uMeterSite;
+varying vec2 vCell;
+varying float vGauge;
+bool measuring() {
+  vec3 delta = c-uMeterSite.xyz;
+  return uMeter.x>0. && abs(l.w-uMeter.x)<.1 && dot(delta,delta)<1e-12;
+}
 vec3 part() {
   vec3 p=position;
   if(l.w>6.5 && col.a>.1 && col.a<.4) {
@@ -30,6 +38,13 @@ vec3 part() {
     // Release the load at the quay. The empty spreader returns over water.
     if(col.a>.3 && (s.w<.5 || t>.53 || t<.02)) p=vec3(0.);
   }
+  if(measuring()){
+    if(l.w>3.5) p.y*=2.6;
+    else if(s.w>floor(uMeter.y*100.+.5)){
+      if(s.w>100. && s.w>floor(uMeter.z*100.+.5)) return vec3(0.);
+      p.y*=.024;
+    }
+  }
   return p*s.xyz;
 }
 float site(out vec3 b,out vec3 a,out vec3 inl){ inl=cross(c,e); b=normalize(c+(e*l.x+inl*l.y)*uLen); a=e; vec2 uv=uvOf(b); float g=bed(b,heightAt(uv)); bool land=l.w>1.5&&l.w<2.5; if(land&&localCoast(b,coastAt(uv))<.004) return -1.; return 1.+(land?max(g,.00027):(l.w<.5||l.w>5.5&&l.w<6.5?.00026:max(g,.00026+uLen*.022))); }`;
@@ -39,6 +54,41 @@ export class Harbours {
   group = new Group(); readonly u: Record<string, IUniform>; private sites: Site[] = []; private g: InstancedBufferGeometry[] = []; private at: Record<string, InstancedBufferAttribute>[] = []; private shown = ''; private clock = 0;
   private shores: Shorelines;
   private base = '';
+  /** Each cell in the illustrated yard represents one percentage point.
+   * Keep the free port intact and change the layout only on entering or
+   * leaving this view. Scrubbing days only changes uniforms. */
+  private gaugeSite = -1;
+  gauge(port = -1, kind: 'yard' | 'tanks' = 'yard', current = 1, previous = -1, compare = false) {
+    const site = this.sites[port];
+    const meter: Vector4 = this.u.uMeter.value;
+    const model = !site ? 0 : kind === 'yard' ? BOXES : TANK;
+    if (this.gaugeSite !== port || meter.x !== model) {
+      this.shown = '';
+      this.clock = 0;
+      this.gaugeSite = site ? port : -1;
+      if (site) this.u.uMeterSite.value.set(site.c.x, site.c.y, site.c.z, 1);
+    }
+    meter.set(model, current, previous, compare ? 1 : 0);
+  }
+  private yard(s: Site, parts: Parts): Parts {
+    const boxes = parts[0].filter(b => b[6] !== BOXES);
+    const { left, step } = this.storage(s);
+    // 20 columns, 5 rows. Three spare columns show a rebound above
+    // normal after a queue clears. Empty spare slots remain invisible.
+    for (let i=0; i<115; i++) {
+      const col = Math.floor(i/5), row = i%5;
+      const x = left + step * (col + .5);
+      const seed = i * .618034 % 1;
+      boxes.push([x, .177+row*.101,0, step*.86, .0165*(2 + Math.floor(seed*3)), .083, BOXES, seed]);
+    }
+    return [boxes,parts[1],parts[2]];
+  }
+  private storage(s: Site) {
+    const width = s.berths * 1.12 + .3;
+    const oil = (this.w.gateways[s.port].w[1] ?? 1) > .2 ? .26 : .12;
+    const left = width * (oil - .5) + .048;
+    return { left, step: (width/2-left-.045)/23 };
+  }
   private cranes: { port: number; slot: number }[] = [];
   private closed = new Set<number>();
   closures(ports: number[]) { this.closed = new Set(ports); }
@@ -57,10 +107,15 @@ export class Harbours {
   constructor(readonly w: World, shared: Record<string, IUniform>, readonly detail: number, calm: boolean) {
     this.shores = new Shorelines(w.gateways.length);
     shared.uShore.value = this.shores.texture;
-    this.u = { ...shared, uCraneMotion: { value: calm ? 0 : 1 }, uLen: { value: 0.0012 }, uRise: { value: 0 } };
+    this.u = { ...shared, uMeter: { value: new Vector4() }, uMeterSite: { value: new Vector4() },
+      uCraneMotion: { value: calm ? 0 : 1 }, uLen: { value: 0.0012 }, uRise: { value: 0 } };
     const mat = new ShaderMaterial({ side: DoubleSide, uniforms: this.u, vertexShader: /* glsl */ `${COMMON} ${place}
-      void main(){ vec3 b,a,i; float R=site(b,a,i); vec3 q=part(); q.y*=uRise; vec3 P=b*(R+(l.z*uRise+q.y)*uLen)+(a*q.x+i*q.z)*uLen; vN=normalize(a*normal.x+b*normal.y+i*normal.z); vO=vec3(q.x+s.x*.5,q.y,q.z+s.z*.5); vS=normal; vC=col; vK=l.w; vR=seed; vF=dot(b,uSun); vY=position.y; gl_Position=R<0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(P,1.); }`,
+      void main(){ vec3 b,a,i; float R=site(b,a,i); vec3 q=part(); q.y*=uRise; vec3 P=b*(R+(l.z*uRise+q.y)*uLen)+(a*q.x+i*q.z)*uLen; vN=normalize(a*normal.x+b*normal.y+i*normal.z); vO=vec3(q.x+s.x*.5,q.y,q.z+s.z*.5); vS=normal; vC=col; vK=l.w; vR=seed; vF=dot(b,uSun); vY=position.y;
+      vCell=position.xz;
+      vGauge=measuring() ? (l.w>3.5 ? position.y : s.w) : -2.; gl_Position=R<0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(P,1.); }`,
       fragmentShader: /* glsl */ `varying vec3 vN,vO,vS; varying vec4 vC; varying float vK,vR,vF,vY; ${COMMON}
+      uniform vec4 uMeter;
+      varying float vGauge; varying vec2 vCell;
       vec3 paint(float h){ return h<.2?vec3(.55,.08,.05):h<.38?vec3(.04,.18,.38):h<.54?vec3(.70,.30,.05):h<.70?vec3(.58,.60,.58):h<.85?vec3(.04,.30,.24):vec3(.62,.46,.10); }
       void main(){ vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; float day=smoothstep(-.10,.18,vF), night=1.-smoothstep(-.06,.12,vF); vec3 c=vec3(.5),glow=vec3(0.); float top=step(.5,vS.y), side=abs(vS.x)>.5?vO.z:vO.x;
         if(vK<.5){ vec2 p=vO.xz; c=vec3(.40,.40,.385)*(.88+.16*noise(vec3(p*34.,vR))); float w=fwidth(p.x)+.0015; c=mix(c,vec3(.75,.58,.10),top*(1.-smoothstep(.0,w,abs(p.y-.022)-.002))); c=mix(c,vec3(.25,.26,.265),top*smoothstep(.5,.0,abs(fract(p.y/.115+.18)-.5)-.36)*step(.13,p.y)); vec2 m=fract(p/vec2(.27,.23))-.5; glow=vec3(1.,.62,.26)*exp(-dot(m,m)*14.)*.30*top; if(top<.5) c*=.7; }
@@ -73,7 +128,38 @@ export class Harbours {
         float under=0.; if(vK<.5) under=1.-smoothstep(.108,.118,vO.y); else if(vK>5.5&&vK<6.5) under=1.-smoothstep(.080,.090,vO.y);
         if(vK<6.5) { c=mix(c,vec3(.03,.13,.17),under*.9); glow*=1.-under; }
         if(vK>6.5) { c=vC.rgb; vec3 t=vR<.33?vec3(.62,.10,.06):vR<.66?vec3(.10,.28,.46):vec3(.40,.48,.52); c=mix(c,t,step(.5,vC.a)); glow=vec3(1.,.95,.8)*step(1.5,vC.a)*3.; }
-        vec3 warm=mix(vec3(1.,.55,.30),vec3(1.,.96,.90),smoothstep(0.,.4,vF)); float d=max(dot(n,uSun),0.); vec3 o=c*(warm*d*1.55*day+vec3(.52,.60,.72)*.72*day*(.6+.4*n.y)+vec3(.05,.07,.11)*(vK>1.5&&vK<2.5?.45:1.)); vec3 V=normalize(uCam); if(vK>1.5&&vK<2.5&&fract(vR*7.3)<.24) o+=vec3(.30,.45,.62)*day*.22*(1.-top); o+=(glow+c*vec3(1.,.66,.34)*(vK<1.5||vK>2.5?.10:.03))*night; gl_FragColor=vec4(o,1.); }` });
+        vec3 warm=mix(vec3(1.,.55,.30),vec3(1.,.96,.90),smoothstep(0.,.4,vF)); float d=max(dot(n,uSun),0.); vec3 o=c*(warm*d*1.55*day+vec3(.52,.60,.72)*.72*day*(.6+.4*n.y)+vec3(.05,.07,.11)*(vK>1.5&&vK<2.5?.45:1.)); vec3 V=normalize(uCam); if(vK>1.5&&vK<2.5&&fract(vR*7.3)<.24) o+=vec3(.30,.45,.62)*day*.22*(1.-top); o+=(glow+c*vec3(1.,.66,.34)*(vK<1.5||vK>2.5?.10:.03))*night; if(vGauge>-.5) {
+          vec3 gold=vec3(1.,.51,.075), blue=vec3(.07,.76,1.);
+          vec3 primary=mix(gold,blue,uMeter.w), other=mix(blue,gold,uMeter.w);
+          if(vK<1.5){
+            float edge=max(abs(vCell.x),abs(vCell.y));
+            float rim=smoothstep(.435,.49,edge);
+            bool full=vGauge<=floor(uMeter.y*100.+.5);
+            bool before=vGauge<=floor(uMeter.z*100.+.5);
+            if(full){
+              // Retain the colours and seams of the original containers.
+              o=o*1.25+primary*(.035+.16*rim);
+              if(vGauge>100. || (uMeter.z>=0. && !before)) o+=primary*(.32+.72*rim);
+            } else {
+              float hatch=step(.73,fract((vCell.x+vCell.y)*3.));
+              o=vec3(.008,.025,.048)+primary*(.48*rim+.08*hatch);
+              if(before) o=vec3(.008,.022,.038)+other*(rim*1.35+.18+.12*hatch);
+            }
+          } else {
+            // Tops stay dark and the bright line marks the liquid level.
+            float f=clamp(vGauge,0.,1.);
+            float width=clamp(fwidth(f),.004,.021);
+            float full=1.-smoothstep(uMeter.y-width,uMeter.y+width,f);
+            float rim=1.-smoothstep(width,width*2.,abs(f-uMeter.y));
+            float past=1.-smoothstep(width,width*2.,abs(f-uMeter.z));
+            vec3 tint=mix(vec3(.015,.048,.075),primary*(.34+.31*d+.10*day),full);
+            tint*=.86+.14*step(.5,fract(vY*10.));
+            tint+=other*past*1.55+primary*rim*1.3;
+            tint+=vec3(.29,.4,.43)*smoothstep(.97,.994,vY);
+            o=mix(.08*o+tint,vec3(.09,.145,.16)*(.57+.23*d),top);
+          }
+        }
+        gl_FragColor=vec4(o,1.); }` });
     // shadows are the same shapes flattened along the sunlight; the stencil keeps overlaps from doubling up
     const shade = new ShaderMaterial({ side: DoubleSide, transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilZPass: ReplaceStencilOp, uniforms: this.u, vertexShader: /* glsl */ `${COMMON} ${place} varying float vA;
       void main(){ vec3 b,a,i; float R=site(b,a,i); vec3 v=part(); float y=(l.z+v.y)*uRise; vec3 q=a*v.x+i*v.z; float up=max(dot(b,uSun),.22); vec3 flat_=uSun-b*dot(uSun,b); vec3 P=b*(R+uLen*.0016)+(q-flat_/up*y)*uLen; vA=smoothstep(.0,.2,dot(b,uSun))*uRise; gl_Position=R<0.||l.w<.5||l.w>5.5&&l.w<6.5?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(P,1.); }`, fragmentShader: `varying float vA; void main(){ gl_FragColor=vec4(.005,.012,.025,.50*vA); }` });
@@ -106,12 +192,14 @@ export class Harbours {
     if (!s) return;
     const width = s.berths * .56 + .15, x = angle === 'berth' ? Harbours.offset(s.berths, 0)
       : angle === 'tanks' ? -.8 * width : angle === 'yard' ? .19 * width : 0;
+    const { left, step } = this.storage(s);
+    const focus = angle === 'yard' ? left + 10.5 * step : x;
     const z = angle === 'berth' ? -.09 : angle === 'wide' ? .09 : .42;
-    const p = s.c.clone().addScaledVector(s.e, .0011*x)
+    const p = s.c.clone().addScaledVector(s.e, .0011*focus)
       .addScaledVector(new Vector3().crossVectors(s.c, s.e), .0011*z).normalize();
     const [range, tilt, turn, lift] = angle === 'berth' ? [.0024,1.424,-27,.00038]
-      : angle === 'tanks' ? [.00225,.86,29,.00031]
-      : angle === 'yard' ? [.00335,.72,-22,.00031]
+      : angle === 'tanks' ? [.00198,1.14,22,.00034]
+      : angle === 'yard' ? [step*.042,.65,-5,.00032]
       : [.0011*width*4.1,1.26,-34,.00036];
     return { lon: Math.atan2(p.x,p.z)*180/Math.PI, lat: Math.asin(p.y)*180/Math.PI,
       heading: (s.sea + turn) % 360 - 180, dist: 1 + range * (portrait ? 1.14 : 1), tilt, elevation: lift };
@@ -173,7 +261,11 @@ export class Harbours {
     this.cranes = [];
     for (const [, i] of near) {
       const s = this.sites[i];
-      (s.parts ??= this.build(s)).forEach((list, m) => {
+      const parts = s.parts ??= this.build(s);
+      const measured = s.port >= 0 && this.gaugeSite === s.port && this.u.uMeter.value.x === BOXES;
+      const sets = measured ? (s.yard ??= this.yard(s,parts)) : parts;
+      let cell = 0;
+      sets.forEach((list, m) => {
         const A = this.at[m];
         for (const p of list) {
           const k = N[m];
@@ -182,7 +274,7 @@ export class Harbours {
           A.c.setXYZ(k, s.c.x, s.c.y, s.c.z);
           A.e.setXYZ(k, s.e.x, s.e.y, s.e.z);
           A.l.setXYZW(k, p[0], p[1], p[2], p[6]);
-          A.s.setXYZW(k, p[3], p[4], p[5], 0);
+          A.s.setXYZW(k, p[3], p[4], p[5], measured && p[6] === BOXES ? ++cell : 0);
           A.seed.setX(k, p[7]);
           if (p[6] === CRANE) {
             let slot = 0;

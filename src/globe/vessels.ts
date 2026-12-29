@@ -98,7 +98,8 @@ export class Vessels {
         gl_FragColor=vec4(k,a*vA); }` });
     this.hulls = new Hulls(shared, { uPx: this.mat.uniforms.uPx }); this.mesh = new Mesh(this.g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4;
   }
-  clear() { this.tracks = []; this.past = []; }
+  private previewing = false;
+  clear() { this.tracks = []; this.past = []; this.previewing = false; }
   /** `at` is the day the message was sent, which lets the timeline replay old courses */
   set(list: Voyage[], at: number) {
     for (const v of list) {
@@ -106,13 +107,14 @@ export class Vessels {
       while (h.length && h.at(-1)!.at >= at) h.pop();
       h.push(t);
       if (h.length > 60) h.shift();
-      this.tracks[v.id] = t;
+      if (!this.previewing) this.tracks[v.id] = t;
     }
     this.g.instanceCount = Math.min(this.tracks.length, this.pos.length / 3);
   }
   /** A case may show the whole ocean or just one quay. Its voyages never
    * enter the free simulation's history. Restore from the last live frames. */
   preview(list: Voyage[] | null) {
+    this.previewing = list != null;
     this.tracks = [];
     if (!list) {
       this.replay(null);

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { Vector2, Vector3 } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { Vector2, Vector3, Vector4, type Mesh, type InstancedBufferGeometry, type InstancedBufferAttribute } from 'three';
 import { Harbours } from '../src/globe/harbours';
 import { Vessels } from '../src/globe/vessels';
 import { toXYZ, type World } from '../src/sim/data';
@@ -37,10 +37,46 @@ describe('ships at the quay', () => {
     expect([...fleet.rendered.keys()]).toEqual([2, 1]);
     expect(fleet.pickHull(eye, new Vector3(0,0,1.00035).sub(eye).normalize())).toBe(2);
     expect(fleet.pickHull(eye, new Vector3(0,1,0))).toBe(-1);
+    // A final worker message may already be on the way when we pause.
+    const arrival = dock(0, 3);
+    fleet.set([arrival], 8);
+    expect(fleet.tracks[0].v).not.toBe(arrival);
     fleet.preview(null);
+    expect(fleet.tracks[0].v).toBe(arrival);
+    fleet.replay(2);
     fleet.update(2, 1);
     expect(fleet.unloading.size).toBe(0);
     expect(fleet.tracks).toEqual([original]);
     expect(fleet.tracks[0].v).toBe(live);
+  });
+
+  it('uses the same quay and instance buffers during a comparison, then restores the free port', async () => {
+    const world = { gateways: [{ w: [1,.12], calls: 34000 }] } as unknown as World;
+    const port = new Harbours(world, { uPort: { value: new Vector4() }, uQuay: { value: new Vector4() },
+      uDeck: { value: new Vector3() }, uShoreK: { value: 0 }, uShore: { value: null } }, 1, false);
+    vi.stubGlobal('fetch', async (file: string) => file.endsWith('.json')
+      ? Response.json({ ports: [[0,0,180]], cities: [] }) : new Response(null,{ status: 404 }));
+    try {
+      await port.load('/');
+      const view = port.frame(0,'yard',false)!;
+      const draw = () => port.update(.15,new Vector3(0,0,1.001),.001,.0011,view);
+      const geometry = (port.group.children[0] as Mesh<InstancedBufferGeometry>).geometry;
+      draw();
+      const original = geometry.instanceCount;
+      port.gauge(0,'yard',.84,.93);
+      draw();
+      const slots = geometry.attributes.s as InstancedBufferAttribute;
+      const indices = Array.from({ length: geometry.instanceCount },(_,i) => slots.getW(i)).filter(Boolean);
+      expect(indices).toEqual(Array.from({ length: 115 },(_,i) => i+1));
+      const version = slots.version;
+      port.gauge(0,'yard',.93,.84,true);
+      draw();
+      expect(port.u.uMeter.value.toArray()).toEqual([1,.93,.84,1]);
+      expect(slots.version).toBe(version);
+      port.gauge();
+      draw();
+      expect(geometry.instanceCount).toBe(original);
+      expect(port.u.uMeter.value.x).toBe(0);
+    } finally { vi.unstubAllGlobals(); }
   });
 });
