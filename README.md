@@ -2,149 +2,107 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/wordmark-dark.png">
-  <img src="docs/media/wordmark-light.png" alt="Atlas" height="72">
+  <img src="docs/media/wordmark-light.png" alt="Atlas" height="66">
 </picture>
 
-### Sperr eine Meerenge und sieh, was mit der Weltwirtschaft passiert.
+### 11,6 Tage länger von Shanghai nach Rotterdam
 
-Ein 3D-Modell des Welthandels, das komplett im Browser läuft.
+Der Suezkanal schließt. In dieser Simulation weicht ein Frachter um das Kap der Guten Hoffnung aus.
 
-[![CI](https://github.com/Jonas480185/atlas/actions/workflows/ci.yml/badge.svg)](https://github.com/Jonas480185/atlas/actions/workflows/ci.yml)
-[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-2f7d88)](LICENSE)
+**[Die Fahrt nachspielen](#die-fahrt-nachspielen)** · [Suez-Fallstudie](docs/SUEZ.md) · [Lokal starten](#lokal-starten) · [Technik](#technik)
 
-**[Atlas öffnen](https://jonas480185.github.io/atlas/)** · [Zum Ausprobieren](#zum-ausprobieren) · [So funktioniert es](#so-funktioniert-es) · [Wie verlässlich ist das?](#wie-verlässlich-ist-das) · [Lokal starten](#lokal-starten)
-
-<a href="https://jonas480185.github.io/atlas/"><img src="docs/media/suez.webp" width="100%" alt="Animation: Der Suezkanal wird gesperrt, Schiffe fahren um das Kap der Guten Hoffnung, und Länder wachsen mit der Größe ihres Verlusts in die Höhe"></a>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/route.webp">
+  <img src="docs/media/suez.webp" width="100%" alt="Ausschnitte aus Atlas. Die Karte zeigt die Route durch Suez und den Umweg um Afrika. Die Kamera folgt dem Frachter auf See und fliegt schließlich in den Hafen von Rotterdam.">
+</picture>
 
 </div>
 
-Zieh ein Ereignis auf den Globus, und Schiffe auf See ändern ihren Kurs. Fracht wird teurer, Lager leeren sich, Fabriken drosseln, Preise steigen. Atlas rechnet das für 35.430 Warenströme, 92 Volkswirtschaften und 14 Branchen durch. Ausgangspunkt sind offene Handelsdaten.
+Atlas simuliert den Welthandel auf einem 3D-Globus im Browser. Du kannst einen Kanal sperren, ein Schiff begleiten und im Zielland sehen, wie sich Lieferungen, Lagerbestände und Produktion verändern. Die Schiffe stehen für modellierte Warenströme auf Basis von Handelsdaten aus dem Jahr 2023.
 
-| Singapur mit Schiffen am Kai | An Bord eines Containerschiffs |
+## Die Fahrt nachspielen
+
+1. **Close Suez** sperrt den Kanal für 90 Tage. Die gestrichelte Linie zeigt den bisherigen Kurs eines Frachters, die goldene seinen Umweg. Welches Schiff du siehst, hängt vom Zeitpunkt der Sperre ab.
+2. **Ride along** bringt dich an Bord. Drehe die Kamera mit der Maus und zoome ans Deck. Mit **Back to route** kehrst du zum Kursvergleich zurück.
+3. **Visit port** springt 21 Tage vor. Am Ziel siehst du die Werte des ganzen Landes. Der Zeitsprung ist fest und kann vom Ankunftstag des Schiffs abweichen.
+
+| [Auf See](docs/media/frachter.webp) | [Im Hafen von Rotterdam](docs/media/rotterdam.webp) |
 |---|---|
-| <img src="docs/harbour.webp" width="410" alt="Kräne, Containerstapel und Tanks am Kai, davor fahrende Schiffe"> | <img src="docs/ride-along.webp" width="410" alt="Ein Containerschiff auf See unter bewölktem Himmel"> |
-| **Die Straße von Hormus, gesperrt** | **Drei Monate ohne Suezkanal** |
-| <img src="docs/hormuz.webp" width="410" alt="Eine Barriere quer über die Meerenge, dahinter stauen sich Tanker"> | <img src="docs/suez-closed.webp" width="410" alt="Länder ragen mit der Größe ihres Verlusts in die Höhe"> |
+| ![Der Frachter auf dem Weg um Afrika](docs/media/frachter.webp) | ![Die Tagesimporte haben sich erholt, der Elektronikbestand liegt noch unter dem Normalwert](docs/media/rotterdam.webp) |
 
-Alle Bilder zeigen die laufende App. Kein Konto, kein Tracking, kein eigener Server: Die Seite lädt nur ihre eigenen Dateien. Die Oberfläche ist auf Englisch.
-
-## Zum Ausprobieren
-
-1. **Suez sperren.** Klick auf „Close Suez“. Sobald die Kamera den Kanal erreicht, beginnt die 90-tägige Sperre. Findet Atlas einen passenden Frachter auf See, siehst du seinen bisherigen Kurs gestrichelt und den Umweg ums Kap in Gold.
-2. **Mitfahren.** Wähle „Ride along“. Zieh zum Umschauen und zoome näher ans Deck. „Back to route“ bringt dich zum Kursvergleich desselben Schiffs zurück. Mit „Reopen“ öffnest du den Kanal vorzeitig.
-3. **Den Zielhafen besuchen.** „Visit port“ springt 21 Tage vor und hält die Uhr an. Vergleiche Importe, Lager und Produktion im Zielland mit dem Normalzustand. Die Kurve zeigt, wann die wenigsten Waren ankamen. Der Besuch ist unabhängig vom Ankunftstag des Schiffs.
-4. **Zurück in der Zeit.** Zieh an der Zeitleiste. Mit „Change history from here“ nimmt die Geschichte ab dort einen anderen Verlauf.
-5. **Eigene Szenarien ausprobieren.** Zieh „Close a strait“ auf eine Meerenge. Am Ring bestimmst du die Stärke. Oder drück `/` und gib `close hormuz 95% 60 days`, `tariff us china 60%` oder `cut taiwan electronics 50%` ein.
-6. **Zurücklehnen.** Die geführte Tour unter „Scenarios“ startet die Simulation neu und erklärt die Sperrung des Suezkanals in rund 70 Sekunden.
+In der Aufnahme liegen die niederländischen Warenimporte an Tag 30 um **16,0 %** unter dem Normalwert. An Tag 46 liegen sie schon wieder leicht darüber. In den Elektroniklagern fehlen zu diesem Zeitpunkt noch **4,5 %** des üblichen Bestands.
 
 <details>
-<summary>Alle Bedienelemente</summary>
+<summary>Freie Simulation, Zeitreise und Tastatur</summary>
 
-| Aktion | Eingabe |
+Zieh **Close a strait** auf eine Meerenge. Am Ring stellst du die Stärke der Sperre ein. Kombiniere mehrere Ereignisse oder öffne den Kanal mit **Reopen** vorzeitig. Unter **Scenarios** findest du weitere Versuche und eine geführte Tour.
+
+| Aktion | Bedienung |
 |---|---|
 | Drehen, zoomen, neigen | Ziehen, scrollen, mit der rechten Maustaste ziehen |
-| Ereignis setzen | Symbol auf den Globus ziehen oder erst das Symbol, dann das Ziel anklicken. Ein Zoll braucht zwei Länder: erst das Land, das ihn erhebt, dann das betroffene |
-| Stärke ändern | Am Ring drehen oder die Pfeiltasten nutzen, wenn er den Fokus hat. Entf beendet das Ereignis |
+| An einem früheren Tag neu entscheiden | Zeitleiste zurückziehen, **Change history from here** |
+| Befehl eingeben | `/` drücken, z. B. `close hormuz 95% 60 days` oder `cut taiwan electronics 50%` |
 | Pause | Leertaste |
-| Einem beliebigen Schiff folgen | Schiff auf See anklicken und „Ride along“ wählen |
-| Befehlszeile | `/` |
-| Bedienelemente für ein Bildschirmfoto ausblenden | H |
+| Bedienung für ein Bildschirmfoto ausblenden | H |
 | Zurück | Esc |
-| Wolken, Sonnenlicht, Ton und sechs sehenswerte Orte | „View“ |
 
-Ereignisse lassen sich kombinieren. Ein Land wächst mit der Größe seiner Veränderung in die Höhe: Magenta steht für Verlust, Türkis für Gewinn. Ein Klick auf die Zahlen oben zeigt alle Werte.
+| Singapur | Straße von Hormus |
+|---|---|
+| ![Schiffe am Kai in Singapur](docs/harbour.webp) | ![Tanker vor der gesperrten Meerenge](docs/hormuz.webp) |
 
 </details>
 
-Am besten läuft Atlas am Computer mit Grafikbeschleunigung und WebGL 2. Handys und Geräte mit wenig Speicher bekommen kleinere Texturen und weniger Schiffe. Mit `?q=low` oder `?q=high` an der Adresse wählst du selbst. Im Hintergrund pausieren Kamera und Simulation. Beim Zurückwechseln läuft die Uhr nur weiter, wenn sie vorher lief.
+## Was kommt tatsächlich an?
 
-## So funktioniert es
+Ein Container zählt beim Versand schon zum Handel. Erst nach der Fahrt und der Abfertigung steht er dem Empfänger zur Verfügung.
 
-```mermaid
-flowchart LR
-  data["Offene Daten<br/>Handel, Häfen, Satellit, Relief"] -->|einmal mit Python aufbereitet| sim
-  subgraph sim["Simulation im Web Worker"]
-    routes["Schiffsrouten"] --> freight["Frachtraten"] --> economy["Lager, Produktion, Preise"]
-  end
-  sim --> globe["Globus mit three.js"]
-  sim --> panels["Oberfläche mit React"]
-  panels -->|deine Ereignisse| sim
-```
+Die [Fallstudie](docs/SUEZ.md) vergleicht drei Modellläufe mit derselben Startflotte. Bei 90 Tagen Sperre liegt der weltweite Warenversand an Tag 27 fast auf Normalniveau. Der Wert der an diesem Tag abgefertigten Warenimporte liegt **10,49 % darunter**. Über alle 120 Tage beträgt der Rückgang im Mittel **1,10 %**.
 
-- **Jeder Warenstrom wägt Warten gegen Umweg ab.** Bei kurzen Sperrungen entsteht ein Stau, bei langen ein Umweg. Schiffe auf See drehen dort ab, wo sie gerade sind.
-- **Die Vergangenheit wird neu berechnet, nicht aufgezeichnet.** Atlas protokolliert deine Eingriffe und rechnet in festen Schritten von einem Vierteltag. So lässt sich jeder frühere Tag exakt wiederherstellen. [Ein Test prüft das.](tests/)
-- **Der Planet ist echte Geometrie.** Höhen- und Tiefendaten formen Land und Meer, und das Netz wird zur Kamera hin feiner. Aus der Nähe entstehen 209 Häfen und 994 Städte aus drei Grundformen.
-- **Schiffspositionen werden nicht laufend übertragen.** Der Worker meldet nur Abfahrten und Kursänderungen. Wo ein Schiff gerade ist, ergibt sich aus der Uhr.
+[![Die Wareneingänge sinken verzögert, während der Versand fast konstant bleibt. An Tag 27 stehen 89,51 beim Eingang einem Versand von 99,93 gegenüber.](docs/suez.svg)](docs/SUEZ.md)
 
-Mehr dazu auf Englisch: [Architektur](docs/ARCHITECTURE.md) und [Modell](docs/MODEL.md) mit Gleichungen und Annahmen. Alle Konstanten des Modells stehen in [`src/sim/params.ts`](src/sim/params.ts).
+[Versuch nachrechnen](docs/SUEZ.md#nachrechnen) · [360 Tageswerte als CSV](docs/suez.csv) · [Test der Lagerbilanz](tests/engine.test.ts)
 
-## Wie verlässlich ist das?
+## Warum ich den Globus behalten habe
 
-Der Ausgangszustand beruht auf gemessenen Daten. Die Reaktion auf ein Ereignis ist ein Modell. Es zeigt Zusammenhänge und grobe Größenordnungen und ist keine Prognose.
+Ich studiere Wirtschaftsinformatik an der Universität Münster. An der ersten Version gefielen mir die animierten Schiffe. Beim Zuschauen war mir aber oft unklar, was sich durch eine Sperre am Zielhafen ändert. Eine zweite Version zeigte vor allem Infotafeln. Dabei ging genau das verloren, was mich am Globus interessiert hat. Ich wollte selbst eingreifen und einem Schiff bis zum Hafen folgen.
 
-| Vergleich | Atlas | Beobachtet |
-|---|---|---|
-| Rotes Meer 2024, Verkehr durch Suez, × normal | 0,53 | 0,53 (der Anteil der Umfahrer ist vorgegeben) |
-| Rotes Meer 2024, Verkehr um das Kap, × normal | 1,85 | 1,81 |
-| Rotes Meer 2024, höchste Containerrate, × normal | 1,62 | etwa 2 bis 3,5 |
-| Suez-Havarie 2021, wartende Schiffe, Mittel aus 12 Läufen | 480 ± 47 | etwa 370 bis 420 |
-| Hormus 2026, Energiepreis im 1. Monat, × normal | 1,36 | 1,45 (zum Abstimmen genutzt) |
-| Hormus 2026, Energiepreis im 2. Monat, × normal | 1,43 | 1,65 |
+Nach mehreren Entwürfen habe ich mich für die Suez-Fahrt auf dem Globus entschieden. Claude Code und Codex haben die Programmierung und die automatisierten Tests übernommen. Ein konkretes Beispiel aus der Entwicklung ist die [Korrektur der Anzeige für ankommende Waren](docs/SUEZ.md#wie-sich-ein-fehler-in-der-anzeige-erkennen-ließ). Sie zeigte anfangs den Versand an.
 
-**Grenzen**
+## Technik
 
-- Atlas unterschätzt Preisspitzen. Die Folgen für die Produktion sind nicht mit beobachteten BIP-Daten abgeglichen.
-- Regierungen, Zentralbanken und Wechselkurse reagieren nicht.
-- Schiffe, Häfen und Kanäle sind viel größer gezeichnet als in Wirklichkeit, Berge sind überhöht. Kräne, Gebäude und Wellen sind generiert. [Was gezeichnet und was gemessen ist](docs/ARCHITECTURE.md#drawn-not-measured)
-- Die Bildrate hängt von Gerät, Auflösung und Szene ab. Im lokalen Test mit Chrome auf einem Mac mit M4 lag das 95. Perzentil der Abstände zwischen Animationsaufrufen beim Einstieg bei rund 17 ms (Median aus vier Läufen, 1440 × 900 CSS-Pixel, Pixeldichte 2). Das misst den Rhythmus der Browseraufrufe und lässt keine Aussage über jedes tatsächlich angezeigte Bild zu.
+- **[Datenaufbereitung in Python](pipeline/economy.py)** fasst den Handel in 92 Ländern und Ländergruppen sowie 14 Branchen zusammen. Daraus entstehen 35.430 Warenströme zwischen Häfen.
+- **[Routenwahl](src/sim/router.ts)** vergleicht Wartezeit und Umweg. Schiffe mit demselben Ziel und Kostenprofil teilen sich die berechneten Wege.
+- **[Simulation](src/sim/worker.ts)** läuft in einem Web Worker. Für eine neue Entscheidung in der Vergangenheit spielt er bisherige Eingriffe in Vierteltagsschritten nach.
+- **[3D-Ansicht](src/globe/Globe.ts)** berechnet die Positionen der Schiffe aus Kurs und Uhrzeit. Three.js verfeinert das Gelände in Kameranähe. React zeigt die Werte für den gewählten Tag.
+
+Atlas zeigt mögliche Wirkungszusammenhänge. Die Schiffsdaten sind simuliert, die Häfen vereinfacht, viele Modellparameter geschätzt. Beim Vergleich mit historischen Schiffszählungen überschätzt Atlas beispielsweise den Verkehrsanstieg am Kap. Die Ergebnisse eignen sich nicht als Wirtschaftsprognose.
+
+[Architektur](docs/ARCHITECTURE.md) · [Modell und historische Vergleiche](docs/MODEL.md) · [Modellparameter](src/sim/params.ts)
 
 ## Lokal starten
 
-Du brauchst Node.js 22.12 oder neuer. Alle Daten liegen im Repository.
+Du brauchst Node.js 24 und einen Browser mit WebGL 2. Die Oberfläche ist englisch. Alle Modelldaten liegen im Repository.
 
 ```bash
 git clone https://github.com/Jonas480185/atlas.git
 cd atlas
-npm ci
+npm ci --ignore-scripts
 npm run dev
 ```
 
-| Befehl | Zweck |
+Öffne die Adresse, die Vite im Terminal ausgibt. Mit `?q=low` lädt Atlas kleinere Texturen und zeigt weniger Schiffe. Die Simulation pausiert im Hintergrund.
+
+| Befehl | Ergebnis |
 |---|---|
-| `npm run build` | Prüft die Typen und schreibt eine statische Seite nach `dist/`. Sie läuft auf jedem Webserver, auch in einem Unterordner |
-| `npm run preview` | Zeigt diesen Build lokal an |
-| `npm test` | Testet Seewege, Simulation, Befehle, Häfen und Sicherheitsregeln |
-| `npm run backtest` | Rechnet die Ereignisse aus der Tabelle oben nach |
-
-[GitHub Actions](.github/workflows/ci.yml) prüft Pull Requests und Änderungen an `main`. Die Veröffentlichung auf GitHub Pages ist auf `main` in öffentlichen Repositories beschränkt. Wer Atlas woanders hostet, setzt beim Build `SITE_URL` auf die eigene Adresse, damit geteilte Links ein Vorschaubild zeigen.
-
-## Sicherheit
-
-Der Build enthält eine strenge Content Security Policy, speichert nichts im Browser und kontaktiert keinen anderen Server. Die Abhängigkeiten sind auf feste Versionen gesetzt und werden bei jedem Pull Request geprüft. Einzelheiten und der Meldeweg für Sicherheitslücken stehen in [SECURITY.md](SECURITY.md).
+| `npm test` | Prüft unter anderem Routen, Wareneingänge, Zeitreise und Kamerasteuerung |
+| `npm run case:suez` | Berechnet die Fallstudie und prüft Grafik, CSV und Lagerbilanz |
+| `npm run backtest -- --check` | Vergleicht die historischen Rechnungen mit den in der App gezeigten Werten |
+| `npm run build` | Prüft die Typen und baut die statische Website in `dist/` |
+| `npm run check:site` | Prüft den fertigen Build einschließlich Daten, Schriften und Quellenhinweisen |
+| `npm run preview` | Startet den gebauten Stand lokal |
 
 ## Daten und Quellen
 
-Alle Daten wurden für Atlas zusammengefasst, umgerechnet oder umgewandelt.
+Die wichtigsten Grundlagen sind OECD ICIO, CEPII BACI und IMF PortWatch. Kartendaten und Bilder stammen unter anderem von Natural Earth und der NASA. Die App lädt die aufbereiteten Dateien vom eigenen Host und braucht kein Konto.
 
-| Quelle | Verwendet für | Bedingungen |
-|---|---|---|
-| [OECD ICIO](https://www.oecd.org/en/data/datasets/inter-country-input-output-tables.html), Ausgabe 2026, Jahr 2023, über [Zenodo 25008797](https://zenodo.org/records/25008797) (L. B. Bhusal) | Wer was von wem kauft | CC BY 4.0, Bedingungen der OECD |
-| [CEPII BACI](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37) V202501, Jahr 2023 (Gaulier und Zignago, 2010) | Gehandelte Tonnen | Etalab Open Licence 2.0 |
-| Source: International Monetary Fund, [PortWatch](https://portwatch.imf.org), 2019 bis November 2026 | Häfen und beobachteter Verkehr an den Meerengen | [IWF-Bedingungen für Statistikdaten](https://www.imf.org/en/about/copyright-and-terms) |
-| [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/) 2004 und [GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api), VIIRS-Mosaike von März und April 2024 | Satellitenfarben, Nahaufnahmen, Wolken | Frei mit Quellenangabe |
-| [NASA Black Marble](https://science.nasa.gov/earth/earth-observatory/) 2016 | Lichter der Städte | Frei mit Quellenangabe |
-| [Natural Earth](https://www.naturalearthdata.com) 1:10 Mio. und 1:50 Mio. | Küsten, Grenzen, Namen, Einwohnerzahlen der Städte | Gemeinfrei |
-| [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (SRTM, GMTED, ETOPO1) | Relief und Meerestiefe | Quellenangabe |
-| [Weltbank](https://data.worldbank.org) | Bevölkerung | CC BY 4.0 |
-
-Grenzen und Namen folgen Natural Earth und sind keine Stellungnahme zu Gebietsstreitigkeiten.
-
-## Lizenz
-
-Der Code steht unter der [MIT-Lizenz](LICENSE). Für die Daten in `public/` gelten weiter die Bedingungen aus der Tabelle. Vor einer kommerziellen Nutzung solltest du die des IWF prüfen. [Hinweise zu Software von Dritten](THIRD-PARTY-NOTICES.md)
-
----
-
-<div align="center">
-Entwickelt von <a href="https://github.com/Jonas480185">Jonas Lunkwitz</a>
-</div>
+[Quellen, Bearbeitung und Nutzungsbedingungen](DATA.md) · [MIT-Lizenz für den Code](LICENSE) · [Software von Dritten](THIRD-PARTY-NOTICES.md) · [Sicherheit](SECURITY.md) · [Build und Tests auf GitHub](https://github.com/Jonas480185/atlas/actions/workflows/ci.yml)
