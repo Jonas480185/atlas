@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "backtest": "vite-node scripts/backtest.ts",
+    "backtest": "vite-node --script scripts/backtest.ts",
     "case:suez": "vite-node --script scripts/suez.ts"
   },
   "dependencies": {
