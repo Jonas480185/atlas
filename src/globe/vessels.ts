@@ -92,7 +92,7 @@ export class Vessels {
       const T = this.tracks[k]; if (!T) continue; const { v, xyz, cum } = T, n = cum.length, L = cum[n - 1];
       if (n < 2) { // in port: lies alongside while there is a berth free
         inf[4 * k + 3] = 0; if (!near || !this.berth) continue; const q = this.slots.get(v.to) ?? 0, y = Math.min(0.0026, this.len); if (!this.berth(v.to, q, y, this.bp, this.bd)) continue; this.slots.set(v.to, q + 1); const b = this.bp, d = this.bd; pos[3 * k] = b.x; pos[3 * k + 1] = b.y; pos[3 * k + 2] = b.z;
-        if (b.distanceTo(cam) < (cl - 1) * 3.2 + 0.02) this.hulls.push(v.cls, b.x * 1.0004, b.y * 1.0004, b.z * 1.0004, d.x, d.y, d.z, y * 0.96, model, 0.4, 0, 0, 0.5); continue; }
+        if (b.distanceTo(cam) < (cl - 1) * 3.2 + 0.02) this.hulls.push(v.cls, b.x * 1.00026, b.y * 1.00026, b.z * 1.00026, d.x, d.y, d.z, y * 0.96, model, 0.4, 0, 0, 0.5); continue; }
       const s = Vessels.along(v, L, t); let i = T.i; if (cum[i - 1] > s) i = 1; while (i < n - 1 && cum[i] < s) i++; T.i = i;
       const seg = cum[i] - cum[i - 1], f = seg > 0 ? (s - cum[i - 1]) / seg : 0, o = seg / KM, so = Math.sin(o), a = so > 1e-6 ? Math.sin((1 - f) * o) / so : 1 - f, b = so > 1e-6 ? Math.sin(f * o) / so : f, A = 3 * i - 3, B = 3 * i;
       let x = a * xyz[A] + b * xyz[B], y = a * xyz[A + 1] + b * xyz[B + 1], z = a * xyz[A + 2] + b * xyz[B + 2];

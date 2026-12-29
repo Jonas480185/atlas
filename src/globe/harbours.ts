@@ -1,7 +1,8 @@
 import { BufferAttribute, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NotEqualStencilFunc, ReplaceStencilOp, ShaderMaterial, Vector3, type BufferGeometry, type IUniform } from 'three';
 import { toXYZ, type World } from '../sim/data';
-import { COMMON } from './glsl';
+import { BASIN, COMMON } from './glsl';
 import { Kit } from './hulls';
+import { Shorelines } from './shorelines';
 
 /** What the fragment shader draws on a block. */
 const QUAY = 0, BOXES = 1, TOWER = 2, SHED = 3, TANK = 4, LIGHT = 5, ROCK = 6, CRANE = 7;
@@ -10,13 +11,18 @@ type Part = [number, number, number, number, number, number, number, number];
 interface Site { c: Vector3; e: Vector3; port: number; sea: number; pop: number; berths: number; parts: [Part[], Part[], Part[]] | null }
 const CAP = [16000, 700, 500];
 
-const place = /* glsl */ `attribute vec3 c,e; attribute vec4 l,s,col; attribute float seed; uniform float uLen,uRise; varying vec3 vN,vO,vS; varying vec4 vC; varying float vK,vR,vF,vY;
-float site(out vec3 b,out vec3 a,out vec3 inl){ inl=cross(c,e); b=normalize(c+(e*l.x+inl*l.y)*uLen); a=e; vec2 uv=uvOf(b); float g=heightAt(uv); bool land=l.w>1.5&&l.w<2.5; if(land&&coastAt(uv)<.004) return -1.; return 1.+(land?max(g,.00027):(l.w<.5||l.w>5.5&&l.w<6.5?.00026:max(g,.00026+uLen*.022))); }`;
+const place = /* glsl */ `${BASIN}
+attribute vec3 c,e; attribute vec4 l,s,col; attribute float seed; uniform float uLen,uRise; varying vec3 vN,vO,vS; varying vec4 vC; varying float vK,vR,vF,vY;
+float site(out vec3 b,out vec3 a,out vec3 inl){ inl=cross(c,e); b=normalize(c+(e*l.x+inl*l.y)*uLen); a=e; vec2 uv=uvOf(b); float g=bed(b,heightAt(uv)); bool land=l.w>1.5&&l.w<2.5; if(land&&localCoast(b,coastAt(uv))<.004) return -1.; return 1.+(land?max(g,.00027):(l.w<.5||l.w>5.5&&l.w<6.5?.00026:max(g,.00026+uLen*.022))); }`;
 
 /** Ports with cranes, yards and tanks, and the skylines of large cities. Built only near the camera. */
 export class Harbours {
   group = new Group(); readonly u: Record<string, IUniform>; private sites: Site[] = []; private g: InstancedBufferGeometry[] = []; private at: Record<string, InstancedBufferAttribute>[] = []; private shown = ''; private clock = 0;
+  private shores: Shorelines;
+  private base = '';
   constructor(readonly w: World, shared: Record<string, IUniform>, readonly detail: number) {
+    this.shores = new Shorelines(w.gateways.length);
+    shared.uShore.value = this.shores.texture;
     this.u = { ...shared, uLen: { value: 0.0012 }, uRise: { value: 0 } };
     const mat = new ShaderMaterial({ side: DoubleSide, uniforms: this.u, vertexShader: /* glsl */ `${COMMON} ${place}
       void main(){ vec3 b,a,i; float R=site(b,a,i); vec3 q=position*vec3(s.x,s.y,s.z); q.y*=uRise; vec3 P=b*(R+(l.z*uRise+q.y)*uLen)+(a*q.x+i*q.z)*uLen; vN=normalize(a*normal.x+b*normal.y+i*normal.z); vO=vec3(q.x+s.x*.5,q.y,q.z+s.z*.5); vS=normal; vC=col; vK=l.w; vR=seed; vF=dot(b,uSun); vY=position.y; gl_Position=R<0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(P,1.); }`,
@@ -47,6 +53,7 @@ export class Harbours {
     const m = new Mesh(g as BufferGeometry, mat), d = new Mesh(g as BufferGeometry, shade); m.frustumCulled = d.frustumCulled = false; d.renderOrder = 3; this.group.add(m, d);
   }
   async load(base: string) {
+    this.base = base;
     const r = await fetch(`${base}data/places.json`); if (!r.ok) throw new Error('Could not load places.json'); const { ports, cities } = (await r.json()) as { ports: [number, number, number][]; cities: [number, number, number][] };
     const frame = (lon: number, lat: number, sea: number) => { const c = new Vector3(...(toXYZ(lon, lat, [0, 0, 0]) as [number, number, number])), east = new Vector3(c.z, 0, -c.x).normalize(), north = new Vector3().crossVectors(c, east), a = (sea * Math.PI) / 180, inland = east.multiplyScalar(-Math.sin(a)).addScaledVector(north, -Math.cos(a)); return { c, e: new Vector3().crossVectors(inland, c).normalize() }; };
     ports.forEach(([lon, lat, sea], i) => { const n = this.w.gateways[i].calls; this.sites.push({ ...frame(lon, lat, sea), port: i, sea, pop: 0, berths: n > 60000 ? 4 : n > 15000 ? 3 : 2, parts: null }); });
@@ -76,7 +83,26 @@ export class Harbours {
     }
     return [box, tank, crane];
   }
-  update(dt: number, cam: Vector3, alt: number, len: number) {
+  private target = new Vector3();
+  private xyz = [0, 0, 0];
+  private basin(alt: number, len: number, lon: number, lat: number) {
+    const { uPort, uQuay, uDeck } = this.u;
+    uPort.value.w = 0;
+    if (alt > .025 || uDeck.value.lengthSq() > .5) return;
+    this.target.fromArray(toXYZ(lon, lat, this.xyz));
+    let closest: Site | undefined, min = .008 ** 2;
+    for (let i = 0; i < this.w.gateways.length; i++) {
+      const site = this.sites[i], d = this.target.distanceToSquared(site.c);
+      if (d < min) { closest = site; min = d; }
+    }
+    if (!closest) return;
+    const { c, e, berths } = closest;
+    this.u.uShoreK.value = this.shores.show(closest.port, this.base) ? Math.min(1, (.025 - alt) / .012) : 0;
+    uPort.value.set(c.x, c.y, c.z, len);
+    uQuay.value.set(e.x, e.y, e.z, .56 * berths + .15);
+  }
+  update(dt: number, cam: Vector3, alt: number, len: number, view: { lon: number; lat: number }) {
+    this.basin(alt, Math.min(.0026, len), view.lon, view.lat);
     this.u.uLen.value = Math.min(0.0026, len); const want = Math.max(0, Math.min(1, (0.40 - alt) / 0.14)); this.u.uRise.value += (want - this.u.uRise.value) * Math.min(1, dt * 4); this.group.visible = this.u.uRise.value > 0.01; if (!this.group.visible || (this.clock -= dt) > 0) return; this.clock = 0.35;
     const reach = Math.min(0.42, 0.035 + alt * 2.4), n = cam.clone().normalize(), near = this.sites.map((s, i) => [s.c.distanceTo(n), i] as const).filter((x) => x[0] < reach).sort((a, b) => a[0] - b[0]).slice(0, 70), key = near.map((x) => x[1]).sort((a, b) => a - b).join(); if (key === this.shown) return; this.shown = key;
     const N = [0, 0, 0]; for (const [, i] of near) { const s = this.sites[i]; (s.parts ??= this.build(s)).forEach((list, m) => { const A = this.at[m]; for (const p of list) { const k = N[m]; if (k >= CAP[m]) break; N[m]++; (A.c.array as Float32Array).set([s.c.x, s.c.y, s.c.z], 3 * k); (A.e.array as Float32Array).set([s.e.x, s.e.y, s.e.z], 3 * k); (A.l.array as Float32Array).set([p[0], p[1], p[2], p[6]], 4 * k); (A.s.array as Float32Array).set([p[3], p[4], p[5], 0], 4 * k); (A.seed.array as Float32Array)[k] = p[7]; } }); }

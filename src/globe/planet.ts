@@ -1,21 +1,22 @@
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, NoColorSpace, PerspectiveCamera, Points, RedFormat, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, Texture, Vector3, Vector4, type IUniform, type WebGLRenderer } from 'three';
 import { toXYZ } from '../sim/data';
-import { COMMON, LAND, SEAM } from './glsl';
+import { BASIN, COMMON, LAND, SEAM } from './glsl';
 import { Tiles } from './tiles';
 import patches from '../../pipeline/patches.json';
 
 const image = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(`Could not load ${url}`); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
 const PATCHES = Object.entries(patches as unknown as Record<string, [number, number, number]>).map(([id, [lon, lat, s]]) => ({ id, lon, lat, h: s, w: s / Math.cos((lat * Math.PI) / 180) }));
 
-const terrainV = /* glsl */ `attribute vec3 o,ax,ay; varying vec3 vN,vP; ${COMMON}
-void main(){ vec3 n=normalize(o+ax*position.x+ay*position.y); vN=n; vec2 uv=uvOf(n); float h=heightAt(uv);
+const terrainV = /* glsl */ `attribute vec3 o,ax,ay; varying vec3 vN,vP; ${COMMON} ${BASIN}
+void main(){ vec3 n=normalize(o+ax*position.x+ay*position.y); vN=n; vec2 uv=uvOf(n); float h=bed(n,heightAt(uv));
   float id=floor(texelFetch(uIds,ivec2(clamp(uv,0.,.99999)*uIdRes),0).r*255.+.5); if(id>0.) h*=1.-smoothstep(.02,.2,texelFetch(uLut,ivec2(int(id),2),0).r)*.92*smoothstep(.12,.5,uAlt);
   h+=ring(n)*.0022*min(1.,uAlt); vP=n*(1.+h-position.z*.01); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
-const terrainF = /* glsl */ `varying vec3 vN,vP; ${COMMON} ${SEAM} ${LAND}
+const terrainF = /* glsl */ `varying vec3 vN,vP; ${COMMON} ${SEAM} ${BASIN} ${LAND}
 // rectangular plots whose grid turns from district to district: id, distance to the nearest edge, and how well a pixel resolves them
 void plots(vec2 p,vec2 shape,out vec2 id,out float edge,out float fine){ vec2 px=fwidth(p); fine=1.-smoothstep(.12,.55,max(px.x,px.y)); vec2 w=p*.085; w+=.35*vec2(noise(vec3(w*1.3,3.)),noise(vec3(w*1.3,8.))); vec2 D=floor(w); float a=hash(vec3(D,4.))*1.57; vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*p/shape; id=floor(q)+D*17.; vec2 f=fract(q); f=min(f,1.-f); vec2 wf=fract(w); wf=min(wf,1.-wf); edge=min(min(f.x,f.y),min(wf.x,wf.y)*9.); }
 void main(){
   vec3 N=normalize(vN),V=normalize(uCam-vP); vec2 uv=uvPix(N); float sd=texture2D(uCoast,uv).r-.502; vec2 q=inPatch(uv); float pk=patchK(q); if(pk>0.) sd=mix(sd,plane(q,3.)-.502,pk);
+  sd=localCoast(N,sd);
   float aa=max(fwidth(sd)*.7,.004), land=smoothstep(-aa,aa,sd); vec3 n=normalAt(uv,N,1.15); float sun=dot(N,uSun), day=smoothstep(-.16,.26,sun);
   float cl=uCloudK*cloudAt(uv+vec2(dot(uSun,normalize(vec3(N.z,0.,-N.x))),-dot(uSun,cross(N,normalize(vec3(N.z,0.,-N.x)))))*.0022*vec2(-1.,1.)); float shade=1.-.42*cl;
   // sea floor, tinted by the water above it
@@ -49,10 +50,11 @@ void main(){
 // At deck level adjacent translucent skirts would blend twice along tile edges.
 const waterV = /* glsl */ `attribute vec3 o,ax,ay; varying vec3 vN,vP; ${COMMON}
 void main(){ vec3 n=normalize(o+ax*position.x+ay*position.y); vN=n; vP=n*(1.00025+ring(n)*.0034*min(1.,uAlt)-position.z*.00002*smoothstep(.008,.04,uAlt)); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
-const waterF = /* glsl */ `varying vec3 vN,vP; ${COMMON} ${SEAM}
+const waterF = /* glsl */ `varying vec3 vN,vP; ${COMMON} ${SEAM} ${BASIN}
 vec3 waves(vec3 p,float f,float t){ return slope(p*f+t)*.9; }
 void main(){
   vec3 N=normalize(vN),V=normalize(uCam-vP); vec2 uv=uvPix(N); float sd=texture2D(uCoast,uv).r-.502; vec2 q=inPatch(uv); float pk=patchK(q); if(pk>0.) sd=mix(sd,plane(q,3.)-.502,pk);
+  sd=localCoast(N,sd);
   float aa=max(fwidth(sd)*.7,.004), wet=1.-smoothstep(-aa,aa,sd); if(wet<.01) discard;
   float d=length(uCam-vP), near=1.-smoothstep(.015,.35,d), mid=1.-smoothstep(.2,1.4,d); vec3 w=vec3(0.);
   // In the chase camera the simulation covers hundreds of wave crests
@@ -89,7 +91,7 @@ export class Planet {
   private base = ''; private gl!: WebGLRenderer; private patchId = ''; private loading = ''; private patchTex = new Map<string, [Texture, Texture]>(); private wave = 0; private clouds: Mesh; cloudOn = 1; private lines!: LineSegments; private closeUps = true;
   constructor(hi: boolean) {
     this.lut = new DataTexture(new Uint8Array(256 * 3 * 4), 256, 3, RGBAFormat); this.lut.minFilter = this.lut.magFilter = NearestFilter; const v = (value: unknown) => ({ value });
-    this.u = { uColour: v(null), uCoast: v(null), uSurf: v(null), uNight: v(null), uIds: v(null), uLut: v(this.lut), uRelief: v(null), uClouds: v(null), uPatchC: v(null), uPatchF: v(null), uSun: v(new Vector3(1, 0, 0)), uDeck: v(new Vector3()), uDeckClouds: v(1), uCam: v(new Vector3()), uHover: v(255), uSel: v(255), uAlt: v(1), uTime: v(0), uEx: v(14), uPatchK: v(0), uCloudK: v(0), uCloudT: v(0), uTint: v(0.3), uIdRes: v([1, 1]), uPatch: v(new Vector4(0, 0, 1, 1)), uWave: v([0, 1, 2, 3].map(() => new Vector4(0, 1, 0, -1))) };
+    this.u = { uPort: v(new Vector4(0,0,0,0)), uShore: v(null), uShoreK: v(0), uQuay: v(new Vector4()), uColour: v(null), uCoast: v(null), uSurf: v(null), uNight: v(null), uIds: v(null), uLut: v(this.lut), uRelief: v(null), uClouds: v(null), uPatchC: v(null), uPatchF: v(null), uSun: v(new Vector3(1, 0, 0)), uDeck: v(new Vector3()), uDeckClouds: v(1), uCam: v(new Vector3()), uHover: v(255), uSel: v(255), uAlt: v(1), uTime: v(0), uEx: v(14), uPatchK: v(0), uCloudK: v(0), uCloudT: v(0), uTint: v(0.3), uIdRes: v([1, 1]), uPatch: v(new Vector4(0, 0, 1, 1)), uWave: v([0, 1, 2, 3].map(() => new Vector4(0, 1, 0, -1))) };
     this.tiles = new Tiles(hi ? 40 : 28, hi ? 2.0 : 1.4, hi ? 8 : 7);
     const land = new Mesh(this.tiles.g, new ShaderMaterial({ vertexShader: terrainV, fragmentShader: terrainF, uniforms: this.u, side: DoubleSide })), sea = new Mesh(this.tiles.g, new ShaderMaterial({ vertexShader: waterV, fragmentShader: waterF, uniforms: this.u, transparent: true, premultipliedAlpha: true, depthWrite: true }));
     land.frustumCulled = sea.frustumCulled = false; sea.renderOrder = 1; this.group.add(land, sea);
