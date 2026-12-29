@@ -45,6 +45,18 @@ function branch(day: number) {
 }
 function catchUp(day: number) { while (eng!.time < day - 1e-6) { eng!.advance(Math.min(day - eng!.time, Math.floor(eng!.time + 1e-9) + 1 - eng!.time)); const k = netKey(), net = Math.abs(k - edgeSum) > 1e-6; edgeSum = k; flush(net); } }
 const netKey = () => { let s = 0; const l = eng!.freight.passMt; for (let i = 0; i < l.length; i++) s += l[i] * (i + 1.37); return s; };
+let timer: ReturnType<typeof setTimeout> | undefined;
+function setRate(next: number) {
+  const wasRunning = speed > 0;
+  speed = next;
+  if (speed > 0 && !wasRunning) {
+    last = performance.now();
+    timer = setTimeout(loop, 33);
+  } else if (speed === 0 && wasRunning) {
+    clearTimeout(timer);
+    if (eng) post({ type: 'clock', day: eng.time, rate: 0 });
+  }
+}
 function loop() {
   const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;
   if (eng && speed > 0) {
@@ -53,14 +65,14 @@ function loop() {
     catchUp(eng.time + dt * speed);
     post({ type: 'clock', day: eng.time, rate: speed });
   }
-  setTimeout(loop, 33);
+  timer = setTimeout(loop, 33);
 }
 self.onmessage = async (ev: MessageEvent<ToWorker>) => {
   const m = ev.data;
   try {
-    if (m.type === 'init') { ships = m.ships; world = await fetchWorld(m.base); start(); edgeSum = netKey(); last = performance.now(); loop(); return; }
+    if (m.type === 'init') { ships = m.ships; world = await fetchWorld(m.base); start(); edgeSum = netKey(); return; }
     if (!eng) return;
-    if (m.type === 'speed') speed = m.daysPerSecond;
+    if (m.type === 'speed') setRate(m.daysPerSecond);
     else if (m.type === 'add') act((g) => m.events.forEach((e) => g.add(e)));
     else if (m.type === 'edit') act((g) => g.edit(m.id, { ...(m.severity != null && { severity: m.severity }), ...(m.duration !== undefined && { duration: m.duration }) }));
     else if (m.type === 'remove') act((g) => g.remove(m.id));

@@ -48,8 +48,14 @@ export class Globe {
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize(); this.makeLabels();
   }
   async load(base: string) { await Promise.all([this.solids.load(base), this.ports.load(base), this.planet.load(base, this.hi && this.gl.capabilities.maxTextureSize >= 8192, this.gl, (iso) => this.w.areaOf[iso] ?? this.w.R - 1, (l) => { this.countries = l; this.landLabels(); })]); }
-  start() { this.last = performance.now(); const f = () => { this.raf = requestAnimationFrame(f); this.frame(); }; f(); }
-  dispose() { cancelAnimationFrame(this.raf); this.gl.dispose(); }
+  start() {
+    if (this.raf || document.hidden) return;
+    this.last = performance.now();
+    const f = () => { this.raf = requestAnimationFrame(f); this.frame(); };
+    f();
+  }
+  suspend() { cancelAnimationFrame(this.raf); this.raf = 0; }
+  dispose() { this.suspend(); this.gl.dispose(); }
   private desiredInset = this.inset;
   setInset(l: number, r: number, t: number, b: number) {
     this.desiredInset = { l, r, t, b };

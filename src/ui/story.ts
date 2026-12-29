@@ -1,7 +1,7 @@
 import type { View } from '../globe/controller';
 import { fmt } from './charts';
 import { closePassage } from './scenarios';
-import { addEvents, getGlobe, leave, onStop, removeEvent, reset, ride, select, setLayer, setSpeed, skip, useAtlas } from './store';
+import { addEvents, getGlobe, leave, onStop, removeEvent, reset, ride, select, setLayer, setSpeed, skip, useAtlas, viewTime } from './store';
 
 const S = () => useAtlas.getState(), lane = () => S().lanes.find((l) => l.name === 'Shanghai to Rotterdam')!;
 interface Beat { text: () => string; view?: Partial<View>; go?: () => void; hold: number; fly?: number; spin?: number }
@@ -21,8 +21,8 @@ const BEATS: Beat[] = [
 export async function playStory() {
   let gone = false; const g = getGlobe(); if (!g) return; const stop = () => { if (gone) return; gone = true; onStop(null); g.ctl.spin = 0; if (S().riding) leave(); useAtlas.setState({ caption: null }); }; useAtlas.setState({ tray: false, drawer: false, tool: null }); select(null); reset(); onStop(stop); await wait(900);
   for (let i = 0; i < BEATS.length && !gone; i++) {
-    const b = BEATS[i]; b.go?.(); if (b.view) g.ctl.fly(b.view, b.fly); await wait(b.go ? 700 : 100); if (gone) return; const t0 = performance.now(); let last = '';
-    while (performance.now() - t0 < b.hold * 1000 && !gone) { const text = b.text(); if (text !== last) { last = text; useAtlas.setState({ caption: { text, i, n: BEATS.length } }); } if (b.spin && performance.now() - t0 > (b.view ? (b.fly ?? 2) * 1000 : 0)) g.ctl.spin = b.spin; await wait(500); } g.ctl.spin = 0;
+    const b = BEATS[i]; b.go?.(); if (b.view) g.ctl.fly(b.view, b.fly); await wait(b.go ? 700 : 100); if (gone) return; const t0 = viewTime(); let last = '';
+    while (viewTime() - t0 < b.hold * 1000 && !gone) { const text = b.text(); if (text !== last) { last = text; useAtlas.setState({ caption: { text, i, n: BEATS.length } }); } if (b.spin && viewTime() - t0 > (b.view ? (b.fly ?? 2) * 1000 : 0)) g.ctl.spin = b.spin; await wait(500); } g.ctl.spin = 0;
   }
   stop();
 }

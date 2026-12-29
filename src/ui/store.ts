@@ -24,6 +24,26 @@ export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading
 const set = useAtlas.setState, get = useAtlas.getState;
 let worker: Worker | null = null; let globe: Globe | null = null;
 const send = (m: ToWorker) => worker?.postMessage(m);
+// A hidden tab suspends the experiment and the camera together. Keep the
+// user's play/pause choice, including the much slower rate while on board.
+let hiddenAt: number | null = null, hiddenTime = 0;
+export const viewTime = () => (hiddenAt ?? performance.now()) - hiddenTime;
+function syncSpeed() {
+  const s = get(), rate = s.playing && hiddenAt == null ? s.speed : 0;
+  send({ type: 'speed', daysPerSecond: rate });
+  if (!rate && globe && s.review == null) globe.clock(globe.day, 0);
+}
+function visibility() {
+  if (document.hidden) {
+    hiddenAt ??= performance.now();
+    globe?.suspend();
+  } else if (hiddenAt != null) {
+    hiddenTime += performance.now() - hiddenAt;
+    hiddenAt = null;
+    if (globeReady) globe?.start();
+  }
+  if (globeReady) syncSpeed();
+}
 // Skipping and branching emit intermediate daily snapshots. Only the final
 // acknowledgement for each queued action releases the timeline.
 let pending = 0;
@@ -61,6 +81,8 @@ export function visibleNews({ news, review }: { news: NewsItem[]; review: number
 }
 
 export async function boot(canvas: HTMLCanvasElement, labels: HTMLElement) {
+  document.addEventListener('visibilitychange', visibility);
+  visibility();
   const base = new URL(import.meta.env.BASE_URL, document.baseURI).href, q = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const small = Math.min(innerWidth, innerHeight) < 600 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 4, low = q.get('q') === 'low' || (small && q.get('q') !== 'high');
   try {
@@ -80,19 +102,21 @@ function tryStart() {
   const firstVisit = get().status !== 'ready';
   if (get().review != null) globe.replay(null);
   globe.setBase(m.edge0); globe.setEdges(m.edge, true); globe.ships.clear(); globe.setVoyages(m.voyages, -1e9); globe.day = 0; globe.clock(m.snapshot.day, 0); const span = globe.paint(get().layer, m.snapshot); snaps = [m.snapshot]; nets = [{ day: 0, edge: m.edge, lanes: m.lanes }];
-  set({ status: 'ready', span, snap: m.snapshot, lanes: m.lanes, pass0: m.pass0, perMarker: m.perMarker, ...blank, history: [sample(m.snapshot)], busy: pending > 0 }); send({ type: 'speed', daysPerSecond: get().playing ? get().speed : 0 }); if (firstVisit && !globe.ctl.calm) opening();
+  set({ status: 'ready', span, snap: m.snapshot, lanes: m.lanes, pass0: m.pass0, perMarker: m.perMarker, ...blank, history: [sample(m.snapshot)], busy: pending > 0 });
+  syncSpeed();
+  if (firstVisit && !globe.ctl.calm) opening();
 }
 const HOME = { lon: 52, lat: 14, dist: 3.7, tilt: 0.1 };
 /** Opening shot: from the night side out to the whole globe while the sun comes up. Any input ends it. */
 function opening() {
-  const g = globe!, t0 = performance.now(), quiet = () => { removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true); removeEventListener('wheel', stop, true); clearInterval(timer); g.sun = get().sun; set({ intro: false }); setTimeout(() => { g.ctl.drift = !get().sel && !get().caption && !get().suez && g.ctl.idle > 3; }, 3000); };
-  const stop = (e: Event) => { if (e.type === 'pointerdown') e.stopPropagation(); quiet(); g.ctl.fly(HOME, 1.4); }, timer = setInterval(() => { const t = (performance.now() - t0) / 7600; if (t >= 1) return quiet(); g.sun = 0.13 + (get().sun - 0.13) * Math.max(0, Math.min(1, (t - 0.12) / 0.6)) ** 1.6; }, 40);
+  const g = globe!, t0 = viewTime(), quiet = () => { removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true); removeEventListener('wheel', stop, true); clearInterval(timer); g.sun = get().sun; set({ intro: false }); setTimeout(() => { g.ctl.drift = !get().sel && !get().caption && !get().suez && g.ctl.idle > 3; }, 3000); };
+  const stop = (e: Event) => { if (e.type === 'pointerdown') e.stopPropagation(); quiet(); g.ctl.fly(HOME, 1.4); }, timer = setInterval(() => { const t = (viewTime() - t0) / 7600; if (t >= 1) return quiet(); g.sun = 0.13 + (get().sun - 0.13) * Math.max(0, Math.min(1, (t - 0.12) / 0.6)) ** 1.6; }, 40);
   g.sun = 0.13; Object.assign(g.ctl.cur, { lon: 113, lat: 14, dist: 1.42, tilt: 0.98, heading: 24 }); g.ctl.fly(HOME, 7.4); set({ intro: true }); addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true); addEventListener('wheel', stop, { capture: true, passive: true });
 }
 function receive(m: FromWorker) {
   switch (m.type) {
     case 'ready': first = m; tryStart(); break;
-    case 'clock': globe?.clock(m.day, get().playing ? m.rate : 0); break;
+    case 'clock': globe?.clock(m.day, get().playing && hiddenAt == null ? m.rate : 0); break;
     case 'voyages': {
       const { riding, sel, world, caption } = get();
       const ship = riding && sel?.kind === 'ship' ? globe?.ships.tracks[sel.id]?.v : null;
@@ -145,8 +169,8 @@ function receive(m: FromWorker) {
   }
 }
 // --- actions
-export function setPlaying(playing: boolean) { if (playing && get().review != null) live(); set({ playing }); send({ type: 'speed', daysPerSecond: playing ? get().speed : 0 }); if (!playing && globe) globe.clock(globe.day, 0); }
-export function setSpeed(speed: number) { if (get().review != null) live(); set({ speed, playing: true }); send({ type: 'speed', daysPerSecond: speed }); }
+export function setPlaying(playing: boolean) { if (playing && get().review != null) live(); set({ playing }); syncSpeed(); }
+export function setSpeed(speed: number) { if (get().review != null) live(); set({ speed, playing: true }); syncSpeed(); }
 /** Looks at an earlier day. The simulation waits; ships, colours and figures are the recorded ones. */
 export function lookBack(day: number) {
   const last = snaps[snaps.length - 1];
@@ -232,7 +256,7 @@ export function leave() {
   if (!get().riding) return;
   globe?.ride(null);
   set({ riding: false, rideDetour: null, speed: before });
-  send({ type: 'speed', daysPerSecond: get().playing ? before : 0 });
+  syncSpeed();
 }
 export const look = { sound: (sound: boolean) => { set({ sound }); setSound(sound); }, clouds: (clouds: boolean) => { set({ clouds }); if (globe) globe.planet.cloudOn = clouds ? 1 : 0; }, sun: (sun: number) => { set({ sun }); if (globe) globe.sun = sun; } };
 /** places worth a visit, each with the light that suits it */
