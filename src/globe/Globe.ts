@@ -116,9 +116,29 @@ export class Globe {
   }
   /** draws the course of the selected ship */
   private drawRoute() { const T = this.selShip >= 0 ? this.ships.tracks[this.selShip] : null; if (!T || T === this.routeOf) return; this.routeOf = T; const ll = (i: number): [number, number] => [(Math.atan2(T.xyz[3 * i], T.xyz[3 * i + 2]) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, T.xyz[3 * i + 1]))) * 180) / Math.PI]; const l = []; for (let i = 1; i < T.cum.length; i++) l.push({ a: ll(i - 1), b: ll(i), width: 2.4, kind: 0 as const, blocked: T.v.status === 2 ? 1 : 0, lift: 0 }); this.route.set(l.slice(0, 72), (lo, la) => toXYZ(lo, la, [0, 0, 0]) as number[]); }
+  // Keep the low light just off the bow when boarding. Looking around then
+  // leaves the sun in place, and the same sunlight slider still sets its height.
+  private deckLight = new Vector3();
   ride(id: number | null) {
-    if (id == null) { this.ctl.board(null); return; } const p = new Vector3(), d = new Vector3();
-    this.ctl.board(() => { const T = this.ships.tracks[id]; if (!T || T.cum.length < 2) return null; p.fromArray(this.ships.pos, 3 * id).multiplyScalar(1.0004); const h = new Vector3().fromArray(this.ships.dir, 3 * id); if (d.lengthSq() < 0.5) d.copy(h); else { d.lerp(h, 0.06); d.addScaledVector(p, -d.dot(p) / p.lengthSq()).normalize(); if (d.lengthSq() < 0.5) d.copy(h); } return { p, d }; });
+    if (id == null) { this.ctl.board(null); return; }
+    const p = new Vector3(), d = new Vector3(), h = new Vector3();
+    this.ctl.board(() => {
+      const t = this.ships.tracks[id];
+      if (!t || t.cum.length < 2) return null;
+      p.fromArray(this.ships.pos, 3 * id).setLength(1.00027);
+      h.fromArray(this.ships.dir, 3 * id);
+      if (d.lengthSq() < 0.5) {
+        d.copy(h);
+        const angle = -this.ctl.ride!.yaw - Math.min(.25, this.cam.aspect * .16);
+        this.deckLight.crossVectors(d, p).normalize().multiplyScalar(Math.sin(angle)).addScaledVector(d, Math.cos(angle));
+      } else {
+        d.lerp(h, 0.06);
+        d.addScaledVector(p, -d.dot(p) / p.lengthSq()).normalize();
+        if (d.lengthSq() < 0.5) d.copy(h);
+      }
+      this.planet.u.uDeck.value.copy(p).normalize();
+      return { p, d };
+    });
   }
   shock(lon: number, lat: number) { if (!this.ctl.calm) this.planet.shock(lon, lat); }
   /** screen position of a place, or null when it is behind the globe */
@@ -190,9 +210,19 @@ export class Globe {
       if (raw < 0.0175 && ++this.fast > 600 && this.dpr < ceiling) { this.dpr = Math.min(ceiling, this.dpr * 1.12); this.fast = 0; this.resize(); }
     }
     if (this.rate > 0) { this.day += this.rate * dt; this.target += this.rate * dt; const e = this.target - this.day; this.day += e * Math.min(1, dt * 3); }
-    const S = this.ships, ride = !!this.ctl.ride; S.update(this.day, now / 1000); this.ctl.update(Math.min(0.25, raw)); this.camPos.copy(this.cam.position); this.cam.updateMatrixWorld(); const alt = this.cam.position.length() - 1, u = this.planet.u;
+    const S = this.ships, ride = !!this.ctl.ride; S.aboard = ride; S.update(this.day, now / 1000); this.ctl.update(Math.min(0.25, raw)); this.camPos.copy(this.cam.position); this.cam.updateMatrixWorld(); const alt = this.cam.position.length() - 1, u = this.planet.u;
     // the sun hangs off to one side, so relief always throws shade and the night side stays in view
-    const s = toXYZ(this.ctl.cur.lon - (ride ? 60 : 52) + (this.sun - 0.5) * 240, 16, [0, 0, 0]); this.sunTo.set(s[0], s[1], s[2]); (u.uSun.value as Vector3).lerp(this.sunTo, Math.min(1, dt * 3)).normalize();
+    const light = (this.sun - 0.5) * 240, deck: Vector3 = u.uDeck.value;
+    if (this.ctl.ride) {
+      const angle = (4 + light) * Math.PI / 180;
+      this.sunTo.copy(this.deckLight).addScaledVector(deck, -this.deckLight.dot(deck))
+        .normalize().multiplyScalar(Math.cos(angle)).addScaledVector(deck, Math.sin(angle));
+    } else {
+      deck.set(0, 0, 0);
+      const s = toXYZ(this.ctl.cur.lon - 52 + light, 16, [0, 0, 0]);
+      this.sunTo.set(s[0], s[1], s[2]);
+    }
+    (u.uSun.value as Vector3).lerp(this.sunTo, Math.min(1, dt * (ride ? 6 : 3))).normalize();
     this.leaning += ((ride ? 1 : Math.max(0, Math.min(1, (0.62 - alt) / 0.22))) - this.leaning) * Math.min(1, dt * 5); S.model = this.leaning; const px = (2 * Math.tan((this.cam.fov * Math.PI) / 360)) / this.canvas.clientHeight; S.len = Math.max(0.0011, alt * px * (alt > 0.12 ? 24 : 24 + (0.12 - alt) * 160)); if (ride) S.len = Math.min(S.len, 0.0024);
     this.planet.update(dt, this.cam, this.ctl.cur.lon, this.ctl.cur.lat, alt); this.heavens.update(alt); S.mat.uniforms.uT.value = (now / 1000) % 2000; this.ports.update(dt, this.camPos, alt, S.len); this.marks.update(dt); this.lanes.update(dt, alt); this.arcs.update(dt, now / 1000); this.policy.update(dt, now / 1000); this.drawRoute(); this.route.update(dt, now / 1000); this.route.mesh.visible = !ride; this.lanes.mesh.visible = !ride;
     if (this.courses.mesh.visible) this.courses.update(dt, this.ctl.calm);

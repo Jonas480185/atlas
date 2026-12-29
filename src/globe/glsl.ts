@@ -2,7 +2,7 @@
 export const COMMON = /* glsl */ `
 precision highp float; precision highp int;
 uniform sampler2D uColour,uCoast,uSurf,uNight,uIds,uLut,uRelief,uClouds,uPatchC,uPatchF;
-uniform vec3 uSun,uCam; uniform float uHover,uSel,uAlt,uTime,uEx,uPatchK,uCloudK,uCloudT,uTint; uniform vec2 uIdRes; uniform vec4 uPatch; uniform vec4 uWave[4];
+uniform vec3 uSun,uCam,uDeck; uniform float uHover,uSel,uAlt,uTime,uEx,uPatchK,uCloudK,uCloudT,uTint; uniform vec2 uIdRes; uniform vec4 uPatch; uniform vec4 uWave[4];
 const float PI=3.14159265;
 vec3 srgb(vec3 c){ return pow(c,vec3(2.2)); }
 float sq(float x){ return x*x; }

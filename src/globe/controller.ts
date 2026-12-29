@@ -42,7 +42,7 @@ export class Controller {
     this.to.lon -= (x * k) / Math.max(0.25, Math.cos(this.to.lat * D)); this.to.lat = clamp(this.to.lat + y * k, -78, 80);
   }
   zoom(f: number, x?: number, y?: number) {
-    if (this.ride) { this.ride.r = clamp(this.ride.r * f, 0.0022, 0.06); return; } const d = clamp(1 + (this.to.dist - 1) * f, 1.0045, 6.5), g = x != null && y != null && d < 3 ? this.ground(x, y) : null;
+    if (this.ride) { this.ride.r = clamp(this.ride.r * f, 0.00135, 0.06); return; } const d = clamp(1 + (this.to.dist - 1) * f, 1.0045, 6.5), g = x != null && y != null && d < 3 ? this.ground(x, y) : null;
     if (g) { const k = clamp(1 - (d - 1) / (this.to.dist - 1), -0.35, 0.35), dl = ((((g[0] - this.cur.lon) % 360) + 540) % 360) - 180; if (Math.abs(dl) < 60) { this.to.lon += dl * k; this.to.lat = clamp(this.to.lat + (g[1] - this.cur.lat) * k, -78, 80); } }
     this.to.dist = d; this.to.tilt = this.own ? Math.min(this.to.tilt, this.maxTilt()) : this.lean(d); if (d > 3) { this.own = false; this.to.heading = Math.round(this.to.heading / 360) * 360; }
   }
@@ -54,7 +54,7 @@ export class Controller {
   /** follow a moving ship; null steps off and keeps the place */
   board(at: Ride['at'] | null) {
     if (!at) { if (this.ride) { const s = this.ride.at(); if (s) { const p = s.p; this.cur = { lon: Math.atan2(p.x, p.z) / D, lat: Math.asin(clamp(p.y / p.length(), -1, 1)) / D, dist: 1.05, tilt: 0.9, heading: 0 }; this.to = { ...this.cur, dist: 1.16 }; this.own = false; this.to.tilt = this.lean(1.16); } } this.ride = null; return; }
-    this.from.copy(this.cam.position); this.flight = null; this.ride = { at, yaw: 0.97, pitch: 0.175, r: this.cam.aspect < 0.85 ? 0.0032 : 0.0026, t: this.calm ? 1 : 0 };
+    this.from.copy(this.cam.position); this.flight = null; this.ride = { at, yaw: -1.02, pitch: 0.157, r: this.cam.aspect < 0.85 ? 0.0032 : 0.00235, t: this.calm ? 1 : 0 };
   }
   update(dt: number) {
     this.idle += dt; if (this.ride && this.chase(dt)) return;
@@ -72,7 +72,7 @@ export class Controller {
   private chase(dt: number) {
     const r = this.ride!, s = r.at(); if (!s) { this.board(null); return false; } r.t = Math.min(1, r.t + dt / 2.6); const e = ease(r.t), n = this.g.copy(s.p).normalize(), side = this.n.crossVectors(s.d, n), back = this.u.copy(s.d).multiplyScalar(-Math.cos(r.yaw)).addScaledVector(side, Math.sin(r.yaw));
     const want = back.multiplyScalar(Math.cos(r.pitch)).addScaledVector(n, Math.sin(r.pitch)).multiplyScalar(r.r).add(s.p); const pos = want.clone(); if (e < 1) { const l = Math.exp(Math.log(this.from.length() - 1) * (1 - e) + Math.log(want.length() - 1) * e); pos.copy(this.from).normalize().lerp(this.k.copy(want).normalize(), Math.min(1, e * 1.25)).setLength(1 + l); }
-    if (pos.length() < 1.0008) pos.setLength(1.0008); this.cam.position.copy(pos); this.cam.up.copy(this.upv.copy(this.cam.up).lerp(n, Math.min(1, e + dt * 4)).normalize()); this.look.copy(s.p).addScaledVector(n, r.r * 0.06); this.cam.lookAt(this.look);
+    if (pos.length() < 1.00046) pos.setLength(1.00046); this.cam.position.copy(pos); this.cam.up.copy(this.upv.copy(this.cam.up).lerp(n, Math.min(1, e + dt * 4)).normalize()); this.look.copy(s.p).addScaledVector(n, r.r * 0.06); this.cam.lookAt(this.look);
     this.cur.lon = Math.atan2(n.x, n.z) / D; this.cur.lat = Math.asin(clamp(n.y, -1, 1)) / D; this.cur.dist = pos.length(); this.lens(); return true;
   }
   private lens() { const h = this.cam.position.length() - 1; this.cam.near = clamp(h * 0.25, 0.0002, 0.5); this.cam.far = 16; this.cam.updateProjectionMatrix(); }

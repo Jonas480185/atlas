@@ -16,10 +16,23 @@ export class Heavens {
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('q', new BufferAttribute(new Float32Array(q), 3)); g.setIndex(ix);
     this.aurora = add(g, new ShaderMaterial({ side: DoubleSide, transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: u, vertexShader: `attribute vec3 q; varying vec3 vQ; varying float vN; uniform vec3 uSun; uniform float uTime; void main(){ vQ=q; vN=1.-smoothstep(-.22,.05,dot(position,uSun)); vec3 p=position*(1.014+q.y*(.040+.014*sin(q.x*7.+uTime*.2+q.z))); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: /* glsl */ `varying vec3 vQ; varying float vN; ${COMMON} void main(){ if(vN<.01) discard; float a=vQ.x, ray=noise(vec3(a*70.,uTime*.35,vQ.z*7.))*.6+noise(vec3(a*190.,uTime*.6,vQ.z))*.4, veil=smoothstep(.25,.75,noise(vec3(a*4.+uTime*.03,uTime*.05,vQ.z*3.))); float h=vQ.y, up=smoothstep(0.,.07,h)*exp(-h*3.2)*(1.-smoothstep(.75,1.,h)); vec3 c=mix(vec3(.10,1.,.48),vec3(.62,.16,.85),smoothstep(.12,.7,h)); gl_FragColor=vec4(c*up*ray*ray*veil*vN*1.5*smoothstep(.05,.3,uAlt),1.); }` }), 8);
     // the sky as seen from the deck
-    this.sky = add(new SphereGeometry(1.0075, 256, 128), new ShaderMaterial({ side: BackSide, transparent: true, depthWrite: false, uniforms: u, vertexShader: pass, fragmentShader: /* glsl */ `varying vec3 vP; ${COMMON} float fbm(vec3 p){ return noise(p)*.5+noise(p*2.1+3.)*.26+noise(p*4.4+7.)*.14+noise(p*9.1)*.07+noise(p*19.)*.03; }
+    this.sky = add(new SphereGeometry(1.0075, 256, 128), new ShaderMaterial({ side: BackSide, transparent: true, depthWrite: false, uniforms: u, vertexShader: pass, fragmentShader: /* glsl */ `varying vec3 vP; ${COMMON} uniform float uDeckClouds; float fbm(vec3 p){ return noise(p)*.5+noise(p*2.1+3.)*.26+noise(p*4.4+7.)*.14+noise(p*9.1)*.07+noise(p*19.)*.03; }
       void main(){ vec3 N=normalize(vP), r=normalize(vP-uCam), U=normalize(uCam); float d=length(vP-uCam), s=dot(U,uSun), day=smoothstep(-.12,.2,s), low=1.-smoothstep(.05,.45,s), mu=max(dot(r,uSun),0.), el=max(dot(r,U),0.);
-        vec3 zen=mix(vec3(.10,.27,.60),vec3(.10,.20,.42),low), hor=mix(vec3(.52,.70,.86),vec3(1.05,.62,.36),low*(.35+.65*pow(mu,2.))); vec3 c=mix(hor,zen,pow(el,.42))*day+vec3(.004,.008,.018); c+=mix(vec3(1.,.88,.66),vec3(1.,.55,.24),low)*(pow(mu,14.)*.30+pow(mu,160.)*.7)*day; float disc=smoothstep(.99965,.99985,dot(r,uSun));
-        vec3 q=N*340.+vec3(uTime*.018,0.,uTime*.011); float f=fbm(q), k=smoothstep(.47,.68,f); float lit=clamp((f-fbm(q+uSun*.55))*5.+.55,0.,1.); vec3 cl=mix(mix(vec3(.46,.52,.62),vec3(.50,.38,.42),low),mix(vec3(1.25),vec3(1.45,.95,.62),low),lit)*day+vec3(.01,.014,.024); cl+=vec3(1.,.72,.42)*pow(mu,10.)*(1.-k)*.9*day; float haze=exp(-d*13.); c=mix(c,mix(hor*day,cl,haze),k*mix(.25,1.,haze)*smoothstep(0.,.02,el)); c+=vec3(9.,6.8,4.2)*disc*(1.-k)*day;
+        float glow=pow(mu,8.);
+        vec3 zen=mix(vec3(.045,.17,.42),vec3(.025,.073,.19),low);
+        vec3 hor=mix(vec3(.42,.64,.84),vec3(1.,.32,.08),low*(.42+.58*glow));
+        vec3 c=mix(hor,zen,smoothstep(.0,.30,el)*.88)*day+vec3(.002,.006,.02);
+        vec3 warm=mix(vec3(1.,.88,.66),vec3(1.,.48,.13),low);
+        c+=warm*(glow*.13+pow(mu,72.)*.6+pow(mu,600.)*1.35)*day;
+        float disc=smoothstep(.99987,.99993,dot(r,uSun));
+        vec3 q=(N-uDeck)*225.+vec3(uTime*.018,0.,uTime*.011);
+        float f=fbm(q), k=smoothstep(.43,.64,f)*uDeckClouds;
+        float lit=clamp((f-fbm(q+uSun*.38))*5.+.43,0.,1.);
+        vec3 cl=mix(mix(vec3(.21,.30,.41),vec3(.042,.063,.12),low),mix(vec3(1.25),vec3(.69,.31,.14),low),lit)*day+vec3(.005,.009,.021);
+        cl+=warm*glow*(1.-k)*.72*day;
+        float haze=exp(-d*5.);
+        c=mix(c,mix(hor*day,cl,haze),k*mix(.36,1.,haze)*smoothstep(0.,.04,el));
+        c+=vec3(9.,6.8,4.2)*disc*(1.-k*.78)*day;
         gl_FragColor=vec4(c,1.-smoothstep(.0032,.0062,uAlt)); }` }), 7.5 as number);
   }
   update(alt: number) { this.sky.visible = alt < 0.0062; this.aurora.visible = alt > 0.06; }
