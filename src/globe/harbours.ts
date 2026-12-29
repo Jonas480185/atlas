@@ -13,18 +13,22 @@ const CAP = [16000, 700, 500];
 
 const place = /* glsl */ `${BASIN}
 attribute vec3 c,e; attribute vec4 l,s,col; attribute float seed; uniform float uLen,uRise; varying vec3 vN,vO,vS; varying vec4 vC; varying float vK,vR,vF,vY;
-// Only the trolley, two cables and spreader move. Use the same positions
-// for the lit model and its projected shadow. Each gantry has its own phase.
+// s.w is set only for a container ship actually berthed beneath the
+// gantry. The shadow, load, trolley and cables share one hoist cycle.
 uniform float uCraneMotion;
 vec3 part() {
   vec3 p=position;
   if(l.w>6.5 && col.a>.1 && col.a<.4) {
-    float t=fract(uTime*uCraneMotion*.075+l.x*2.7);
-    float across=smoothstep(.12,.42,t)-smoothstep(.6,.9,t);
-    p.z+=mix(.208,-.04,across);
-    float clear_=smoothstep(.01,.12,t)-smoothstep(.90,1.,t);
-    float down=smoothstep(.42,.49,t)-smoothstep(.52,.60,t);
-    if(p.y<.15) p.y+=.076*clear_-.020*down;
+    float t=fract(uTime*uCraneMotion*.105+l.x*.81);
+    float across=smoothstep(.15,.43,t)-smoothstep(.64,.94,t);
+    float lift=smoothstep(.025,.16,t)-smoothstep(.94,1.,t);
+    float drop=smoothstep(.43,.515,t)-smoothstep(.545,.64,t);
+    float z=mix(-.065,.184,across);
+    float y=.025+.050*lift-.139*drop;
+    p.z+=mix(.169,z,s.w);
+    if(p.y<.15) p.y+=mix(.076,y,s.w);
+    // Release the load at the quay. The empty spreader returns over water.
+    if(col.a>.3 && (s.w<.5 || t>.53 || t<.02)) p=vec3(0.);
   }
   return p*s.xyz;
 }
@@ -35,6 +39,21 @@ export class Harbours {
   group = new Group(); readonly u: Record<string, IUniform>; private sites: Site[] = []; private g: InstancedBufferGeometry[] = []; private at: Record<string, InstancedBufferAttribute>[] = []; private shown = ''; private clock = 0;
   private shores: Shorelines;
   private base = '';
+  private cranes: { port: number; slot: number }[] = [];
+  private closed = new Set<number>();
+  closures(ports: number[]) { this.closed = new Set(ports); }
+  /** Change a single instance attribute when a ship moors or departs. */
+  operate(berths: Map<number, number>) {
+    if (!this.group.visible) return;
+    const attr = this.at[2].s;
+    let dirty = false;
+    for (let i = 0; i < this.cranes.length; i++) {
+      const { port, slot } = this.cranes[i];
+      const running = !this.closed.has(port) && ((berths.get(port) ?? 0) & (1 << slot)) ? 1 : 0;
+      if (attr.getW(i) !== running) { attr.setW(i, running); dirty = true; }
+    }
+    if (dirty) attr.needsUpdate = true;
+  }
   constructor(readonly w: World, shared: Record<string, IUniform>, readonly detail: number, calm: boolean) {
     this.shores = new Shorelines(w.gateways.length);
     shared.uShore.value = this.shores.texture;
@@ -48,12 +67,12 @@ export class Harbours {
         else if(vK<1.5){ vec3 z=vec3(.052,.0165,.021); vec3 id=floor(vO/z), f=fract(vO/z); if(top>.5) id.y=9.; else if(abs(vS.x)>.5) id.x=0.; c=paint(hash(id+vR*91.)); float seam=min(min(top>.5||abs(vS.z)>.5?min(f.x,1.-f.x)*2.4:1.,top>.5||abs(vS.x)>.5?min(f.z,1.-f.z):1.),top>.5?1.:min(f.y,1.-f.y)); c*=mix(.42,1.,smoothstep(.0,.14,seam))*(top>.5?.95:.86+.14*sin(side*1500.)*(1.-smoothstep(.0004,.0016,fwidth(side)))); }
         else if(vK<2.5){ float k=fract(vR*7.3); vec3 wall=k<.24?vec3(.12,.18,.23):k<.60?vec3(.66,.62,.55):k<.84?vec3(.48,.50,.51):vec3(.52,.36,.27); vec2 g=vec2(side/.0072,vO.y/.0092), id=floor(g), f=fract(g); float px=max(fwidth(g.x),fwidth(g.y)), fine=1.-smoothstep(.35,.95,px); float win=smoothstep(.12,.2,f.x)*smoothstep(.88,.8,f.x)*smoothstep(.2,.3,f.y)*smoothstep(.86,.78,f.y); c=mix(wall,k<.24?vec3(.16,.27,.36):vec3(.07,.11,.15),mix(.30,win,fine)); float on=step(.52,hash(vec3(id,vR*57.+floor(abs(vS.x)*3.)))); glow=mix(vec3(1.,.70,.36),vec3(.80,.90,1.),step(.8,hash(vec3(id.yx,vR))))*mix(.07+.32*pow(hash(vec3(vR*31.,1.,4.)),2.),win*on,fine)*1.5; if(top>.5){ c=wall*.72+.05; glow=vec3(0.); } c*=.62+.38*smoothstep(0.,.05,vO.y); }
         else if(vK<3.5){ c=mix(vec3(.62,.64,.64),vec3(.20,.33,.42),step(.6,vR)); c*=.88+.12*sin(vO.x*420.)*(1.-smoothstep(.001,.005,fwidth(vO.x))); if(top<.5){ float d=fract(vO.x/.05); c=mix(c,vec3(.14),smoothstep(.2,.24,d)*smoothstep(.8,.76,d)*step(vO.y,.026)); } }
-        else if(vK<4.5){ c=vec3(.76,.77,.75)*(.93+.07*step(.5,vY)); c=mix(c,vec3(.52,.22,.12),step(.93,vY)*(1.-top)); }
+        else if(vK<4.5){ c=vec3(.45,.5,.5)*(.93+.07*step(.5,vY)); c=mix(c,vec3(.52,.22,.12),step(.93,vY)*(1.-top)); }
         else if(vK<5.5){ c=mix(vec3(.85),vec3(.72,.08,.06),step(.5,fract(vY*2.5+.1))); glow=vec3(1.,.86,.55)*step(.86,vY)*9.*pow(.5+.5*sin(uTime*1.7+vR*9.),12.); }
         else if(vK<6.5) c=vec3(.24,.23,.21)*(.7+.6*noise(vO*90.));
         float under=0.; if(vK<.5) under=1.-smoothstep(.108,.118,vO.y); else if(vK>5.5&&vK<6.5) under=1.-smoothstep(.080,.090,vO.y);
         if(vK<6.5) { c=mix(c,vec3(.03,.13,.17),under*.9); glow*=1.-under; }
-        if(vK>6.5) { c=vC.rgb; vec3 t=vR<.33?vec3(.62,.10,.06):vR<.66?vec3(.10,.28,.46):vec3(.78,.80,.80); c=mix(c,t,step(.5,vC.a)); glow=vec3(1.,.95,.8)*step(1.5,vC.a)*3.; }
+        if(vK>6.5) { c=vC.rgb; vec3 t=vR<.33?vec3(.62,.10,.06):vR<.66?vec3(.10,.28,.46):vec3(.40,.48,.52); c=mix(c,t,step(.5,vC.a)); glow=vec3(1.,.95,.8)*step(1.5,vC.a)*3.; }
         vec3 warm=mix(vec3(1.,.55,.30),vec3(1.,.96,.90),smoothstep(0.,.4,vF)); float d=max(dot(n,uSun),0.); vec3 o=c*(warm*d*1.55*day+vec3(.52,.60,.72)*.72*day*(.6+.4*n.y)+vec3(.05,.07,.11)*(vK>1.5&&vK<2.5?.45:1.)); vec3 V=normalize(uCam); if(vK>1.5&&vK<2.5&&fract(vR*7.3)<.24) o+=vec3(.30,.45,.62)*day*.22*(1.-top); o+=(glow+c*vec3(1.,.66,.34)*(vK<1.5||vK>2.5?.10:.03))*night; gl_FragColor=vec4(o,1.); }` });
     // shadows are the same shapes flattened along the sunlight; the stencil keeps overlaps from doubling up
     const shade = new ShaderMaterial({ side: DoubleSide, transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilZPass: ReplaceStencilOp, uniforms: this.u, vertexShader: /* glsl */ `${COMMON} ${place} varying float vA;
@@ -74,8 +93,31 @@ export class Harbours {
     ports.forEach(([lon, lat, sea], i) => { const n = this.w.gateways[i].calls; this.sites.push({ ...frame(lon, lat, sea), port: i, sea, pop: 0, berths: n > 60000 ? 4 : n > 15000 ? 3 : 2, parts: null }); });
     cities.forEach(([lon, lat, pop], i) => this.sites.push({ ...frame(lon, lat, (i * 47) % 90), port: -1, sea: 0, pop, berths: 0, parts: null }));
   }
+  /** A berth number is an order of assignment, starting at the centre. */
+  static offset(berths: number, slot: number) {
+    const middle = Math.floor(berths / 2);
+    const index = slot === 0 ? middle : slot <= middle ? slot - 1 : slot;
+    return (index - (berths - 1) / 2) * 1.12;
+  }
+  /** A close view tracks the first berth in the same frame used by the hull.
+   * Other angles look inland across the working yard and tank farm. */
+  frame(port: number, angle: 'berth' | 'yard' | 'tanks' | 'wide', portrait: boolean) {
+    const s = this.sites[port];
+    if (!s) return;
+    const width = s.berths * .56 + .15, x = angle === 'berth' ? Harbours.offset(s.berths, 0)
+      : angle === 'tanks' ? -.8 * width : angle === 'yard' ? .19 * width : 0;
+    const z = angle === 'berth' ? -.09 : angle === 'wide' ? .09 : .42;
+    const p = s.c.clone().addScaledVector(s.e, .0011*x)
+      .addScaledVector(new Vector3().crossVectors(s.c, s.e), .0011*z).normalize();
+    const [range, tilt, turn, lift] = angle === 'berth' ? [.0024,1.424,-27,.00038]
+      : angle === 'tanks' ? [.00225,.86,29,.00031]
+      : angle === 'yard' ? [.00335,.72,-22,.00031]
+      : [.0011*width*4.1,1.26,-34,.00036];
+    return { lon: Math.atan2(p.x,p.z)*180/Math.PI, lat: Math.asin(p.y)*180/Math.PI,
+      heading: (s.sea + turn) % 360 - 180, dist: 1 + range * (portrait ? 1.14 : 1), tilt, elevation: lift };
+  }
   /** position and heading of a ship alongside, or false if the port has no such berth */
-  berth(port: number, slot: number, len: number, p: Vector3, d: Vector3) { const s = this.sites[port]; if (!s || slot >= s.berths) return false; d.copy(s.e); p.copy(s.c).addScaledVector(s.e, (slot - (s.berths - 1) / 2) * 1.12 * len).addScaledVector(new Vector3().crossVectors(s.c, s.e), -0.095 * len).normalize(); return true; }
+  berth(port: number, slot: number, len: number, p: Vector3, d: Vector3) { const s = this.sites[port]; if (!s || slot >= s.berths) return false; d.copy(s.e); p.copy(s.c).addScaledVector(s.e, Harbours.offset(s.berths, slot) * len).addScaledVector(new Vector3().crossVectors(s.c, s.e), -.119 * len).normalize(); return true; }
   /** a camera position that looks across the water at the quay */
   view(port: number) { const s = this.sites[port]; return s && { lon: (Math.atan2(s.c.x, s.c.z) * 180) / Math.PI, lat: (Math.asin(s.c.y) * 180) / Math.PI, dist: 1.0105, tilt: 1.12, heading: ((s.sea + 145 + 540) % 360) - 180 }; }
   private build(s: Site): NonNullable<Site['parts']> {
@@ -83,7 +125,14 @@ export class Harbours {
     if (s.port >= 0) {
       const W = s.berths * 1.12 + 0.3, x0 = -W / 2, D = 0.92, g = this.w.gateways[s.port], wet = g.w[1] ?? 1, put = (x: number, z: number, w: number, h: number, d: number, k: number, y = 0) => box.push([x, z, y, w, h, d, k, r()]);
       put(0, D / 2 - 0.02, W, 0.14, D, QUAY, -0.118); const oil = wet > 0.2 ? 0.26 : 0.12, xo = x0 + W * oil;
-      for (let x = xo + 0.16; x < x0 + W - 0.1; x += 0.2 + r() * 0.13) crane.push([x, 0.055, 0, 1, 1.24, 1, CRANE, ((s.port * 7) % 3) / 3 + 0.05]);
+      for (let slot = 0; slot < s.berths; slot++) {
+        const centre = Harbours.offset(s.berths, slot);
+        // Keep the trolley clear of the bridge and foremast.
+        for (const bay of [2, 8, 13, 16]) {
+          const x = centre + .96 * (-.4265 + bay * .046);
+          if (x > xo + .035) crane.push([x, .055, 0, 1, 1.24, 1, CRANE, ((s.port * 7) % 3) / 3 + .05]);
+        }
+      }
       for (let x = xo + 0.2; x < x0 + W - 0.12; x += 0.30) for (let z = 0.2; z < 0.62; z += 0.115) if (r() < 0.9) for (let i = 0; i < 2; i++) put(x - 0.066 + i * 0.132, z, 0.104, 0.0165 * (1 + Math.floor(r() * 4.4)), 0.084, BOXES);
       for (let x = xo + 0.2; x < x0 + W - 0.15; x += 0.34) put(x, 0.76, 0.27, 0.036 + r() * 0.02, 0.13, SHED);
       for (let x = x0 + 0.09; x < xo - 0.02; x += 0.125) for (let z = 0.2; z < 0.8; z += 0.13) { const d = 0.07 + r() * 0.035; tank.push([x, z, 0, d, 0.03 + r() * 0.03, d, TANK, r()]); }
@@ -120,7 +169,29 @@ export class Harbours {
     this.basin(alt, Math.min(.0026, len), view.lon, view.lat);
     this.u.uLen.value = Math.min(0.0026, len); const want = Math.max(0, Math.min(1, (0.40 - alt) / 0.14)); this.u.uRise.value += (want - this.u.uRise.value) * Math.min(1, dt * 4); this.group.visible = this.u.uRise.value > 0.01; if (!this.group.visible || (this.clock -= dt) > 0) return; this.clock = 0.35;
     const reach = Math.min(0.42, 0.035 + alt * 2.4), n = cam.clone().normalize(), near = this.sites.map((s, i) => [s.c.distanceTo(n), i] as const).filter((x) => x[0] < reach).sort((a, b) => a[0] - b[0]).slice(0, 70), key = near.map((x) => x[1]).sort((a, b) => a - b).join(); if (key === this.shown) return; this.shown = key;
-    const N = [0, 0, 0]; for (const [, i] of near) { const s = this.sites[i]; (s.parts ??= this.build(s)).forEach((list, m) => { const A = this.at[m]; for (const p of list) { const k = N[m]; if (k >= CAP[m]) break; N[m]++; (A.c.array as Float32Array).set([s.c.x, s.c.y, s.c.z], 3 * k); (A.e.array as Float32Array).set([s.e.x, s.e.y, s.e.z], 3 * k); (A.l.array as Float32Array).set([p[0], p[1], p[2], p[6]], 4 * k); (A.s.array as Float32Array).set([p[3], p[4], p[5], 0], 4 * k); (A.seed.array as Float32Array)[k] = p[7]; } }); }
+    const N = [0, 0, 0];
+    this.cranes = [];
+    for (const [, i] of near) {
+      const s = this.sites[i];
+      (s.parts ??= this.build(s)).forEach((list, m) => {
+        const A = this.at[m];
+        for (const p of list) {
+          const k = N[m];
+          if (k >= CAP[m]) break;
+          N[m]++;
+          A.c.setXYZ(k, s.c.x, s.c.y, s.c.z);
+          A.e.setXYZ(k, s.e.x, s.e.y, s.e.z);
+          A.l.setXYZW(k, p[0], p[1], p[2], p[6]);
+          A.s.setXYZW(k, p[3], p[4], p[5], 0);
+          A.seed.setX(k, p[7]);
+          if (p[6] === CRANE) {
+            let slot = 0;
+            while (slot < s.berths && Math.abs(Harbours.offset(s.berths, slot) - p[0]) > .56) slot++;
+            this.cranes.push({ port: s.port, slot });
+          }
+        }
+      });
+    }
     N.forEach((x, m) => { this.g[m].instanceCount = x; for (const t of Object.values(this.at[m])) t.needsUpdate = true; });
   }
 }
@@ -133,6 +204,8 @@ function crane() {
   b(-0.011, 0.011, 0.182, 0.199, -0.12, -0.098, .25);
   for (const x of [-.009, .009]) b(x - .0009, x + .0009, .1, .19, -.11, -.108, .25);
   k.box(-.024, .024, .088, .1, -.119, -.099, [.9, .36, .04], .25);
+  k.box(-.021, .021, .076, .088, -.115, -.103, [.96, .44, .045], .35);
+  for (let x = -.019; x < .021; x += .003) k.box(x, x+.00065, .076, .088, -.1156, -.1024, [.62,.22,.02], .35);
   const rope = (z0: number, y0: number, z1: number, y1: number) => { for (const x of [-0.018, 0.018]) k.quad([x, y0, z0], [x, y0 + 0.003, z0], [x, y1 + 0.003, z1], [x, y1, z1], g, 1); }; rope(-0.034, 0.284, -0.185, 0.212); rope(-0.034, 0.284, -0.11, 0.212); rope(-0.034, 0.284, 0.12, 0.212);
   for (const z of [-0.19, -0.1, 0.02]) k.box(-0.012, 0.012, 0.198, 0.2, z, z + 0.006, [1, 0.95, 0.8], 2); return k;
 }

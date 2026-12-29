@@ -88,3 +88,23 @@ describe('voyage camera', () => {
     expect(ctl.cam.getWorldDirection(new Vector3()).distanceTo(view)).toBeLessThan(1e-6);
   });
 });
+
+it('lifts away from a ship before crossing to a quay and keeps the orbit above water', () => {
+  const ctl = camera();
+  ctl.fly({ lon: -148, lat: 45, tilt: 1.43, dist: 1.0024, heading: 150, elevation: .00035 }, 0);
+  ctl.fly({ lon: 114, lat: 20, tilt: 1.42, dist: 1.0025, heading: -175, elevation: .00038 }, 3);
+  for (let i=0; i<190; i++) {
+    ctl.update(1 / 60);
+    if (i < 45) expect(ctl.cur.lon).toBe(-148);
+    if (i === 90) expect(ctl.cam.position.length()).toBeGreaterThan(2);
+    expect(ctl.cam.position.length()).toBeGreaterThan(1.00045);
+  }
+  expect(ctl.cur.heading).toBe(185);
+  expect(ctl.flying).toBe(false);
+  ctl.orbit = true;
+  ctl.zoom(.01);
+  ctl.update(2);
+  expect(ctl.cam.position.length()).toBeGreaterThan(1.00046);
+  ctl.fly({ dist: 3, tilt: .1 }, 0);
+  expect(ctl.orbit).toBe(false);
+});

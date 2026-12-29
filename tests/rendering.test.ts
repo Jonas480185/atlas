@@ -50,14 +50,14 @@ describe('ship models', () => {
     expect(visibility()).toEqual([1, 1, 1]);
     expect(fleet.hulls.n).toEqual([1, 1, 0, 0, 1, 0]);
   });
-  it('only builds a detailed hull for the container ship being followed and reuses it', () => {
+  it('only builds detailed cargo and gas hulls when needed and reuses them', () => {
     const hulls = new Hulls({}, {});
     const draw = (c: number, selected: number, aboard: boolean) =>
       hulls.push(c, 0, 0, 1, 1, 0, 0, .0011, 1, 1, 0, selected, .5, aboard);
     hulls.begin();
     draw(0, 1, false);
     draw(0, 0, true);
-    draw(1, 1, true);
+    draw(1, 1, false);
     hulls.end();
     expect(hulls.n).toEqual([2, 1, 0, 0, 0]);
     hulls.begin();
@@ -74,6 +74,16 @@ describe('ship models', () => {
     hulls.end();
     expect(hulls.group.children[5]).toBe(ship);
     expect(hulls.group.visible).toBe(true);
+    hulls.begin();
+    draw(2, 1, true);
+    draw(2, 0, true);
+    hulls.end();
+    expect(hulls.n).toEqual([0, 0, 1, 0, 0, 0, 1]);
+    expect(hulls.group.children[6]).not.toBe(ship);
+    hulls.begin();
+    draw(1, 1, true);
+    hulls.end();
+    expect(hulls.n).toEqual([0, 0, 0, 0, 0, 0, 0, 1]);
   });
 });
 
