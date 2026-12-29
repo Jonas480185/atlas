@@ -4,3 +4,10 @@ pipeline/raw
 __pycache__
 *.log
 .DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+.npmrc

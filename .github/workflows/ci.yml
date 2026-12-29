@@ -32,7 +32,10 @@ jobs:
       - run: npm test
       - run: npm run case:suez
       - run: npm run backtest -- --check
-      - run: npm run build
+      - name: Build and verify the Pages site
+        run: |
+          npm run build
+          npm run check:site
         env:
           SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
       # GitHub Pages is only used once the repository is public.
