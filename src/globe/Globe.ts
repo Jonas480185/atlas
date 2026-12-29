@@ -31,6 +31,7 @@ export class Globe {
   private res = new Vector2(); private camPos = new Vector3(); private last = performance.now(); private raf = 0; private labels: Label[] = []; private countries: Country[] = []; private dirty = true; private lastCam = new Vector3(); private labelClock = 0;
   day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private slow = 0; private fast = 0; fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
   readonly overlays = new Set<() => void>();
+  readonly dialBounds: [number, number, number, number][] = [];
   private courses: Courses;
   labelsOn = true; private replayDay: number | null = null; private routeOf: unknown = null; private armed = false; private leaning = 0;
   onPick: (p: Pick) => void = () => {}; onHover: (p: Pick, x: number, y: number) => void = () => {};
@@ -48,7 +49,25 @@ export class Globe {
   async load(base: string) { await Promise.all([this.solids.load(base), this.ports.load(base), this.planet.load(base, this.hi && this.gl.capabilities.maxTextureSize >= 8192, this.gl, (iso) => this.w.areaOf[iso] ?? this.w.R - 1, (l) => { this.countries = l; this.landLabels(); })]); }
   start() { this.last = performance.now(); const f = () => { this.raf = requestAnimationFrame(f); this.frame(); }; f(); }
   dispose() { cancelAnimationFrame(this.raf); this.gl.dispose(); }
-  setInset(l: number, r: number, t: number, b: number) { this.inset = { l, r, t, b }; this.resize(); }
+  private desiredInset = this.inset;
+  setInset(l: number, r: number, t: number, b: number) {
+    this.desiredInset = { l, r, t, b };
+    if (this.ctl.calm || !this.raf) {
+      this.inset = this.desiredInset;
+      this.resize();
+    }
+  }
+  private fitFrame(dt: number) {
+    if (this.inset === this.desiredInset) return;
+    const goal = this.desiredInset, next = { ...this.inset }, step = 1 - Math.exp(-dt * 10);
+    let aligned = true;
+    for (const k of ['l', 'r', 't', 'b'] as const) {
+      if (Math.abs(goal[k] - next[k]) > .5) aligned = false;
+      next[k] += (goal[k] - next[k]) * step;
+    }
+    this.inset = aligned ? goal : next;
+    this.resize();
+  }
   private nativeRatio = 0;
   private resize() {
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
@@ -188,7 +207,7 @@ export class Globe {
   }
   private landLabels() { for (const [, n, lon, lat, rank] of this.countries) if (rank <= 5) this.add(n, lon, lat, 'land', 30 - rank * 2, rank <= 2 ? 3.6 : rank <= 3 ? 2.1 : 1.6); this.dirty = true; }
   private placeLabels() {
-    const { x: w, y: h } = this.res, v = new Vector3(), dist = this.ctl.cur.dist, used: [number, number, number, number][] = [], { l, r, t, b } = this.inset;
+    const { x: w, y: h } = this.res, v = new Vector3(), dist = this.ctl.cur.dist, used = this.dialBounds.slice(), { l, r, t, b } = this.inset;
     if (this.dirty) this.labels.sort((a, c) => Number(c.hot) - Number(a.hot) || c.prio - a.prio);
     for (const L of this.labels) {
       const focus = this.courses.mesh.visible;
@@ -204,6 +223,7 @@ export class Globe {
   private frame() {
     const now = performance.now(), raw = (now - this.last) / 1000, dt = Math.min(0.1, raw); this.last = now; this.mean += (Math.min(raw, 2) - this.mean) * 0.08; this.fps = 1 / this.mean;
     // drop resolution when frames run long, restore it when there is headroom
+    this.fitFrame(dt);
     const ceiling = Math.min(devicePixelRatio, this.hi ? 2 : 1.5);
     if (raw > 0.024 && raw < 1.5) {
       this.fast = 0;
@@ -231,7 +251,10 @@ export class Globe {
     if (this.courses.mesh.visible) this.courses.update(dt, this.ctl.calm);
     const m = S.mat.uniforms; m.uAlt.value = alt; m.uPx.value = px; m.uModel.value = S.model; m.uLen.value = S.len; this.lanes.mat.uniforms.uDim.value += ((ride ? 0.25 : this.courses.mesh.visible ? 0.13 : this.selArcs() ? 0.45 : 1) - this.lanes.mat.uniforms.uDim.value) * Math.min(1, dt * 4);
     this.info = this.post.render(this.scene, this.cam, now / 1000); this.labelClock += dt;
+    const previousDials = this.dialBounds.length;
+    this.dialBounds.length = 0;
     for (const draw of this.overlays) draw();
+    if (previousDials !== this.dialBounds.length) this.dirty = true;
     if (this.dirty || (this.lastCam.distanceToSquared(this.camPos) > 1e-9 && this.labelClock > 0)) { this.placeLabels(); this.lastCam.copy(this.camPos); this.dirty = false; this.labelClock = 0; }
   }
   sun = 0.5; private sunTo = new Vector3(); private info = { calls: 0, tris: 0 };

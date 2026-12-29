@@ -70,6 +70,3 @@
 @media (max-width: 1240px), (max-aspect-ratio: 3/2) {
   .chrome:has(.detour) .feed { visibility: hidden; }
 }
-@media (max-width: 859px) {
-  .dial.below:has(.reopen) .cap, .dial.below .reopen { left: auto; right: 42px; text-align: right; }
-}

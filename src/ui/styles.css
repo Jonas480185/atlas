@@ -124,3 +124,11 @@ aside { position: absolute; z-index: 4; right: 0; top: 68px; bottom: 86px; width
   .tools svg { width: 38px; height: 38px; padding: 8px; }
   .ticks span:nth-child(even) { display: none; }
 }
+.dial.left .cap, .dial.left .end { left: auto; right: 42px; text-align: right; }
+.dial.left .cap { padding: 2px 4px 2px 14px; margin: -2px -4px 0 0; }
+@media (min-width: 860px) {
+  .open .banner { left: calc(50% - 180px); }
+}
+@media (max-width: 859px) {
+  .open .banner { bottom: calc(46dvh + 82px); }
+}
