@@ -2,7 +2,7 @@
 import { fetchWorld } from './data';
 import { Engine, type AreaDetail, type Lane, type NewsItem, type Snapshot, type Voyage } from './engine';
 import type { NewEvent } from './events';
-import { simulateTrial, type Experiment, type Trial } from './trials';
+import { CASE_FLEET, simulateTrial, type Experiment, type Trial } from './trials';
 
 export type ToWorker =
   | { type: 'init'; base: string; ships: number }
@@ -88,7 +88,7 @@ async function trial(ticket: number, experiment: Experiment | null) {
   latest = ticket;
   if (!experiment) return;
   try {
-    const steps = simulateTrial(world, ships, experiment);
+    const steps = simulateTrial(world, CASE_FLEET, experiment);
     while (ticket === latest) {
       const step = steps.next();
       if (step.done) {

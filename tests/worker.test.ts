@@ -59,6 +59,9 @@ it('cancels superseded trials without replacing the free simulation or its timel
   const b = send({ type: 'trial', ticket: 2, experiment: { id: 'china', value: 15 } });
   await Promise.all([a, b]);
   expect(messages.filter(m => m.type === 'trial').map(m => m.ticket)).toEqual([2]);
+  // The user's free globe uses 2,200 ships. A case must still have the
+  // same queue order as the desktop run.
+  expect(messages.find(m => m.type === 'trial')!.run.sea.voyages).toHaveLength(4200);
   expect(messages.filter(m => m.type === 'settled')).toHaveLength(2);
   await send({ type: 'branch', day: 6 });
   const snap = messages.filter(m => m.type === 'tick').at(-1)!.snapshot;

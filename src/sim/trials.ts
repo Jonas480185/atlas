@@ -12,6 +12,9 @@ export const choices = {
 export type CaseId = keyof typeof choices;
 export interface Experiment { id: CaseId; value: number }
 export const HORIZON = 60;
+// Queue positions depend on the sampled fleet. Use one sample on all
+// devices for repeatable comparisons, independent of free-globe quality.
+export const CASE_FLEET = 4200;
 
 export function intervention(w: World, { id, value }: Experiment): NewEvent {
   if (!(choices[id] as readonly number[]).includes(value)) throw new Error('Unknown scenario setting');
