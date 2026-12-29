@@ -90,7 +90,14 @@ export class Globe {
     this.cam.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h); this.dirty = true;
   }
   // --- data
-  clock(day: number, rate: number) { this.live = day; if (this.replayDay != null) return; this.target = day; this.rate = rate; if (Math.abs(day - this.day) > 3) this.day = day; }
+  clock(day: number, rate: number) {
+    this.live = day;
+    if (this.replayDay != null) return;
+    this.target = day;
+    this.rate = rate;
+    // Only a running clock can interpolate a small difference.
+    if (!rate || Math.abs(day - this.day) > 3) this.day = day;
+  }
   private live = 0;
   /** shows an earlier day; null returns to the present */
   replay(day: number | null) { this.replayDay = day; this.ships.replay(day); if (day == null) { this.target = this.day = this.live; } else { this.day = this.target = day; this.rate = 0; } }

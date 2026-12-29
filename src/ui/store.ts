@@ -78,6 +78,7 @@ let globeReady = false, first: Extract<FromWorker, { type: 'ready' }> | null = n
 function tryStart() {
   if (!globeReady || !first || !globe) return; const m = first; first = null;
   const firstVisit = get().status !== 'ready';
+  if (get().review != null) globe.replay(null);
   globe.setBase(m.edge0); globe.setEdges(m.edge, true); globe.ships.clear(); globe.setVoyages(m.voyages, -1e9); globe.day = 0; globe.clock(m.snapshot.day, 0); const span = globe.paint(get().layer, m.snapshot); snaps = [m.snapshot]; nets = [{ day: 0, edge: m.edge, lanes: m.lanes }];
   set({ status: 'ready', span, snap: m.snapshot, lanes: m.lanes, pass0: m.pass0, perMarker: m.perMarker, ...blank, history: [sample(m.snapshot)], busy: pending > 0 }); send({ type: 'speed', daysPerSecond: get().playing ? get().speed : 0 }); if (firstVisit && !globe.ctl.calm) opening();
 }
@@ -92,7 +93,21 @@ function receive(m: FromWorker) {
   switch (m.type) {
     case 'ready': first = m; tryStart(); break;
     case 'clock': globe?.clock(m.day, get().playing ? m.rate : 0); break;
-    case 'voyages': globe?.setVoyages(m.voyages, m.day); break;
+    case 'voyages': {
+      const { riding, sel, world, caption } = get();
+      const ship = riding && sel?.kind === 'ship' ? globe?.ships.tracks[sel.id]?.v : null;
+      globe?.setVoyages(m.voyages, m.day);
+      if (ship) {
+        const next = globe?.ships.tracks[ship.id]?.v;
+        // A port stay or a new cargo ends the ride. A new course for the
+        // same cargo still belongs to the current voyage.
+        if (!next?.nodes.length || next.departed !== ship.departed) {
+          leave();
+          if (!caption && world) say(`Reached ${world.gateways[ship.to].name}`);
+        }
+      }
+      break;
+    }
     case 'network': {
       while (nets.length > 1 && nets[nets.length - 1].day >= m.day) nets.pop();
       nets.push(m);
@@ -205,11 +220,12 @@ export function dropAt(x: number, y: number): boolean {
 }
 let before = 1;
 export function ride(id: number, rideDetour: Detour | null = null) {
+  if (!globe?.ships.tracks[id]?.v.nodes.length || get().review != null) return;
   if (get().suez) endStory();
+  select({ kind: 'ship', id }, false);
   if (!get().riding) before = get().speed;
   setSpeed(0.03);
-  select({ kind: 'ship', id }, false);
-  globe?.ride(id);
+  globe.ride(id);
   set({ riding: true, rideDetour, tool: null, drawer: false });
 }
 export function leave() {
@@ -228,7 +244,10 @@ function visit(name: string, sun: number) { const w = get().world, i = w ? w.gat
 export function bare(on: boolean) { set({ bare: on, tray: false, tool: null }); if (on) say('Press H or Escape to bring the controls back'); }
 export function setFleet(fleet: number) { set({ fleet }); globe?.setFilter(fleet); }
 export function select(sel: Pick, fly = true) {
-  const w = get().world; if (get().riding && !(sel?.kind === 'ship')) leave(); set({ sel, detail: null, drawer: !!sel || (get().drawer && !sel && get().sel == null) }); globe?.select(null); globe?.selectShip(sel?.kind === 'ship' ? sel.id : -1); if (globe) globe.ctl.drift = false;
+  const { world: w, riding, sel: old } = get();
+  if (riding && (sel?.kind !== 'ship' || old?.kind !== 'ship' || sel.id !== old.id)) leave();
+  set({ sel, detail: null, drawer: !!sel || (get().drawer && !sel && old == null) });
+  globe?.select(null); globe?.selectShip(sel?.kind === 'ship' ? sel.id : -1); if (globe) globe.ctl.drift = false;
   if (sel?.kind === 'area') globe?.select(sel.area); send({ type: 'select', area: get().review == null && sel?.kind === 'area' ? sel.area : null }); if (!w || !sel || !globe) return; const d = globe.ctl.to.dist;
   if (sel.kind === 'passage') { const p = w.net.passages[sel.passage]; globe.ctl.fly({ lon: p.lon, lat: p.lat, dist: Math.min(d, 1.32) }); }
   else if (sel.kind === 'port') globe.ctl.fly(globe.ports.view(sel.port), 3.2); else if (sel.kind === 'area' && fly) { const a = w.areas[sel.area]; globe.ctl.fly({ lon: a.lon, lat: Math.max(-40, Math.min(48, a.lat)), dist: 2.4 }); }
