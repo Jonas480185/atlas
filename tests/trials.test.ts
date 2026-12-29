@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { gapDay, shipHeld } from '../src/ui/lessons';
 import { loadWorld } from '../src/sim/nodeWorld';
 import { HORIZON, intervention, simulateTrial, type CaseId } from '../src/sim/trials';
 
@@ -20,6 +21,12 @@ describe('scenario journeys', () => {
     expect(short.original).toEqual(long.original);
     const { id, departed } = short.original;
     const anchored = short.sea.voyages[id];
+    expect(shipHeld(short)).toBe(true);
+    expect(shipHeld(long)).toBe(false);
+    expect(gapDay(short,long,'local')).toBe(23);
+    expect(gapDay(short,long,'other')).toBe(36);
+    expect(gapDay(long,short,'local')).toBe(gapDay(short,long,'local'));
+    expect(gapDay(short,short,'local')).toBeNull();
     expect(anchored.stop).toBeGreaterThan(0);
     expect(anchored.stop / anchored.speed + anchored.t0).toBeLessThan(short.sea.snapshot.day);
     expect(long.sea.voyages[id].status).toBe(2);
@@ -58,6 +65,13 @@ describe('scenario journeys', () => {
     expect(r.days[r.low].other).toBeGreaterThan(.97);
     expect(r.days[r.low].imports).toBeGreaterThan(r.days[r.low].local);
   }, 15000);
+
+  it('distinguishes overlapping deliveries from dispatches at the end of the horizon', () => {
+    const medium = run('china', 45), long = run('china', 90);
+    expect(gapDay(medium,long,'local')).toBeNull();
+    expect(gapDay(medium,long,'other')).toBe(60);
+    expect(medium.days[60].other-long.days[60].other).toBeGreaterThan(.1);
+  }, 20000);
 
   it('keeps incompatible settings out of a comparison', () => {
     expect(() => intervention(w, { id: 'suez', value: 95 })).toThrow();

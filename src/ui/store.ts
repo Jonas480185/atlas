@@ -3,6 +3,8 @@ import { fetchWorld, type World } from '../sim/data';
 import type { AreaDetail, Lane, NewsItem, Snapshot } from '../sim/engine';
 import type { NewEvent } from '../sim/events';
 import type { FromWorker, ToWorker } from '../sim/worker';
+import type { CaseId, Experiment, Trial } from '../sim/trials';
+import type { View } from '../globe/controller';
 import { closePassage } from './scenarios';
 import type { Globe, Layer, Pick, Target, Tool } from '../globe/Globe';
 import type { Detour } from '../globe/detour';
@@ -11,6 +13,7 @@ import { altitude, setSound, strike } from './sound';
 export interface Sample { day: number; gdp: number; cpi: number; arrivals: number; energy: number; box: number; tanker: number; bulk: number; waiting: number; rerouted: number }
 export interface Mark { id: number; label: string; start: number; end: number | null }
 export interface State {
+  study: CaseId | null;
   rideDetour: Detour | null;
   suez: { shot: 'approach' | 'gate' | 'map'; detour: Detour | null }
     | { shot: 'arrival' | 'impact'; port: number; since: number; detour: null } | null;
@@ -19,7 +22,7 @@ export interface State {
   /** armed event tool, and the first country of a tariff */ tool: Tool | null; first: Target | null; tray: boolean; drawer: boolean; review: number | null; caption: { text: string; i: number; n: number } | null; riding: boolean; intro: boolean; bare: boolean; sound: boolean; clouds: boolean; sun: number;
 }
 export const SPEEDS = [0.25, 1, 3, 8];
-const blank = { review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
+const blank = { study: null, review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
 export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
 const set = useAtlas.setState, get = useAtlas.getState;
 let worker: Worker | null = null; let globe: Globe | null = null;
@@ -31,7 +34,7 @@ export const viewTime = () => (hiddenAt ?? performance.now()) - hiddenTime;
 function syncSpeed() {
   const s = get(), rate = s.playing && hiddenAt == null ? s.speed : 0;
   send({ type: 'speed', daysPerSecond: rate });
-  if (!rate && globe && s.review == null) globe.clock(globe.day, 0);
+  if (!rate && globe && s.review == null && !s.study) globe.clock(globe.day, 0);
 }
 function visibility() {
   if (document.hidden) {
@@ -47,7 +50,7 @@ function visibility() {
 // Skipping and branching emit intermediate daily snapshots. Only the final
 // acknowledgement for each queued action releases the timeline.
 let pending = 0;
-function change(m: Exclude<ToWorker, { type: 'init' | 'speed' | 'select' }>) {
+function change(m: Exclude<ToWorker, { type: 'init' | 'speed' | 'select' | 'trial' }>) {
   pending++;
   set({ busy: true });
   send(m);
@@ -124,12 +127,20 @@ function tryStart() {
 const HOME = { lon: 52, lat: 14, dist: 3.7, tilt: 0.1 };
 /** Opening shot: from the night side out to the whole globe while the sun comes up. Any input ends it. */
 function opening() {
-  const g = globe!, t0 = viewTime(), quiet = () => { removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true); removeEventListener('wheel', stop, true); clearInterval(timer); g.sun = get().sun; set({ intro: false }); setTimeout(() => { g.ctl.drift = !get().sel && !get().caption && !get().suez && g.ctl.idle > 3; }, 3000); };
+  const g = globe!, t0 = viewTime(), quiet = () => { removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true); removeEventListener('wheel', stop, true); clearInterval(timer); g.sun = get().sun; set({ intro: false }); setTimeout(() => { g.ctl.drift = !get().sel && !get().caption && !get().suez && !get().study && g.ctl.idle > 3; }, 3000); };
   const stop = (e: Event) => { if (e.type === 'pointerdown') e.stopPropagation(); quiet(); g.ctl.fly(HOME, 1.4); }, timer = setInterval(() => { const t = (viewTime() - t0) / 7600; if (t >= 1) return quiet(); g.sun = 0.13 + (get().sun - 0.13) * Math.max(0, Math.min(1, (t - 0.12) / 0.6)) ** 1.6; }, 40);
   g.sun = 0.13; Object.assign(g.ctl.cur, { lon: 113, lat: 14, dist: 1.42, tilt: 0.98, heading: 24 }); g.ctl.fly(HOME, 7.4); set({ intro: true }); addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true); addEventListener('wheel', stop, { capture: true, passive: true });
 }
 function receive(m: FromWorker) {
   switch (m.type) {
+    case 'trial':
+    case 'trialError':
+      if (m.ticket === ticket) {
+        const done = result;
+        result = null;
+        done?.(m.type === 'trial' ? m.run : m.message);
+      }
+      break;
     case 'ready': first = m; tryStart(); break;
     case 'clock': globe?.clock(m.day, get().playing && hiddenAt == null ? m.rate : 0); break;
     case 'voyages': {
@@ -152,7 +163,7 @@ function receive(m: FromWorker) {
       nets.push(m);
       if (nets.length > 500) nets.splice(1, 1);
       if (get().review == null) {
-        globe?.setEdges(m.edge);
+        if (!get().study) globe?.setEdges(m.edge);
         set({ lanes: m.lanes });
       }
       break;
@@ -168,7 +179,7 @@ function receive(m: FromWorker) {
       if (current) for (const n of m.news) if (n.text.startsWith('Ended')) strike(true);
       const history = pushSample(s.history, sample(snap)), marks = mergeMarks(s.marks, snap);
       const news = m.news.length ? [...m.news.reverse(), ...s.news].slice(0, 120) : s.news;
-      set({ history, marks, news, ...(current && { snap, span: globe?.paint(s.layer, snap) ?? s.span }) });
+      set({ history, marks, news, ...(current && { snap, span: s.study ? s.span : globe?.paint(s.layer, snap) ?? s.span }) });
       break;
     }
     case 'detail': {
@@ -184,6 +195,51 @@ function receive(m: FromWorker) {
   }
 }
 // --- actions
+let ticket = 0, result: ((r: Trial | string) => void) | null = null;
+let saved: { view: View; playing: boolean; drift: boolean } | null = null;
+
+/** Cases use the worker's baked baseline and a separate fleet. Preserve the
+ * existing event log and pause the sandbox, even during tab switches. */
+export function beginStudy(id: CaseId) {
+  const s = get(), g = globe;
+  if (!g || s.busy || s.review != null || s.study) return;
+  endStory();
+  saved = { view: { ...g.ctl.cur }, playing: s.playing, drift: g.ctl.drift };
+  setPlaying(false);
+  arm(null);
+  select(null);
+  g.setFilter(-1);
+  g.labelsOn = false;
+  g.sun = .5;
+  g.ctl.drift = false;
+  set({ study: id, drawer: false, toast: '' });
+}
+export function computeTrial(experiment: Experiment | null, done: typeof result = null) {
+  result = done;
+  send({ type: 'trial', ticket: ++ticket, experiment });
+}
+export function endStudy() {
+  const s = get(), g = globe;
+  if (!s.study || !g || !saved) return;
+  const back = saved;
+  saved = null;
+  computeTrial(null);
+  g.ride(null);
+  g.selectShip(-1);
+  g.destination(null);
+  g.showDetour(null);
+  g.momentAt(null);
+  g.ships.preview(null);
+  g.replay(null);
+  g.setEdges(nets.at(-1)!.edge, true);
+  g.setFilter(s.fleet);
+  g.sun = s.sun;
+  g.labelsOn = true;
+  const span = g.paint(s.layer, s.snap!);
+  g.ctl.fly(back.view, 2.4, () => { g.ctl.drift = back.drift; });
+  set({ study: null, span });
+  setPlaying(back.playing);
+}
 export function setPlaying(playing: boolean) { if (playing && get().review != null) live(); set({ playing }); syncSpeed(); }
 export function setSpeed(speed: number) { if (get().review != null) live(); set({ speed, playing: true }); syncSpeed(); }
 /** Looks at an earlier day. The simulation waits; ships, colours and figures are the recorded ones. */
