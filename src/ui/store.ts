@@ -23,6 +23,14 @@ export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading
 const set = useAtlas.setState, get = useAtlas.getState;
 let worker: Worker | null = null; let globe: Globe | null = null;
 const send = (m: ToWorker) => worker?.postMessage(m);
+// Skipping and branching emit intermediate daily snapshots. Only the final
+// acknowledgement for each queued action releases the timeline.
+let pending = 0;
+function change(m: Exclude<ToWorker, { type: 'init' | 'speed' | 'select' }>) {
+  pending++;
+  set({ busy: true });
+  send(m);
+}
 export const getGlobe = () => globe;
 /** the run so far, day by day, for the timeline */
 let snaps: Snapshot[] = [], nets: { day: number; edge: Float32Array; lanes: Lane[] }[] = [];
@@ -35,7 +43,20 @@ export function mergeMarks(old: Mark[], s: Snapshot): Mark[] {
 }
 /** Keeps the whole run but thins old samples so charts stay cheap. */
 export function pushSample(h: Sample[], x: Sample): Sample[] {
-  const l = h[h.length - 1]; if (l && x.day - l.day < 0.5) return [...h.slice(0, -1), x]; const n = [...h, x]; return n.length > 900 ? n.filter((_, i) => i > 450 || i % 2 === 0) : n;
+  const l = h[h.length - 1]; if (l && x.day - l.day < 1e-6) return [...h.slice(0, -1), x]; const n = [...h, x]; return n.length > 900 ? n.filter((_, i) => i > 450 || i % 2 === 0) : n;
+}
+
+/** Charts and news must end at the selected day. A retained snapshot can
+ * still have a precise value even when an old chart sample was thinned. */
+export function visibleHistory({ history, review, snap }: PickHistory): Sample[] {
+  if (review == null || !snap) return history;
+  const h = history.filter(q => q.day < snap.day - 1e-6);
+  h.push(sample(snap));
+  return h;
+}
+interface PickHistory { history: Sample[]; review: number | null; snap: Snapshot | null }
+export function visibleNews({ news, review }: { news: NewsItem[]; review: number | null }) {
+  return review == null ? news : news.filter(n => n.day <= review + 1e-6);
 }
 
 export async function boot(canvas: HTMLCanvasElement, labels: HTMLElement) {
@@ -57,7 +78,7 @@ function tryStart() {
   if (!globeReady || !first || !globe) return; const m = first; first = null;
   const firstVisit = get().status !== 'ready';
   globe.setBase(m.edge0); globe.setEdges(m.edge, true); globe.ships.clear(); globe.setVoyages(m.voyages, -1e9); globe.day = 0; globe.clock(m.snapshot.day, 0); const span = globe.paint(get().layer, m.snapshot); snaps = [m.snapshot]; nets = [{ day: 0, edge: m.edge, lanes: m.lanes }];
-  set({ status: 'ready', span, snap: m.snapshot, lanes: m.lanes, pass0: m.pass0, perMarker: m.perMarker, ...blank, history: [sample(m.snapshot)], busy: false }); send({ type: 'speed', daysPerSecond: get().playing ? get().speed : 0 }); if (firstVisit && !globe.ctl.calm) opening();
+  set({ status: 'ready', span, snap: m.snapshot, lanes: m.lanes, pass0: m.pass0, perMarker: m.perMarker, ...blank, history: [sample(m.snapshot)], busy: pending > 0 }); send({ type: 'speed', daysPerSecond: get().playing ? get().speed : 0 }); if (firstVisit && !globe.ctl.calm) opening();
 }
 const HOME = { lon: 52, lat: 14, dist: 3.7, tilt: 0.1 };
 /** Opening shot: from the night side out to the whole globe while the sun comes up. Any input ends it. */
@@ -71,9 +92,39 @@ function receive(m: FromWorker) {
     case 'ready': first = m; tryStart(); break;
     case 'clock': globe?.clock(m.day, get().playing ? m.rate : 0); break;
     case 'voyages': globe?.setVoyages(m.voyages, m.day); break;
-    case 'network': while (nets.length > 1 && nets[nets.length - 1].day >= m.day) nets.pop(); nets.push(m); if (nets.length > 500) nets.splice(1, 1); globe?.setEdges(m.edge); set({ lanes: m.lanes }); break;
-    case 'tick': { if (snaps.length && snaps[snaps.length - 1].day > m.snapshot.day - 0.5) snaps.pop(); snaps.push(m.snapshot); if (snaps.length > 1500) snaps = snaps.filter((_, i) => i > 700 || i % 2 === 0); for (const n of m.news) if (n.text.startsWith('Ended')) strike(true); const s = get(), span = globe?.paint(s.layer, m.snapshot) ?? s.span; set({ span, snap: m.snapshot, history: pushSample(s.history, sample(m.snapshot)), marks: mergeMarks(s.marks, m.snapshot), news: m.news.length ? [...m.news.reverse(), ...s.news].slice(0, 120) : s.news, busy: false }); break; }
-    case 'detail': { const s = get().sel; if (s?.kind === 'area' && s.area === m.detail.area) { set({ detail: m.detail }); globe?.select(m.detail.area, m.detail); } break; }
+    case 'network': {
+      while (nets.length > 1 && nets[nets.length - 1].day >= m.day) nets.pop();
+      nets.push(m);
+      if (nets.length > 500) nets.splice(1, 1);
+      if (get().review == null) {
+        globe?.setEdges(m.edge);
+        set({ lanes: m.lanes });
+      }
+      break;
+    }
+    case 'tick': {
+      const snap = m.snapshot, s = get();
+      if (snaps.length && snaps[snaps.length - 1].day > snap.day - 1e-6) snaps.pop();
+      snaps.push(snap);
+      if (snaps.length > 1500) snaps = snaps.filter((_, i) => i > 700 || i % 2 === 0);
+      // A worker message already in flight can arrive after the timeline
+      // has been scrubbed. Retain the data without moving the view forward.
+      const current = s.review == null;
+      if (current) for (const n of m.news) if (n.text.startsWith('Ended')) strike(true);
+      const history = pushSample(s.history, sample(snap)), marks = mergeMarks(s.marks, snap);
+      const news = m.news.length ? [...m.news.reverse(), ...s.news].slice(0, 120) : s.news;
+      set({ history, marks, news, ...(current && { snap, span: globe?.paint(s.layer, snap) ?? s.span }) });
+      break;
+    }
+    case 'detail': {
+      const { review, sel } = get();
+      if (review == null && sel?.kind === 'area' && sel.area === m.detail.area) {
+        set({ detail: m.detail });
+        globe?.select(m.detail.area, m.detail);
+      }
+      break;
+    }
+    case 'settled': if (--pending === 0) set({ busy: false }); break;
     case 'error': set({ status: 'error', error: m.message });
   }
 }
@@ -82,25 +133,57 @@ export function setPlaying(playing: boolean) { if (playing && get().review != nu
 export function setSpeed(speed: number) { if (get().review != null) live(); set({ speed, playing: true }); send({ type: 'speed', daysPerSecond: speed }); }
 /** Looks at an earlier day. The simulation waits; ships, colours and figures are the recorded ones. */
 export function lookBack(day: number) {
-  const last = snaps[snaps.length - 1]; if (!last || !globe) return; if (day >= last.day - 0.5) { if (get().review != null) live(); return; } if (get().playing) setPlaying(false);
+  const last = snaps[snaps.length - 1];
+  if (!last || !globe || get().busy) return;
+  if (day >= last.day - 1e-6) { if (get().review != null) live(); return; }
+  if (get().playing) setPlaying(false);
   if (get().riding) leave();
-  let s = snaps[0], n = nets[0]; for (const x of snaps) if (x.day <= day + 1e-6) s = x; for (const x of nets) if (x.day <= day + 1e-6) n = x; globe.replay(day); globe.setEdges(n.edge); set({ review: day, snap: s, lanes: n.lanes, span: globe.paint(get().layer, s) });
+  const { sel, review, layer } = get();
+  if (review == null && sel?.kind === 'area') {
+    globe.select(sel.area);
+    send({ type: 'select', area: null });
+  }
+  let s = snaps[0], n = nets[0];
+  for (const x of snaps) if (x.day <= day + 1e-6) s = x;
+  for (const x of nets) if (x.day <= day + 1e-6) n = x;
+  globe.replay(day);
+  globe.setEdges(n.edge, true);
+  set({ review: day, snap: s, lanes: n.lanes, detail: null, span: globe.paint(layer, s) });
 }
-export function live() { const s = snaps[snaps.length - 1], n = nets[nets.length - 1]; if (!s || !globe) return; globe.replay(null); globe.setEdges(n.edge); set({ review: null, snap: s, lanes: n.lanes, span: globe.paint(get().layer, s) }); }
+function refreshArea() {
+  const { sel } = get();
+  if (sel?.kind === 'area') send({ type: 'select', area: sel.area });
+}
+export function live() {
+  const snap = snaps[snaps.length - 1], n = nets[nets.length - 1];
+  if (!snap || !globe) return;
+  globe.replay(null);
+  globe.setEdges(n.edge, true);
+  set({ review: null, snap, lanes: n.lanes, span: globe.paint(get().layer, snap) });
+  refreshArea();
+}
 /** Drops everything after the day being viewed and lets history run again from there. */
-export function branch() { const d = get().review; if (d == null || !globe) return; globe.replay(null); set({ review: null, busy: true }); send({ type: 'branch', day: d }); setPlaying(true); }
+export function branch() {
+  const day = get().review;
+  if (day == null || !globe) return;
+  globe.replay(null);
+  set({ review: null });
+  change({ type: 'branch', day });
+  refreshArea();
+  setPlaying(true);
+}
 const place = (e: NewEvent, w: World) => e.passage != null ? w.net.passages[e.passage] : e.gateway != null ? w.gateways[e.gateway] : e.area != null ? w.areas[e.area] : e.to ? w.areas[e.to[0]] : null;
 export function addEvents(e: NewEvent[]) {
-  if (get().review != null) branch(); const w = get().world!; e.forEach((x, i) => { const p = place(x, w); if (p) setTimeout(() => globe?.shock(p.lon, p.lat), i * 350); }); strike(); set({ busy: true }); send({ type: 'add', events: e }); if (!get().playing) setPlaying(true); }
-export const editEvent = (id: number, p: { severity?: number; duration?: number | null }) => { set({ busy: true }); send({ type: 'edit', id, ...p }); };
-export const removeEvent = (id: number) => { set({ busy: true }); send({ type: 'remove', id }); };
-export const skip = (days: number) => { set({ busy: true }); send({ type: 'skip', days }); };
+  if (get().review != null) branch(); const w = get().world!; e.forEach((x, i) => { const p = place(x, w); if (p) setTimeout(() => globe?.shock(p.lon, p.lat), i * 350); }); strike(); change({ type: 'add', events: e }); if (!get().playing) setPlaying(true); }
+export const editEvent = (id: number, p: { severity?: number; duration?: number | null }) => { if (get().review != null) return; change({ type: 'edit', id, ...p }); };
+export const removeEvent = (id: number) => { if (get().review != null) return; change({ type: 'remove', id }); };
+export const skip = (days: number) => { if (get().review != null) return; change({ type: 'skip', days }); };
 export const reset = () => {
   if (get().suez) endStory();
   if (get().riding) leave();
   select(null);
-  set({ busy: true, drawer: false });
-  send({ type: 'reset' });
+  set({ drawer: false });
+  change({ type: 'reset' });
 };
 export function setLayer(layer: Layer) { set({ layer }); const s = get().snap; if (s && globe) set({ span: globe.paint(layer, s) }); }
 export const TOOLS: { id: Tool; name: string; hint: string; days: number }[] = [
@@ -145,7 +228,7 @@ export function bare(on: boolean) { set({ bare: on, tray: false, tool: null }); 
 export function setFleet(fleet: number) { set({ fleet }); globe?.setFilter(fleet); }
 export function select(sel: Pick, fly = true) {
   const w = get().world; if (get().riding && !(sel?.kind === 'ship')) leave(); set({ sel, detail: null, drawer: !!sel || (get().drawer && !sel && get().sel == null) }); globe?.select(null); globe?.selectShip(sel?.kind === 'ship' ? sel.id : -1); if (globe) globe.ctl.drift = false;
-  if (sel?.kind === 'area') globe?.select(sel.area); send({ type: 'select', area: sel?.kind === 'area' ? sel.area : null }); if (!w || !sel || !globe) return; const d = globe.ctl.to.dist;
+  if (sel?.kind === 'area') globe?.select(sel.area); send({ type: 'select', area: get().review == null && sel?.kind === 'area' ? sel.area : null }); if (!w || !sel || !globe) return; const d = globe.ctl.to.dist;
   if (sel.kind === 'passage') { const p = w.net.passages[sel.passage]; globe.ctl.fly({ lon: p.lon, lat: p.lat, dist: Math.min(d, 1.32) }); }
   else if (sel.kind === 'port') globe.ctl.fly(globe.ports.view(sel.port), 3.2); else if (sel.kind === 'area' && fly) { const a = w.areas[sel.area]; globe.ctl.fly({ lon: a.lon, lat: Math.max(-40, Math.min(48, a.lat)), dist: 2.4 }); }
 }

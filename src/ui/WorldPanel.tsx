@@ -1,5 +1,5 @@
 import { Diverge, fmt, Line } from './charts';
-import { select, useAtlas, type Sample } from './store';
+import { select, useAtlas, visibleHistory, type Sample } from './store';
 
 type Key = Exclude<keyof Sample, 'day'>;
 const HEAD: { k: Key; name: string; note: string; f: (v: number) => string; base: number; pad: number; bad: 1 | -1 }[] = [
@@ -8,7 +8,7 @@ const HEAD: { k: Key; name: string; note: string; f: (v: number) => string; base
   { k: 'box', name: 'Container freight rate', note: 'against normal', f: fmt.x, base: 1, pad: 0.06, bad: 1 }, { k: 'tanker', name: 'Tanker freight rate', note: 'against normal', f: fmt.x, base: 1, pad: 0.06, bad: 1 }, { k: 'bulk', name: 'Dry bulk freight rate', note: 'against normal', f: fmt.x, base: 1, pad: 0.06, bad: 1 },
   { k: 'waiting', name: 'Ships at anchor, waiting', note: 'estimate', f: fmt.n, base: 0, pad: 60, bad: 1 }, { k: 'rerouted', name: 'Ships sent the long way', note: 'estimate, at sea now', f: fmt.n, base: 0, pad: 60, bad: 1 }];
 export function WorldPanel() {
-  const { snap, history: h, lanes, world } = useAtlas(), s = snap!, w = world!, x = h.map((q) => q.day);
+  const state = useAtlas(), { lanes } = state, s = state.snap!, w = state.world!, h = visibleHistory(state), x = h.map((q) => q.day);
   const hit = [...w.areas.keys()].slice(0, -1).filter((i) => w.areas[i].pop > 0).map((i) => ({ i, v: s.gdp[i] - 1 })).filter((q) => Math.abs(q.v) > 0.0005).sort((a, b) => a.v - b.v).slice(0, 8), span = Math.max(0.02, ...hit.map((q) => Math.abs(q.v)));
   return (<>
     <section><h2>The world, day {Math.floor(s.day)}</h2>

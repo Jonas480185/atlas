@@ -74,7 +74,10 @@ export class Globe {
   private live = 0;
   /** shows an earlier day; null returns to the present */
   replay(day: number | null) { this.replayDay = day; this.ships.replay(day); if (day == null) { this.target = this.day = this.live; } else { this.day = this.target = day; this.rate = 0; } }
-  setVoyages(v: Voyage[], at: number) { this.ships.set(v, at); }
+  setVoyages(v: Voyage[], at: number) {
+    this.ships.set(v, at);
+    if (this.replayDay != null) this.ships.replay(this.replayDay);
+  }
   setBase(b: Float32Array) { this.lanes.setBase(b); }
   setEdges(e: Float32Array, jump = false) { this.lanes.set(e, jump); }
   /** Colours countries on a scale that adapts to the size of the shock; returns the value at full colour. */

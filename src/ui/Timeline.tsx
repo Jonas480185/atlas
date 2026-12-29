@@ -17,7 +17,7 @@ export function Timeline() {
         <div className="evbars">{marks.map((m) => <span key={m.id} style={{ left: x(m.start), width: x(Math.max(span * 0.003, (m.end ?? now) - m.start)) }} title={`${m.label}, from day ${Math.floor(m.start)}`} className={m.end == null ? 'live' : ''} />)}</div>
         <div className="ruler">{Array.from({ length: n }, (_, i) => <i key={i} className={i % 2 ? 'a' : ''} />)}</div><u style={{ left: x(day) }} />
         <div className="ticks">{Array.from({ length: Math.floor(span / lab) }, (_, i) => <span key={i} style={{ left: x(i * lab) }}>{i ? i * lab : 'Day 0'}</span>)}</div></div>
-      <div className="jump"><button className="text" onClick={() => skip(30)}>Skip 30 days</button><button className="text" onClick={reset}>Start over</button></div>
+      <div className="jump"><button className="text" disabled={review != null || busy} onClick={() => skip(30)}>Skip 30 days</button><button className="text" onClick={reset}>Start over</button></div>
     </footer>
   );
 }
