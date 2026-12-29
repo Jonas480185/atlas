@@ -172,8 +172,10 @@ export class Globe {
   // Keep the low light just off the bow when boarding. Looking around then
   // leaves the sun in place, and the same sunlight slider still sets its height.
   private deckLight = new Vector3();
+  private deckShip = -1;
   ride(id: number | null) {
     if (id == null) { this.ctl.board(null); return; }
+    this.deckShip = id;
     const p = new Vector3(), d = new Vector3(), h = new Vector3();
     this.ctl.board(() => {
       const t = this.ships.tracks[id];
@@ -182,7 +184,7 @@ export class Globe {
       h.fromArray(this.ships.dir, 3 * id);
       if (d.lengthSq() < 0.5) {
         d.copy(h);
-        const angle = -this.ctl.ride!.yaw - Math.min(.25, this.cam.aspect * .16);
+        const angle = -(this.ctl.ride?.yaw ?? 0) - Math.min(.25, this.cam.aspect * .16);
         this.deckLight.crossVectors(d, p).normalize().multiplyScalar(Math.sin(angle)).addScaledVector(d, Math.cos(angle));
       } else {
         d.lerp(h, 0.06);
@@ -264,10 +266,17 @@ export class Globe {
       if (raw < 0.0175 && ++this.fast > 600 && this.dpr < ceiling) { this.dpr = Math.min(ceiling, this.dpr * 1.12); this.fast = 0; this.resize(); }
     }
     if (this.rate > 0) { this.day += this.rate * dt; this.target += this.rate * dt; const e = this.target - this.day; this.day += e * Math.min(1, dt * 3); }
-    const S = this.ships, ride = !!this.ctl.ride; S.aboard = ride; S.update(this.day, now / 1000); this.ctl.update(Math.min(0.25, raw)); this.camPos.copy(this.cam.position); this.cam.updateMatrixWorld(); const alt = this.cam.position.length() - 1, u = this.planet.u;
+    const S = this.ships, ride = !!this.ctl.ride || this.ctl.pullingAway;
+    S.aboard = ride;
+    S.sel = ride ? this.deckShip : this.selShip;
+    S.update(this.day, now / 1000);
+    this.ctl.update(Math.min(0.25, raw));
+    this.camPos.copy(this.cam.position);
+    this.cam.updateMatrixWorld();
+    const alt = this.cam.position.length() - 1, u = this.planet.u;
     // the sun hangs off to one side, so relief always throws shade and the night side stays in view
     const light = (this.sun - 0.5) * 240, deck: Vector3 = u.uDeck.value;
-    if (this.ctl.ride) {
+    if (this.ctl.ride || this.ctl.pullingAway) {
       const angle = (4 + light) * Math.PI / 180;
       this.sunTo.copy(this.deckLight).addScaledVector(deck, -this.deckLight.dot(deck))
         .normalize().multiplyScalar(Math.cos(angle)).addScaledVector(deck, Math.sin(angle));
