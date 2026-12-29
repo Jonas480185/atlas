@@ -22,6 +22,9 @@ export function CargoHandling({ port, suspended, back }: { port: number; suspend
     const update = () => {
       const now = viewTime(), dt = now-last;
       last = now;
+      // Reframing the berth resets its crane. Keep a paused lift at the
+      // same point on the quay even if the user recentres the camera.
+      if (globe.ports.u.uLift.value.x !== time.current) globe.ports.handle(port,time.current);
       if (globe.ctl.flying || suspended || !playing) return;
       advance(time.current + dt / DURATION);
     };

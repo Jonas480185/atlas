@@ -130,6 +130,9 @@ export class Vessels {
   alongside = -1;
   focusPort = -1;
   readonly unloading = new Map<number, number>();
+  /** One four-bit ship class per occupied berth, zero for no ship or a
+   * container berth. Only drawn hulls can change the equipment on shore. */
+  readonly fittings = new Map<number, number>();
   /** Close to the water the hull is much wider than its marker. Cast a
    * single ray into each visible ship's local space, including moored ships. */
   pickHull(eye: Vector3, direction: Vector3) {
@@ -157,6 +160,7 @@ export class Vessels {
     const { pos, dir, inf, cam, model } = this, cl = Math.hypot(cam.x, cam.y, cam.z), near = model > 0.01; if (near) { this.hulls.begin(); this.slots.clear(); }
     this.rendered.clear();
     this.unloading.clear();
+    this.fittings.clear();
     let aboard = near && this.aboard && this.sel >= 0;
     if (aboard) {
       // The camera and its target both refer to the previous displayed frame.
@@ -188,6 +192,7 @@ export class Vessels {
             inf[4*k] = v.cls; inf[4*k+1] = 3; inf[4*k+2] = .4;
             inf[4*k+3] = alpha * Math.max(0, model * 2 - 1);
             if (v.cls === 0 && v.laden) this.unloading.set(v.to, (this.unloading.get(v.to) ?? 0) | 1 << q);
+            if (v.cls !== 0) this.fittings.set(v.to, (this.fittings.get(v.to) ?? 0) | v.cls << (4*q));
             this.rendered.set(k, len * .96);
             this.hulls.push(v.cls, b.x * 1.00026, b.y * 1.00026, b.z * 1.00026,
               d.x, d.y, d.z, len * .96, model * alpha, .4, 0, hero ? 1 : 0, .5, hero);

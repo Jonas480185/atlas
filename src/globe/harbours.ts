@@ -6,7 +6,7 @@ import { Kit } from './hulls';
 import { Shorelines } from './shorelines';
 
 /** What the fragment shader draws on a block. */
-const QUAY = 0, BOXES = 1, TOWER = 2, SHED = 3, TANK = 4, LIGHT = 5, ROCK = 6, CRANE = 7;
+const QUAY = 0, BOXES = 1, TOWER = 2, SHED = 3, TANK = 4, LIGHT = 5, ROCK = 6, CRANE = 7, PIPE = 8, FIXTURE = 9;
 /** x along the quay, z inland, base height, width, height, depth, kind, seed; all lengths in ship lengths */
 type Part = [number, number, number, number, number, number, number, number];
 type Parts = [Part[], Part[], Part[]];
@@ -32,6 +32,9 @@ bool measuring() {
 }
 vec3 part() {
   vec3 p=position;
+  // A liquid terminal has loading arms. A bulk or vehicle berth has
+  // an open apron. Inactive instances disappear in both shadow passes.
+  if(l.w>6.5 && s.w<0.) return vec3(0.);
   if(l.w>6.5 && col.a>.1 && col.a<.4) {
     float t=fract(uTime*uCraneMotion*.105+l.x*.81);
     float across=smoothstep(.15,.43,t)-smoothstep(.64,.94,t);
@@ -129,19 +132,29 @@ export class Harbours {
     return { left, step: (width/2-left-.045)/23 };
   }
   private cranes: { port: number; slot: number }[] = [];
+  private pipes: { port: number; slot: number; index: number }[] = [];
   private closed = new Set<number>();
   closures(ports: number[]) { this.closed = new Set(ports); }
   /** Change a single instance attribute when a ship moors or departs. */
-  operate(berths: Map<number, number>) {
+  operate(berths: Map<number, number>, fittings?: Map<number, number>) {
     if (!this.group.visible) return;
     const attr = this.at[2].s;
     let dirty = false;
     for (let i = 0; i < this.cranes.length; i++) {
       const { port, slot } = this.cranes[i];
-      const running = !this.closed.has(port) && ((berths.get(port) ?? 0) & (1 << slot)) ? 1 : 0;
+      const kind = ((fittings?.get(port) ?? 0) >> (4*slot)) & 15;
+      const running = kind ? -1 : !this.closed.has(port) && ((berths.get(port) ?? 0) & (1 << slot)) ? 1 : 0;
       if (attr.getW(i) !== running) { attr.setW(i, running); dirty = true; }
     }
     if (dirty) attr.needsUpdate = true;
+    const ep = this.at[0].s;
+    let replaced = false;
+    for (const { port, slot, index } of this.pipes) {
+      const kind = ((fittings?.get(port) ?? 0) >> (4*slot)) & 15;
+      const visible = kind === 1 || kind === 2 ? 1 : -1;
+      if (ep.getW(index) !== visible) { ep.setW(index,visible); replaced = true; }
+    }
+    if (replaced) ep.needsUpdate = true;
   }
   constructor(readonly w: World, shared: Record<string, IUniform>, readonly detail: number, calm: boolean) {
     this.shores = new Shorelines(w.gateways.length);
@@ -152,8 +165,10 @@ export class Harbours {
       void main(){ vec3 b,a,i; float R=site(b,a,i); vec3 q=part(); q.y*=uRise; vec3 P=b*(R+(l.z*uRise+q.y)*uLen)+(a*q.x+i*q.z)*uLen; vN=normalize(a*normal.x+b*normal.y+i*normal.z); vO=vec3(q.x+s.x*.5,q.y,q.z+s.z*.5); vS=normal; vC=col;
       if(l.w>6.5 && col.a>.1 && col.a<.4 && uLift.x>=0.) {
         if(!trackedCrane()) vC=vec4(.11,.18,.21,0.);
-        else if(col.a>.3) vC=vec4(1.,.51,.048,-1.);
+        else if(col.a>.3) vC=vec4(mix(vec3(.64,.22,.022),vec3(1.,.54,.053),step(.8,col.r)),-1.);
+        else vC=vec4(.26,.31,.32,0.);
       }
+      if(l.w>7.5) vC=vec4(seed<.25?vec3(.11,.16,.19):seed<.52?vec3(.97,.51,.06):seed<.85?vec3(.63,.69,.69):vec3(1.,.73,.34),seed>.85?2.:0.);
       vK=l.w; vR=seed; vF=dot(b,uSun); vY=position.y;
       vCell=position.xz;
       vGauge=measuring() ? (l.w>3.5 ? position.y : s.w) : -2.; gl_Position=R<0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(P,1.); }`,
@@ -203,7 +218,7 @@ export class Harbours {
             o=mix(.08*o+tint,vec3(.09,.145,.16)*(.57+.23*d),top);
           }
         }
-        if(vC.a<-.5) o=vC.rgb*(1.12+.55*top);
+        if(vC.a<-.5) o=vC.rgb*(.76+.22*d+.24*top);
         gl_FragColor=vec4(o,1.); }` });
     // shadows are the same shapes flattened along the sunlight; the stencil keeps overlaps from doubling up
     const shade = new ShaderMaterial({ side: DoubleSide, transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilZPass: ReplaceStencilOp, uniforms: this.u, vertexShader: /* glsl */ `${COMMON} ${place} varying float vA;
@@ -262,6 +277,21 @@ export class Harbours {
       put(0, D / 2 - 0.02, W, 0.14, D, QUAY, -0.118); const oil = wet > 0.2 ? 0.26 : 0.12, xo = x0 + W * oil;
       for (let slot = 0; slot < s.berths; slot++) {
         const centre = Harbours.offset(s.berths, slot);
+        // A short pipe rack and a pair of articulated shore manifolds
+        // occupy the apron only alongside a tanker or gas carrier.
+        box.push([centre,.057,0,.39,.021,.076,PIPE,.1]);
+        for (const side of [-1,1]) {
+          const x = centre+side*.056;
+          box.push([x,.061,.021,.014,.113,.016,PIPE,.62],
+            [x,.012,.123,.014,.011,.115,PIPE,.37],
+            [x,-.042,.045,.009,.079,.011,PIPE,.63],
+            [x,-.053,.042,.013,.012,.03,PIPE,.34],
+            [x,.061,.134,.016,.005,.017,PIPE,.95]);
+        }
+        for (const edge of [-.47,-.23,.23,.47]) {
+          box.push([centre+edge,-.021,-.021,.028,.049,.016,FIXTURE,.1],
+            [centre+edge,-.005,0,.017,.013,.013,FIXTURE,.43]);
+        }
         // Keep the trolley clear of the bridge and foremast.
         for (const bay of [2, 8, 13, BAY]) {
           const x = centre + .96 * bayX(bay);
@@ -306,6 +336,7 @@ export class Harbours {
     const reach = Math.min(0.42, 0.035 + alt * 2.4), n = cam.clone().normalize(), near = this.sites.map((s, i) => [s.c.distanceTo(n), i] as const).filter((x) => x[0] < reach).sort((a, b) => a[0] - b[0]).slice(0, 70), key = near.map((x) => x[1]).sort((a, b) => a - b).join(); if (key === this.shown) return; this.shown = key;
     const N = [0, 0, 0];
     this.cranes = [];
+    this.pipes = [];
     for (const [, i] of near) {
       const s = this.sites[i];
       const parts = s.parts ??= this.build(s);
@@ -323,10 +354,11 @@ export class Harbours {
           A.l.setXYZW(k, p[0], p[1], p[2], p[6]);
           A.s.setXYZW(k, p[3], p[4], p[5], measured && p[6] === BOXES ? ++cell : 0);
           A.seed.setX(k, p[7]);
-          if (p[6] === CRANE) {
+          if (p[6] === CRANE || p[6] === PIPE) {
             let slot = 0;
             while (slot < s.berths && Math.abs(Harbours.offset(s.berths, slot) - p[0]) > .56) slot++;
-            this.cranes.push({ port: s.port, slot });
+            if (p[6] === CRANE) this.cranes.push({ port: s.port, slot });
+            else this.pipes.push({ port: s.port, slot, index: k });
           }
         }
       });

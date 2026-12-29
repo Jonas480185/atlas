@@ -34,6 +34,7 @@ describe('ships at the quay', () => {
     };
     fleet.update(8, 0);
     expect(fleet.unloading.get(6)).toBe(1);
+    expect(fleet.fittings.get(6)).toBe(1 << 4);
     expect([...fleet.rendered.keys()]).toEqual([2, 1]);
     expect(fleet.pickHull(eye, new Vector3(0,0,1.00035).sub(eye).normalize())).toBe(2);
     expect(fleet.pickHull(eye, new Vector3(0,1,0))).toBe(-1);
@@ -44,6 +45,7 @@ describe('ships at the quay', () => {
     fleet.preview([{ ...dock(2, 0), laden: false }]);
     fleet.update(8,0);
     expect(fleet.unloading.size).toBe(0);
+    expect(fleet.fittings.size).toBe(0);
     fleet.preview(null);
     expect(fleet.tracks[0].v).toBe(arrival);
     fleet.replay(2);
@@ -71,12 +73,25 @@ describe('ships at the quay', () => {
         .filter(x => x>0).length;
       port.operate(new Map([[0,1]]));
       expect(running()).toBe(4);
+      const arms = () => Array.from({length: geometry.instanceCount},(_,i) =>
+        geometry.attributes.l.getW(i) === 8 && geometry.attributes.s.getW(i) === 1).filter(Boolean).length;
+      expect(arms()).toBe(0);
+      port.operate(new Map(),new Map([[0,2]])); // gas carrier
+      expect(running()).toBe(0);
+      expect(arms()).toBe(11);
+      const clear = () => Array.from({length: gantries.instanceCount},(_,i) =>
+        gantries.attributes.s.getW(i)).filter(x => x<0).length;
+      expect(clear()).toBe(4);
+      port.operate(new Map(),new Map([[0,4]])); // vehicle carrier
+      expect(clear()).toBe(4);
+      expect(arms()).toBe(0);
       port.closures([0]);
       port.operate(new Map([[0,1]]));
       expect(running()).toBe(0);
       port.closures([]);
       port.operate(new Map());
       expect(running()).toBe(0);
+      expect(clear()).toBe(0);
       port.handle(0,.39);
       const above = new Vector3(), landed = new Vector3();
       expect(port.loadAnchor(0,above)).toBe(true);
@@ -88,7 +103,7 @@ describe('ships at the quay', () => {
       port.gauge(0,'yard',.84,.93);
       draw();
       const slots = geometry.attributes.s as InstancedBufferAttribute;
-      const indices = Array.from({ length: geometry.instanceCount },(_,i) => slots.getW(i)).filter(Boolean);
+      const indices = Array.from({ length: geometry.instanceCount },(_,i) => slots.getW(i)).filter(x=>x>0);
       expect(indices).toEqual(Array.from({ length: 115 },(_,i) => i+1));
       const version = slots.version;
       port.gauge(0,'yard',.93,.84,true);
