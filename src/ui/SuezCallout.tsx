@@ -58,7 +58,7 @@ export function SuezCallout() {
           <strong>{world!.gateways[vessel.from].name} → {world!.gateways[vessel.to].name}</strong>
           <p role="status"><b>+{suez.detour.extraDays.toFixed(1)} days</b> via the Cape</p>
           <div className="route-key"><i />New course<i />Via Suez</div>
-          <button className="board" onClick={() => { endStory(); ride(vessel.id); }}>Ride along <span aria-hidden="true">↗</span></button>
+          <button className="board" onClick={() => ride(vessel.id, suez.detour)}>Ride along <span aria-hidden="true">↗</span></button>
         </> : <>
           <strong>Suez Canal closed</strong>
           <p role="status">{lane && lane.days > lane.days0 && lane.blocked === 0 ? `Shanghai to Rotterdam takes ${(lane.days - lane.days0).toFixed(1)} extra days.` : `${snap!.passMt[gate].toFixed(1)} million tonnes per day through Suez.`}</p>

@@ -6,22 +6,37 @@ import { Banner, Caption, Feed, Readouts } from './Hud';
 import { Inspector } from './Inspector';
 import { Model } from './Model';
 import { Hover, MapKey } from './MapKey';
-import { arm, bare, boot, endStory, getGlobe, leave, live, select, setPlaying, useAtlas } from './store';
+import { arm, bare, boot, endStory, getGlobe, live, select, setPlaying, useAtlas } from './store';
 import { Timeline } from './Timeline';
 import { Tools, ViewMenu } from './Tools';
 import { WorldPanel } from './WorldPanel';
+import { stepOff } from './suez';
 import { SuezCallout } from './SuezCallout';
 
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null), labels = useRef<HTMLDivElement>(null), started = useRef(false), { status, step, error, sel, model, toast, drawer, caption, tool, riding, intro, bare: hidden } = useAtlas();
   useEffect(() => { if (!started.current) { started.current = true; void boot(canvas.current!, labels.current!); } }, []);
-  useEffect(() => { const fit = () => { const m = innerWidth < 860, o = drawer && !caption; getGlobe()?.setInset(m || caption ? 0 : 96, !m && o ? 372 : 0, m ? 96 : 40, caption ? innerHeight * 0.2 : m ? (o ? innerHeight * 0.46 : 150) : 78); }; fit(); addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, [status, drawer, caption]);
+  const comparing = useAtlas(s => !!s.suez);
+  useEffect(() => {
+    const fit = () => {
+      const narrow = innerWidth < 860, panel = drawer && !caption;
+      const column = comparing ? Math.max(0, Math.min(256, innerHeight * 1.12 + 320 - innerWidth)) : 0;
+      const bottom = comparing ? Math.max(150, Math.min(264, 946 - innerHeight)) : 150;
+      getGlobe()?.setInset(
+        narrow || caption ? 0 : 96, narrow ? 0 : panel ? 372 : column,
+        narrow ? 96 : 40, caption ? innerHeight * .2 : narrow ? (panel ? innerHeight * .46 : bottom) : 78
+      );
+    };
+    fit();
+    addEventListener('resize', fit);
+    return () => removeEventListener('resize', fit);
+  }, [status, drawer, caption, comparing]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement, s = useAtlas.getState(); if (/INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
       if (e.key === ' ' && t.tagName !== 'BUTTON') { e.preventDefault(); setPlaying(!s.playing); } else if (e.key === '/') { e.preventDefault(); document.querySelector<HTMLInputElement>('.cmd input')?.focus(); }
       else if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey) bare(!s.bare);
-      else if (e.key === 'Escape') { if (s.bare) bare(false); else if (s.caption || s.suez) endStory(); else if (s.model) useAtlas.setState({ model: false }); else if (s.tool) arm(null); else if (s.tray) useAtlas.setState({ tray: false }); else if (s.riding) leave(); else if (s.review != null) live(); else { select(null); useAtlas.setState({ drawer: false }); } }
+      else if (e.key === 'Escape') { if (s.bare) bare(false); else if (s.caption || s.suez) endStory(); else if (s.model) useAtlas.setState({ model: false }); else if (s.tool) arm(null); else if (s.tray) useAtlas.setState({ tray: false }); else if (s.riding) stepOff(); else if (s.review != null) live(); else { select(null); useAtlas.setState({ drawer: false }); } }
     }; addEventListener('keydown', key); return () => removeEventListener('keydown', key);
   }, []);
   const ready = status === 'ready';

@@ -11,13 +11,14 @@ import { altitude, setSound, strike } from './sound';
 export interface Sample { day: number; gdp: number; cpi: number; trade: number; energy: number; box: number; tanker: number; bulk: number; waiting: number; rerouted: number }
 export interface Mark { id: number; label: string; start: number; end: number | null }
 export interface State {
+  rideDetour: Detour | null;
   suez: { shot: 'approach' | 'gate' | 'map'; detour: Detour | null } | null;
   status: 'loading' | 'ready' | 'error'; step: string; error: string; world: World | null; snap: Snapshot | null; lanes: Lane[]; news: NewsItem[]; history: Sample[]; marks: Mark[];
   speed: number; playing: boolean; layer: Layer; fleet: number; sel: Pick; detail: AreaDetail | null; pass0: Float32Array; perMarker: number; span: number; model: boolean; toast: string; busy: boolean;
   /** armed event tool, and the first country of a tariff */ tool: Tool | null; first: Target | null; tray: boolean; drawer: boolean; review: number | null; caption: { text: string; i: number; n: number } | null; riding: boolean; intro: boolean; bare: boolean; sound: boolean; clouds: boolean; sun: number;
 }
 export const SPEEDS = [0.25, 1, 3, 8];
-const blank = { review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null };
+const blank = { review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
 export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
 const set = useAtlas.setState, get = useAtlas.getState;
 let worker: Worker | null = null; let globe: Globe | null = null;
@@ -82,6 +83,7 @@ export function setSpeed(speed: number) { if (get().review != null) live(); set(
 /** Looks at an earlier day. The simulation waits; ships, colours and figures are the recorded ones. */
 export function lookBack(day: number) {
   const last = snaps[snaps.length - 1]; if (!last || !globe) return; if (day >= last.day - 0.5) { if (get().review != null) live(); return; } if (get().playing) setPlaying(false);
+  if (get().riding) leave();
   let s = snaps[0], n = nets[0]; for (const x of snaps) if (x.day <= day + 1e-6) s = x; for (const x of nets) if (x.day <= day + 1e-6) n = x; globe.replay(day); globe.setEdges(n.edge); set({ review: day, snap: s, lanes: n.lanes, span: globe.paint(get().layer, s) });
 }
 export function live() { const s = snaps[snaps.length - 1], n = nets[nets.length - 1]; if (!s || !globe) return; globe.replay(null); globe.setEdges(n.edge); set({ review: null, snap: s, lanes: n.lanes, span: globe.paint(get().layer, s) }); }
@@ -93,7 +95,13 @@ export function addEvents(e: NewEvent[]) {
 export const editEvent = (id: number, p: { severity?: number; duration?: number | null }) => { set({ busy: true }); send({ type: 'edit', id, ...p }); };
 export const removeEvent = (id: number) => { set({ busy: true }); send({ type: 'remove', id }); };
 export const skip = (days: number) => { set({ busy: true }); send({ type: 'skip', days }); };
-export const reset = () => { set({ busy: true }); send({ type: 'reset' }); };
+export const reset = () => {
+  if (get().suez) endStory();
+  if (get().riding) leave();
+  select(null);
+  set({ busy: true, drawer: false });
+  send({ type: 'reset' });
+};
 export function setLayer(layer: Layer) { set({ layer }); const s = get().snap; if (s && globe) set({ span: globe.paint(layer, s) }); }
 export const TOOLS: { id: Tool; name: string; hint: string; days: number }[] = [
   { id: 'passage', name: 'Close a strait', hint: 'Drop it on a strait or canal', days: 60 }, { id: 'port', name: 'Close a port', hint: 'Drop it on a port', days: 21 }, { id: 'blockade', name: 'Blockade', hint: 'Drop it on a country', days: 60 },
@@ -112,8 +120,20 @@ export function dropAt(x: number, y: number): boolean {
   arm(null); dropped = true; return true;
 }
 let before = 1;
-export function ride(id: number) { if (!get().riding) before = get().speed; setSpeed(0.03); select({ kind: 'ship', id }, false); globe?.ride(id); set({ riding: true, tool: null, drawer: false }); }
-export function leave() { if (!get().riding) return; globe?.ride(null); set({ speed: before }); send({ type: 'speed', daysPerSecond: get().playing ? before : 0 }); set({ riding: false }); }
+export function ride(id: number, rideDetour: Detour | null = null) {
+  if (get().suez) endStory();
+  if (!get().riding) before = get().speed;
+  setSpeed(0.03);
+  select({ kind: 'ship', id }, false);
+  globe?.ride(id);
+  set({ riding: true, rideDetour, tool: null, drawer: false });
+}
+export function leave() {
+  if (!get().riding) return;
+  globe?.ride(null);
+  set({ riding: false, rideDetour: null, speed: before });
+  send({ type: 'speed', daysPerSecond: get().playing ? before : 0 });
+}
 export const look = { sound: (sound: boolean) => { set({ sound }); setSound(sound); }, clouds: (clouds: boolean) => { set({ clouds }); if (globe) globe.planet.cloudOn = clouds ? 1 : 0; }, sun: (sun: number) => { set({ sun }); if (globe) globe.sun = sun; } };
 /** places worth a visit, each with the light that suits it */
 export const SIGHTS: { name: string; go: () => void }[] = [

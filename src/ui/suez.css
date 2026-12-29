@@ -46,3 +46,20 @@
   .reads.comparing > span:nth-child(2), .reads.comparing > span:nth-child(3) { display: none; }
   .reads.comparing > span:nth-child(4), .reads.comparing > span:nth-child(5) { display: grid; }
 }
+.dial .end.reopen { opacity: 1; background: #05131ded; color: #ffacc8; padding: 5px 12px; border-radius: 14px; }
+.dial .end.reopen:hover { color: white; }
+.voyage strong { white-space: normal; text-wrap: balance; }
+.voyage strong span { display: block; color: #ffbf64; font-size: 13px; font-weight: 500; }
+@media (max-width: 859px) {
+  .banner.voyage { bottom: 96px; }
+}
+@media (max-width: 859px) {
+  .chrome:has(.detour, .suez-stop) .key { left: 10px; right: auto; top: 114px; justify-items: start; }
+  .chrome:has(.detour, .suez-stop) .key > div { justify-content: flex-start; }
+}
+@media (max-width: 370px) {
+  .course .board { right: 34px; padding-inline: 10px; }
+  .course .board span { display: none; }
+  .course { padding-inline: 10px 118px; }
+  .dial .cap button { font-size: 12.5px; }
+}

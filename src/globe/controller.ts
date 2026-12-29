@@ -53,8 +53,31 @@ export class Controller {
   }
   /** follow a moving ship; null steps off and keeps the place */
   board(at: Ride['at'] | null) {
-    if (!at) { if (this.ride) { const s = this.ride.at(); if (s) { const p = s.p; this.cur = { lon: Math.atan2(p.x, p.z) / D, lat: Math.asin(clamp(p.y / p.length(), -1, 1)) / D, dist: 1.05, tilt: 0.9, heading: 0 }; this.to = { ...this.cur, dist: 1.16 }; this.own = false; this.to.tilt = this.lean(1.16); } } this.ride = null; return; }
+    if (!at) {
+      if (this.ride) {
+        this.ride = null;
+        this.cur = this.orbitFromCamera();
+        this.to = { ...this.cur, dist: 1.16, tilt: this.lean(1.16), heading: 0 };
+        this.own = false;
+      }
+      return;
+    }
     this.from.copy(this.cam.position); this.flight = null; this.ride = { at, yaw: -1.02, pitch: 0.157, r: this.cam.aspect < 0.85 ? 0.0032 : 0.00235, t: this.calm ? 1 : 0 };
+  }
+  /** Recover the orbit at the point the camera is looking at. Starting a return
+   * flight here preserves framing even if the viewer has dragged around the ship. */
+  private orbitFromCamera(): View {
+    const eye = this.cam.position, forward = this.cam.getWorldDirection(this.u);
+    const near = -eye.dot(forward), disc = near * near + 1 - eye.lengthSq();
+    if (disc <= 0 || near <= 0) return { ...this.cur, dist: 1.006, tilt: 1.4 };
+    const length = near - Math.sqrt(disc);
+    const n = this.g.copy(eye).addScaledVector(forward, length).normalize();
+    const east = this.k.set(n.z, 0, -n.x).normalize(), north = this.n.crossVectors(n, east);
+    return {
+      lon: Math.atan2(n.x, n.z) / D, lat: Math.asin(clamp(n.y, -1, 1)) / D,
+      dist: 1 + length, tilt: Math.acos(clamp(-forward.dot(n), 0, 1)),
+      heading: Math.atan2(forward.dot(east), forward.dot(north)) / D
+    };
   }
   update(dt: number) {
     this.idle += dt; if (this.ride && this.chase(dt)) return;
@@ -79,7 +102,7 @@ export class Controller {
   private k = new Vector3(); private g = new Vector3(); private n = new Vector3(); private u = new Vector3();
   private place() {
     const v = this.cur, a = [0, 0, 0]; toXYZ(v.lon, v.lat, a); this.g.set(a[0], a[1], a[2]);
-    toXYZ(v.lon, v.lat + 0.01, a); this.n.set(a[0], a[1], a[2]).sub(this.g).normalize().applyAxisAngle(this.g, -v.heading * D);
+    toXYZ(v.lon, v.lat + 90, a); this.n.set(a[0], a[1], a[2]).applyAxisAngle(this.g, -v.heading * D);
     const alt = v.dist - 1, back = this.u.copy(this.g).multiplyScalar(Math.cos(v.tilt)).addScaledVector(this.n, -Math.sin(v.tilt));
     this.cam.position.copy(this.g).addScaledVector(back, alt); this.cam.up.copy(this.n).multiplyScalar(Math.cos(v.tilt)).addScaledVector(this.g, Math.sin(v.tilt)); this.cam.lookAt(this.g); this.lens();
   }
