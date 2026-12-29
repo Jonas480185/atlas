@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Moored, Port } from './Port';
 import { Vessels } from '../globe/vessels';
 import type { Pick } from '../globe/Globe';
 import { Diverge, fmt, Line } from './charts';
@@ -35,17 +36,16 @@ function PassageView({ i }: { i: number }) {
     {used && obs && <section><h3>Ships counted through here</h3><Line x={obs.x.map((_, k) => k)} y={obs.y} min={0} h={84} area format={(v) => `${fmt.n(v)} a day`} xLabel={(k) => ym(obs.x[Math.round(k)])} label={`Observed transits of ${p.name}`} /><div className="axis"><span>{ym(obs.x[0])}</span><span>{ym(obs.x[obs.x.length - 1])}</span></div><p className="hint">Observed daily transits by month, all vessel sizes, from satellite tracking (IMF PortWatch). History, not simulation.</p></section>}
   </>);
 }
-function Port({ i }: { i: number }) {
-  const w = useAtlas((s) => s.world)!, g = w.gateways[i], [days, setDays] = useState(14);
-  return (<><Head t={`Port of ${g.name}`} sub={w.areas[g.area].name} /><section><div className="form"><label><span>Closed for</span><input type="range" min={2} max={120} step={1} value={days} onChange={(e) => setDays(+e.target.value)} /><b>{days} days</b></label><button className="solid" onClick={() => addEvents([{ kind: 'port', gateway: i, severity: 1, duration: days, label: `Port of ${g.name} closed` }])}>Close the port</button></div><p className="hint">Part of its cargo moves to other ports in {w.areas[g.area].name}. The rest waits.</p></section></>);
-}
 function Ship({ id }: { id: number }) {
   const { world, snap, perMarker, riding, review } = useAtlas(), w = world!, [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 400); return () => clearInterval(t); }, []);
   const g = getGlobe(), T = g?.ships.tracks[id]; if (!T || !g) return null; const v = T.v, docked = !v.nodes.length, day = g.day, L = T.cum[T.cum.length - 1], s = Vessels.along(v, L, day), waits = !docked && v.stop >= 0 && s >= v.stop - 0.5 && !(day >= v.resume); void snap;
+  if (docked) return <><Head t={`${w.classes[v.cls]}, ${v.laden ? 'laden' : 'in ballast'}`}
+    sub={`One marker stands for about ${perMarker.toFixed(1)} ships`} />
+    <Moored vessel={v} key={v.to} /></>;
   const go = (i: number) => select({ kind: 'port', port: i });
   return (<><Head t={`${w.classes[v.cls]}, ${v.laden ? 'laden' : 'in ballast'}`} sub={`One marker stands for about ${perMarker.toFixed(1)} ships`} /><section><div className="act"><button className="solid" disabled={review != null || T.cum.length < 2} onClick={() => (riding ? leave() : ride(id))}>{riding ? 'Step off' : 'Ride along'}</button></div></section><section>
-    <table><tbody><tr><td>From</td><td><button className="link" onClick={() => go(v.from)}>{w.gateways[v.from].name}</button></td></tr><tr><td>To</td><td><button className="link" onClick={() => go(v.to)}>{w.gateways[v.to].name}</button></td></tr><tr><td>Status</td><td className={waits || v.status === 2 ? 'bad' : ''}>{docked ? 'In port' : waits ? 'Waiting at anchor' : v.status === 2 ? 'Rerouted' : 'Sailing'}</td></tr><tr><td>Speed</td><td>{docked || waits ? 0 : (v.speed / 44.45).toFixed(1)} knots</td></tr><tr><td>Distance left</td><td>{fmt.n((L - s) / 1.852)} nautical miles</td></tr><tr><td>Days at sea</td><td>{docked ? 0 : Math.max(0, day - v.departed).toFixed(0)}</td></tr></tbody></table>
-    <p className="hint">Ships are illustrative. They follow real cargo volumes between real ports, not named vessels.</p></section></>);
+    <table><tbody><tr><td>From</td><td><button className="link" onClick={() => go(v.from)}>{w.gateways[v.from].name}</button></td></tr><tr><td>To</td><td><button className="link" onClick={() => go(v.to)}>{w.gateways[v.to].name}</button></td></tr><tr><td>Status</td><td className={waits || v.status === 2 ? 'bad' : ''}>{waits ? 'Waiting at anchor' : v.status === 2 ? 'Rerouted' : 'Sailing'}</td></tr><tr><td>Speed</td><td>{waits ? 0 : (v.speed / 44.45).toFixed(1)} knots</td></tr><tr><td>Distance left</td><td>{fmt.n((L - s) / 1.852)} nautical miles</td></tr><tr><td>Days at sea</td><td>{Math.max(0, day - v.departed).toFixed(0)}</td></tr></tbody></table>
+    <p className="hint">Atlas samples voyages between real ports using modelled trade volumes.</p></section></>);
 }
 export function Inspector({ sel }: { sel: NonNullable<Pick> }) { return sel.kind === 'area' ? <Area key={sel.iso} sel={sel} /> : sel.kind === 'passage' ? <PassageView key={sel.passage} i={sel.passage} /> : sel.kind === 'port' ? <Port key={sel.port} i={sel.port} /> : <Ship id={sel.id} />; }
 void Diverge; void setPlaying;

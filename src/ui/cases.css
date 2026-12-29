@@ -367,10 +367,33 @@
   border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; filter: drop-shadow(0 1px 2px #151106);
 }
 .load-mark i::after { top: -11px; }
-.handling + .load-mark, .port .load-mark.tracking i::before { visibility: hidden; }
+.port .load-mark.tracking i::before { visibility: hidden; }
 .port .load-mark.tracking i::after { top: -9px; }
 @media (max-width: 760px) {
   .load-mark button::before { inset: 11px; }
   .load-mark i::before { inset: 8px; }
   .load-mark button::after { top: -3px; }
+}
+
+/* Same berth and crane controls in the free globe inspector. */
+.dock-nav { display: flex; padding: 3px; border: 1px solid var(--line); background: #04121cc7; border-radius: 6px; gap: 3px; }
+.dock-nav button { flex: 1; text-align: center; border-radius: 3px; font-size: 13px; font-weight: 540; min-height: 36px; color: var(--ink2); }
+.dock-nav button[aria-pressed='true'] { color: #ffce8b; background: #49341fea; }
+.dock-nav button:hover, .at-quay:hover { color: white; background: var(--raise); }
+.port-activity { margin-top: 18px; }
+.port-activity strong { font-weight: 580; }
+.port-activity .hint { margin-block: 4px 8px; }
+.at-quay { display: flex; width: 100%; justify-content: space-between; align-items: center; padding: 9px 3px; gap: 5px; border-top: 1px solid #7996a350; }
+.at-quay span { color: var(--ink2); font-size: 13px; }
+.port-trial { margin-top: 12px; line-height: 26px; }
+.dock-detail .handling { position: relative; inset: auto; margin-block: 14px; padding: 0; border: 0; }
+.dock-detail .handling::before { display: none; }
+.dock-detail .transport input { flex: 1; width: auto; }
+.dock-detail .transport button { font-size: 13px; }
+.dock-detail .act { display: flex; gap: 9px; margin-block: 16px 4px; flex-wrap: wrap; }
+.dock-detail .inspect-free { color: #ffd18e; }
+.chrome:has(.dock-detail) .feed { display: none; }
+aside:has(.dock-detail) .close {
+  position: sticky; top: -6px; z-index: 1; background: #04131cf5;
+  margin: -6px -9px 0 0; padding: 6px 9px; border-radius: 4px; color: var(--ink);
 }

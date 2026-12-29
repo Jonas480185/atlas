@@ -41,6 +41,9 @@ describe('ships at the quay', () => {
     const arrival = dock(0, 3);
     fleet.set([arrival], 8);
     expect(fleet.tracks[0].v).not.toBe(arrival);
+    fleet.preview([{ ...dock(2, 0), laden: false }]);
+    fleet.update(8,0);
+    expect(fleet.unloading.size).toBe(0);
     fleet.preview(null);
     expect(fleet.tracks[0].v).toBe(arrival);
     fleet.replay(2);
@@ -53,7 +56,7 @@ describe('ships at the quay', () => {
   it('uses the same quay and instance buffers during a comparison, then restores the free port', async () => {
     const world = { gateways: [{ w: [1,.12], calls: 34000 }] } as unknown as World;
     const port = new Harbours(world, { uPort: { value: new Vector4() }, uQuay: { value: new Vector4() },
-      uDeck: { value: new Vector3() }, uShoreK: { value: 0 }, uShore: { value: null } }, 1, false);
+      uDeck: { value: new Vector3() }, uLift: { value: new Vector4(-1,0,0,0) }, uShoreK: { value: 0 }, uShore: { value: null } }, 1, false);
     vi.stubGlobal('fetch', async (file: string) => file.endsWith('.json')
       ? Response.json({ ports: [[0,0,180]], cities: [] }) : new Response(null,{ status: 404 }));
     try {
@@ -63,6 +66,25 @@ describe('ships at the quay', () => {
       const geometry = (port.group.children[0] as Mesh<InstancedBufferGeometry>).geometry;
       draw();
       const original = geometry.instanceCount;
+      const gantries = (port.group.children[4] as Mesh<InstancedBufferGeometry>).geometry;
+      const running = () => Array.from({length: gantries.instanceCount},(_,i) => gantries.attributes.s.getW(i))
+        .filter(x => x>0).length;
+      port.operate(new Map([[0,1]]));
+      expect(running()).toBe(4);
+      port.closures([0]);
+      port.operate(new Map([[0,1]]));
+      expect(running()).toBe(0);
+      port.closures([]);
+      port.operate(new Map());
+      expect(running()).toBe(0);
+      port.handle(0,.39);
+      const above = new Vector3(), landed = new Vector3();
+      expect(port.loadAnchor(0,above)).toBe(true);
+      port.handle(0,1);
+      expect(port.loadAnchor(0,landed)).toBe(true);
+      expect(landed.length()).toBeLessThan(above.length());
+      port.handle();
+      expect(port.loadAnchor(0,above)).toBe(false);
       port.gauge(0,'yard',.84,.93);
       draw();
       const slots = geometry.attributes.s as InstancedBufferAttribute;

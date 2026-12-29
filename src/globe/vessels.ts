@@ -187,7 +187,7 @@ export class Vessels {
             // Type 3 emits a contact shadow and broken reflection, never a wake.
             inf[4*k] = v.cls; inf[4*k+1] = 3; inf[4*k+2] = .4;
             inf[4*k+3] = alpha * Math.max(0, model * 2 - 1);
-            if (v.cls === 0) this.unloading.set(v.to, (this.unloading.get(v.to) ?? 0) | 1 << q);
+            if (v.cls === 0 && v.laden) this.unloading.set(v.to, (this.unloading.get(v.to) ?? 0) | 1 << q);
             this.rendered.set(k, len * .96);
             this.hulls.push(v.cls, b.x * 1.00026, b.y * 1.00026, b.z * 1.00026,
               d.x, d.y, d.z, len * .96, model * alpha, .4, 0, hero ? 1 : 0, .5, hero);

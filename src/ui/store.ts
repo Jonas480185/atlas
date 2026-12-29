@@ -196,7 +196,7 @@ function receive(m: FromWorker) {
 }
 // --- actions
 let ticket = 0, result: ((r: Trial | string) => void) | null = null;
-let saved: { view: View; playing: boolean; drift: boolean } | null = null;
+let saved: { view: View; playing: boolean; drift: boolean; sel: Pick; drawer: boolean } | null = null;
 
 /** Cases use the worker's baked baseline and a separate fleet. Preserve the
  * existing event log and pause the sandbox, even during tab switches. */
@@ -204,7 +204,7 @@ export function beginStudy(id: CaseId) {
   const s = get(), g = globe;
   if (!g || s.busy || s.review != null || s.study) return;
   endStory();
-  saved = { view: { ...g.ctl.cur }, playing: s.playing, drift: g.ctl.drift };
+  saved = { view: { ...g.ctl.cur }, playing: s.playing, drift: g.ctl.drift, sel: s.sel, drawer: s.drawer };
   setPlaying(false);
   arm(null);
   select(null);
@@ -237,7 +237,8 @@ export function endStudy() {
   g.labelsOn = true;
   const span = g.paint(s.layer, s.snap!);
   g.ctl.fly(back.view, 2.4, () => { g.ctl.drift = back.drift; });
-  set({ study: null, span });
+  set({ study: null, span, drawer: back.drawer });
+  if (back.sel) select(back.sel,false);
   setPlaying(back.playing);
 }
 export function setPlaying(playing: boolean) { if (playing && get().review != null) live(); set({ playing }); syncSpeed(); }
@@ -345,6 +346,6 @@ export function select(sel: Pick, fly = true) {
   globe?.select(null); globe?.selectShip(sel?.kind === 'ship' ? sel.id : -1); if (globe) globe.ctl.drift = false;
   if (sel?.kind === 'area') globe?.select(sel.area); send({ type: 'select', area: get().review == null && sel?.kind === 'area' ? sel.area : null }); if (!w || !sel || !globe) return; const d = globe.ctl.to.dist;
   if (sel.kind === 'passage') { const p = w.net.passages[sel.passage]; globe.ctl.fly({ lon: p.lon, lat: p.lat, dist: Math.min(d, 1.32) }); }
-  else if (sel.kind === 'port') globe.ctl.fly(globe.ports.view(sel.port), 3.2); else if (sel.kind === 'area' && fly) { const a = w.areas[sel.area]; globe.ctl.fly({ lon: a.lon, lat: Math.max(-40, Math.min(48, a.lat)), dist: 2.4 }); }
+  else if (sel.kind === 'area' && fly) { const a = w.areas[sel.area]; globe.ctl.fly({ lon: a.lon, lat: Math.max(-40, Math.min(48, a.lat)), dist: 2.4 }); }
 }
 export const say = (toast: string) => { set({ toast }); setTimeout(() => { if (get().toast === toast) set({ toast: '' }); }, 4200); };
