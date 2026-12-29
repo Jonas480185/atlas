@@ -38,10 +38,33 @@ describe('ships at the quay', () => {
     expect([...fleet.rendered.keys()]).toEqual([2, 1]);
     expect(fleet.pickHull(eye, new Vector3(0,0,1.00035).sub(eye).normalize())).toBe(2);
     expect(fleet.pickHull(eye, new Vector3(0,1,0))).toBe(-1);
+    const landed = new Vector3().fromArray(fleet.pos,6);
+    const gap = (t: number) => {
+      fleet.mooring = t;
+      fleet.update(8, 0);
+      return new Vector3().fromArray(fleet.pos,6).distanceTo(landed);
+    };
+    expect(gap(0)).toBeGreaterThan(gap(.5));
+    expect(gap(.5)).toBeGreaterThan(gap(.9));
+    expect(fleet.unloading.size).toBe(0);
+    expect(gap(1)).toBe(0);
+    expect(fleet.unloading.get(6)).toBe(1);
+    fleet.alongside = -1;
+    fleet.focusPort = 6;
+    fleet.missingClass = 2;
+    fleet.preview([]);
+    fleet.update(8,0);
+    expect(fleet.hulls.n[2]).toBe(1);
+    expect(fleet.rendered.size).toBe(0);
+    expect(fleet.tracks.length).toBe(0);
+    expect(fleet.unloading.size).toBe(0);
+    fleet.missingClass = fleet.focusPort = -1;
+    const displayed = dock(0,1);
+    fleet.preview([displayed]);
     // A final worker message may already be on the way when we pause.
     const arrival = dock(0, 3);
     fleet.set([arrival], 8);
-    expect(fleet.tracks[0].v).not.toBe(arrival);
+    expect(fleet.tracks[0].v).toBe(displayed);
     fleet.preview([{ ...dock(2, 0), laden: false }]);
     fleet.update(8,0);
     expect(fleet.unloading.size).toBe(0);

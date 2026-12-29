@@ -129,6 +129,11 @@ export class Vessels {
   /** Give a specific arrival the centre berth before sampling the other ships. */
   alongside = -1;
   focusPort = -1;
+  /** Negative for a normal call. A missed call reserves one illustrative
+   * berth and never enters tracks, picking, loading or the economy. */
+  missingClass = -1;
+  mooring = 1;
+  private water = new Vector3();
   readonly unloading = new Map<number, number>();
   /** One four-bit ship class per occupied berth, zero for no ship or a
    * container berth. Only drawn hulls can change the equipment on shore. */
@@ -161,6 +166,15 @@ export class Vessels {
     this.rendered.clear();
     this.unloading.clear();
     this.fittings.clear();
+    if (near && this.missingClass>=0 && this.focusPort>=0 && this.berth) {
+      const len = Math.min(.0026,this.len), {bp,bd}=this;
+      if (this.berth(this.focusPort,0,len,bp,bd)) {
+        this.slots.set(this.focusPort,1);
+        this.fittings.set(this.focusPort,this.missingClass);
+        this.hulls.push(this.missingClass,bp.x*1.00026,bp.y*1.00026,bp.z*1.00026,
+          bd.x,bd.y,bd.z,len*.96,model,.4,0,-1,.5);
+      }
+    }
     let aboard = near && this.aboard && this.sel >= 0;
     if (aboard) {
       // The camera and its target both refer to the previous displayed frame.
@@ -182,6 +196,15 @@ export class Vessels {
         if (!this.berth(v.to, q, len, this.bp, this.bd)) continue;
         this.slots.set(v.to, q + 1);
         const b = this.bp, d = this.bd;
+        const approaching = k===this.alongside && this.mooring<1;
+        if (approaching) {
+          // Keep the stern outside the adjacent berth until the bow is
+          // parallel. The last few metres are a slow lateral movement.
+          const t=this.mooring, drag=1-t, water=this.water.crossVectors(d,b).normalize();
+          b.addScaledVector(d,-.34*len*drag*drag)
+            .addScaledVector(water,.302*len*drag*drag*(1+2*t)).normalize();
+          d.addScaledVector(water,-.19*drag*drag).normalize();
+        }
         b.toArray(pos, 3 * k);
         d.toArray(dir, 3 * k);
         if (b.distanceTo(cam) < (cl - 1) * 3.2 + .02) {
@@ -191,7 +214,7 @@ export class Vessels {
             // Type 3 emits a contact shadow and broken reflection, never a wake.
             inf[4*k] = v.cls; inf[4*k+1] = 3; inf[4*k+2] = .4;
             inf[4*k+3] = alpha * Math.max(0, model * 2 - 1);
-            if (v.cls === 0 && v.laden) this.unloading.set(v.to, (this.unloading.get(v.to) ?? 0) | 1 << q);
+            if (!approaching && v.cls === 0 && v.laden) this.unloading.set(v.to, (this.unloading.get(v.to) ?? 0) | 1 << q);
             if (v.cls !== 0) this.fittings.set(v.to, (this.fittings.get(v.to) ?? 0) | v.cls << (4*q));
             this.rendered.set(k, len * .96);
             this.hulls.push(v.cls, b.x * 1.00026, b.y * 1.00026, b.z * 1.00026,

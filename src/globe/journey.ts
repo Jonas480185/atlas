@@ -70,12 +70,16 @@ export function positionScene(g: Globe, run: Trial, chapter: Chapter, high: bool
   }
 
   const angle = chapter === 'impact' ? (id === 'hormuz' ? 'tanks' : 'yard')
-    : inspect ? (run.berth ? 'crane' : 'tanks') : high || !run.berth ? 'wide' : 'berth';
+    : inspect ? (run.berth ? 'crane' : 'tanks') : high ? 'wide' : 'berth';
   if (chapter === 'port' && run.berth) g.ports.handle(port,0);
   const light = id === 'hormuz' ? 1 : origin ? 7 : id === 'china' ? 14 : 4;
   const view = g.portView(port, angle, chapter === 'port' && run.berth ? ship.id : -1, angle === 'crane' ? 9 : light);
   if (!view) return;
   const travel = Math.abs(view.lat - ctl.cur.lat) > 2 || Math.abs((view.lon - ctl.cur.lon) % 360) > 2;
+  if (chapter === 'port' && !inspect) {
+    if (!run.berth) g.ships.missingClass=original.cls;
+    else if (!ctl.calm && travel) g.ships.mooring=0;
+  }
   ctl.fly(view, travel ? 3.65 : 1.5);
   ctl.orbit = true;
 }

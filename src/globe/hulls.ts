@@ -175,6 +175,15 @@ export class Hulls {
         }
          vS=d.w; vW=q.z; vF=max(dot(n,uSun),-1.); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`,
       fragmentShader: /* glsl */ `varying vec3 vN,vC; varying float vG,vA,vS,vW,vF; varying vec3 vO,vM; uniform vec3 uSun; void main(){ float box=step(1.5,vG)*step(vG,2.5), house=step(2.5,vG), lamp=vG<1.5?vG:0.; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; float day=smoothstep(-.12,.2,vF); float l=max(dot(n,uSun),0.)*1.07*day+.05+.34*day*(.72+.28*vM.y); vec3 k=vC; float ax=abs(vM.x)>.5?vO.z:vO.x, fine=1.-smoothstep(.0014,.0060,fwidth(ax)+fwidth(vO.y));
+        if(vS<-.5){
+          // A missed call is a translucent section drawing of the existing
+          // hull. No solid surfaces, running lights, wake or reflection.
+          float plane=fract((vO.x+vO.y*.76)*44.);
+          float stripe=step(.79,plane);
+          float line=step(.93,fract(vO.y*68.));
+          gl_FragColor=vec4(vec3(.18,1.22,1.64),vA*(.14+.27*stripe+.33*line));
+          return;
+        }
         if(vG>3.5){
           float side=step(abs(vM.y),.5), cell=fract((vO.y-.05)/.0095);
           float seam=smoothstep(.0,.14,min(cell,1.-cell));

@@ -283,7 +283,7 @@ export function CaseRoom({ id }: { id: CaseId }) {
           aria-current={k === chapter ? 'step' : undefined} disabled={!run}
           onClick={() => go(k)}><Glyph d={paths[k]} />{k[0].toUpperCase()+k.slice(1)}</button>)}</nav>
       <div className="views">
-        {run && (chapter === 'ship' || (port && run.berth)) &&
+        {run && (chapter === 'ship' || port) &&
           <button className="angle" onClick={() => { zoom(false); angle(!high); }}>{high ? 'Close view' : chapter === 'ship' ? 'From above' : 'Whole port'}</button>}
         <button className="refocus" aria-label="Recenter camera" title="Recenter camera" onClick={() => { travel(null); center(n => n+1); }}><Glyph d="M12 2v4m0 12v4M2 12h4m12 0h4m-2 0a8 8 0 1 1-16 0 8 8 0 0 1 16 0" /></button>
         <button className="hideCase" title="Hide controls (H)" aria-label="Hide controls" onClick={() => cinema(true)}><Glyph d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></button>

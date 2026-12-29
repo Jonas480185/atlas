@@ -74,7 +74,7 @@ export function chapterText(run: Trial, chapter: Chapter, previous?: Trial, insp
       : ['Bound for the Cape', 'The ship keeps moving, but every extra day at sea delays its next load. That puts pressure on container rates.'];
   }
   if (chapter === 'port') {
-    if (!berth) return ['Port of Karachi', 'The gas carrier is still in the Gulf. Other deliveries continue while Pakistan draws on its reserves.'];
+    if (!berth) return ['Port of Karachi', 'The blue outline marks the missing gas carrier. It’s still in the Gulf. Other ships can dock while Pakistan draws on its fuel reserves.'];
     const normal = Math.ceil(original.eta * 4) / 4;
     if (id === 'china') return ['Los Angeles', 'The same ship is alongside on schedule. The first cargo affected by the slowdown is still on its way.'];
     return ['Rotterdam', `The same ship is at the quay ${+(berth.day - normal).toFixed(2)} days late. Imports across the Netherlands depend on many other ships too.`];

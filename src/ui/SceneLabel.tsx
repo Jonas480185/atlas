@@ -1,8 +1,10 @@
+import { useEffect, useState } from 'react';
 import type { Trial } from '../sim/trials';
 import type { Chapter } from '../globe/journey';
 import { cases, settingName, shipHeld } from './lessons';
 import { CargoHandling } from './CargoHandling';
 import { fmt } from './charts';
+import { getGlobe } from './store';
 
 interface Props {
   chapter: Chapter;
@@ -15,6 +17,24 @@ interface Props {
   suspended: boolean;
   focus: () => void;
   origin: boolean;
+}
+
+function Call({ run }: { run: Trial }) {
+  const [approaching, show] = useState(false);
+  useEffect(() => {
+    const g=getGlobe()!;
+    let active=false;
+    const read=()=>{
+      const next = g.ships.mooring < 1;
+      if (next!==active) { active=next; show(next); }
+    };
+    read();
+    g.overlays.add(read);
+    return () => { g.overlays.delete(read); };
+  }, []);
+  if (!run.berth) return <><b>Missed call</b><span>Carrier still in the Gulf</span></>;
+  return <><b>{approaching ? 'Coming alongside' : 'At the quay'}</b>
+    <span>{cases[run.id].destination} · day {run.berth.day}</span></>;
 }
 
 /** One caption on the model itself. The chart always retains both lines.
@@ -44,8 +64,7 @@ export function SceneLabel({ chapter, run, previous, day, comparing, toggle, ins
     {inspectButton('Inspect tanks')}
   </div>;
   if (chapter === 'port') return <div className="scene-label">
-    <b>{berth ? `Alongside · day ${berth.day}` : 'Still at Hormuz'}</b>
-    <span>Due on day {Math.ceil(original.eta * 4)/4}</span>
+    <Call run={run} />
     {inspectButton(berth ? 'Watch unloading' : 'Inspect tanks')}
   </div>;
   if (chapter !== 'impact') return null;

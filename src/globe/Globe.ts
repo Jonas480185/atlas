@@ -208,6 +208,8 @@ export class Globe {
     this.ports.gauge();
     this.ports.handle();
     this.ships.focusPort = this.ships.alongside = -1;
+    this.ships.missingClass = -1;
+    this.ships.mooring = 1;
     this.ctl.orbit = false;
     if (port == null) return;
     const view = this.ports.view(port);
@@ -323,8 +325,16 @@ export class Globe {
     const now = performance.now(), raw = (now - this.last) / 1000, dt = Math.min(0.1, raw); this.last = now; this.mean += (Math.min(raw, 2) - this.mean) * 0.08; this.fps = 1 / this.mean;
     // drop resolution when frames run long, restore it when there is headroom
     this.fitFrame(dt);
-    const ceiling = Math.min(devicePixelRatio, this.hi ? 2 : 1.5);
-    if (raw > 0.024 && raw < 1.5) {
+    // Spare frames in orbit do not predict the cost of water at deck
+    // level. Keep the initial pixel budget throughout an interactive case.
+    const ceiling = this.moment || this.ctl.ride
+      ? initialScale(this.res.x,this.res.y,devicePixelRatio,this.hi)
+      : Math.min(devicePixelRatio, this.hi ? 2 : 1.5);
+    if (this.dpr > ceiling) {
+      this.fast = this.slow = 0;
+      this.dpr = ceiling;
+      this.resize();
+    } else if (raw > 0.024 && raw < 1.5) {
       this.fast = 0;
       if (++this.slow > 45 && this.dpr > 0.6) { this.dpr = Math.max(0.6, this.dpr * 0.85); this.slow = 0; this.resize(); }
     } else {
@@ -336,6 +346,7 @@ export class Globe {
     const S = this.ships, ride = !!this.ctl.ride || this.ctl.pullingAway;
     S.aboard = ride;
     S.sel = ride ? this.deckShip : this.selShip;
+    if (S.mooring<1 && !this.ctl.flying && !ride) S.mooring=Math.min(1,S.mooring+dt/3.3);
     S.update(this.day, now / 1000);
     this.ctl.update(Math.min(0.25, raw));
     this.camPos.copy(this.cam.position);
