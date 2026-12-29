@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadWorld } from '../src/sim/nodeWorld';
 import { Freight } from '../src/sim/freight';
+import { Router } from '../src/sim/router';
 import type { SimEvent } from '../src/sim/events';
 
 const w = loadWorld(), f = new Freight(w);
@@ -13,6 +14,24 @@ const nm = (a: string, b: string, closed: string[] = []) => {
 };
 
 describe('sea routes', () => {
+  it('reuses destination trees only while costs match, even if the caller mutates the waits', () => {
+    const wait = new Float64Array(w.net.passages.length), router = new Router(w, { wait });
+    const start = w.gateways[gw('Shanghai')].node, dest = w.gateways[gw('Rotterdam')].node;
+    const open = router.tree(dest, 0), tanker = router.tree(dest, 1);
+    router.setState({ wait: wait.slice() });
+    expect(router.tree(dest, 0) === open).toBe(true);
+    expect(router.tree(dest, 1) === tanker).toBe(true);
+    wait[pass('suez')] = Infinity;
+    router.setState({ wait });
+    const closed = router.tree(dest, 0);
+    expect(closed.dist[start]).toBeGreaterThan(open.dist[start]);
+    expect(router.tree(dest, 1) === tanker).toBe(false);
+    router.setState({ wait });
+    expect(router.tree(dest, 0) === closed).toBe(true);
+    wait[pass('suez')] = 0;
+    router.setState({ wait });
+    expect(router.tree(dest, 0).dist[start]).toBe(open.dist[start]);
+  });
   // published port-to-port distances, nautical miles
   it.each([
     ['Shanghai', 'Rotterdam', [], 10525], ['Shanghai', 'Rotterdam', ['suez'], 13850], ['Singapore', 'Rotterdam', [], 8290], ['Singapore', 'Rotterdam', ['suez'], 11755],
