@@ -7,6 +7,8 @@ describe('simulation clock', () => {
   });
 
   it('labels actual quarter-day expiries without rounding up to the next day', () => {
+    expect(deadline(30.875)).toBe('30 · 21:00');
+    expect(deadline(30.999999)).toBe('30 · 23:59');
     expect([90, 90.25, 90.5, 90.75].map(deadline)).toEqual(['90', '90 · 06:00', '90 · 12:00', '90 · 18:00']);
   });
 

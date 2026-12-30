@@ -1,13 +1,17 @@
 /** Keep the playhead legible at 3× and 8×. One turn spans seven days then. */
 export const clockPeriod = (speed: number) => speed > 1 ? 7 : 1;
 
-/** Expiries are recorded at midnight or one of the three quarter-day ticks. */
+/** Actions and skips can end between quarter days. Never round an
+ * observation into the next day before its daily readings exist. */
 export function clockSuffix(day: number) {
-  return ['', ' · 06:00', ' · 12:00', ' · 18:00'][Math.round(day * 4) % 4];
+  const minute = Math.min(1439, Math.floor((day - Math.floor(day)) * 1440 + 1e-8));
+  if (!minute) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return ` · ${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
 }
 
 export function deadline(day: number) {
-  return String(Math.floor(Math.round(day * 4) / 4)) + clockSuffix(day);
+  return String(Math.floor(day)) + clockSuffix(day);
 }
 
 /** Unlabelled marks in days. Keep the whole ruler under 60 minor ticks. */

@@ -47,7 +47,7 @@ export function exportWindow(series: Sample[]) {
   const url = URL.createObjectURL(new Blob([modelCsv(series)], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `atlas-simulation-${series[0].day}-${series.at(-1)!.day}.csv`;
+  a.download = `atlas-simulation-${Math.floor(series[0].day)}-${Math.floor(series.at(-1)!.day)}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
