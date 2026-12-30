@@ -16,7 +16,8 @@ export function Timeline() {
   const day = review ?? snap.day;
   const m = measures[indicator];
   const { now, count, step, span, next } = timeAxis(history, data);
-  const ticks = useMemo(() => ruler(step, count).map(d => `M${d * 1000 / span} 0v4`).join(''), [step, count, span]);
+  const ticks = useMemo(() => ruler(step, count)
+    .map(d => `M${d * 1000 / span} 0v${d * 2 % step === 0 ? 4 : 2.5}`).join(''), [step, count, span]);
   const x = (n: number) => `${100 * n / span}%`;
   const date = (e: PointerEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -31,7 +32,7 @@ export function Timeline() {
     const y = (v: number) => 2 + 25 * (hi - v) / (hi - lo);
     const line = data.map((p, i) => `${i ? 'L' : 'M'}${(1000 * p.day / span).toFixed(2)} ${y(p[indicator]).toFixed(1)}`).join('');
     return {
-      line, base: y(m.normal),
+      line, base: y(m.normal), y,
       record: significant ? { day: peak.day, y: y(peak[indicator]), value: m.format(peak[indicator]), label: trough ? 'Low' : 'High' } : null,
       area: `${line}L${1000 * data[data.length - 1].day / span} 30H0Z`,
     };
@@ -50,7 +51,8 @@ export function Timeline() {
   const last = past.at(-1);
   const start = last?.start, event = last && labels.get(last.id);
   const { record } = path;
-  const reading = m.format(data[data.length - 1][indicator]);
+  const current = data[data.length - 1];
+  const reading = m.format(current[indicator]);
   const seek = (at: number) => {
     setPlaying(false);
     lookBack(at);
@@ -76,7 +78,7 @@ export function Timeline() {
         {start == null && !record && now >= 1 && <span className="seek-help">Drag to replay</span>}
       </div>
       <div className="track" ref={track} role="slider" tabIndex={0} aria-label={`Timeline. ${m.name}. Move back to review earlier days`}
-        aria-disabled={busy} aria-valuemin={0} aria-valuemax={Math.floor(now)} aria-valuenow={Math.floor(day)} aria-valuetext={`Day ${Math.floor(day)}, ${m.name} ${reading}`}
+        aria-disabled={busy} aria-valuemin={0} aria-valuemax={Math.floor(now)} aria-valuenow={Math.floor(day)} aria-valuetext={`Day ${deadline(day)}, ${m.name} ${reading}`}
         onPointerDown={e => {
           if (!e.isPrimary || e.button !== 0 || busy) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -98,13 +100,15 @@ export function Timeline() {
           <svg className="strip" viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true">
             <defs>
               <linearGradient id="track-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop stopColor="var(--chart)" stopOpacity=".23" /><stop offset="1" stopColor="var(--chart)" stopOpacity=".01" />
+                <stop stopColor="var(--transport-accent)" stopOpacity=".32" /><stop offset="1" stopColor="var(--transport-accent)" stopOpacity=".01" />
               </linearGradient>
             </defs>
             <path className="under-line" d={path.area} />
             <path d={`M0 ${path.base}H1000`} className="guide" />
             <path d={path.line} className="observed" />
           </svg>
+          <i className="time-point" style={{ left: x(current.day), top: `${path.y(current[indicator]) * 100 / 30}%` }} />
+          {point && point.day < day && <i className="time-probe" style={{ left: x(point.day), top: `${path.y(point[indicator]) * 100 / 30}%` }} />}
           {record && record.day !== day && <i className="record-pin" style={{ left: x(record.day), top: `${record.y * 100 / 30}%` }} />}
         </div>
         <div className="evbars">
@@ -123,7 +127,7 @@ export function Timeline() {
         <i className="needle" style={{ left: x(day) }} />
         {point && <output style={{ left: x(point.day) }}
           className={point.day < span / 3 ? 'start' : point.day > span * 2 / 3 ? 'end' : ''}>
-          Day {Math.floor(point.day)} · {m.name} <b>{m.format(point[indicator])}</b>
+          Day {deadline(point.day)} · {m.name} <b>{m.format(point[indicator])}</b>
         </output>}
       </div>
     </div>

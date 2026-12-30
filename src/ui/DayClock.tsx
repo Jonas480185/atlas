@@ -17,7 +17,7 @@ const digits = (day: number) => String(day).padStart(3, '0');
 const Register = memo(function Register({ day, review, speed }: Reading) {
   const counter = useRef<HTMLSpanElement>(null);
   const last = useRef({ day, review });
-  const value = digits(day);
+  const value = digits(day), zeros = value.length - String(day).length;
   useLayoutEffect(() => {
     const before = last.current;
     last.current = { day, review };
@@ -26,8 +26,8 @@ const Register = memo(function Register({ day, review, speed }: Reading) {
         matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     if (day - before.day > 1) {
-      const landing = node.animate([{ transform: 'translateY(-3px)', color: '#ffcf83' }, { transform: 'none' }],
-        { duration: 460, easing: 'ease-out' });
+      const landing = node.animate([{ transform: 'translateY(-2px)', color: 'var(--gold)' }, { transform: 'none' }],
+        { duration: 360, easing: 'ease-out' });
       return () => landing.cancel();
     }
     const prior = digits(before.day).padStart(value.length, '0');
@@ -43,34 +43,39 @@ const Register = memo(function Register({ day, review, speed }: Reading) {
   return <strong role="timer" aria-label={`Day ${day}`}>
     <span className="day">Day</span>{' '}
     <span ref={counter} aria-hidden="true" className={`digits${value.length > 3 ? ' long' : ''}`}>
-      {value.split('').map((d, i) => <i key={i}><b>{d}</b></i>)}
+      {value.split('').map((d, i) => <i key={i} className={i < zeros ? 'padding-zero' : undefined}><b>{d}</b></i>)}
     </span>
   </strong>;
 }, (prev, next) => next.busy || (prev.day === next.day && prev.review === next.review && prev.speed === next.speed));
 
 function Playback({ running, period }: { running: boolean; period: number }) {
-  const meter = useRef<HTMLSpanElement>(null);
+  const meter = useRef<SVGCircleElement>(null);
   useEffect(() => {
     const globe = getGlobe(), node = meter.current;
-    if (!globe || !node || globe.ctl.calm) return;
-    // The ships and the progress bar share one interpolated clock and one render loop.
+    if (!running || !globe || !node || globe.ctl.calm) return;
+    // The ships and the progress ring share one interpolated clock and one render loop.
     let previous = -1;
     const update = () => {
       const percent = Math.floor((globe.day / period % 1) * 100);
-      if (percent !== previous) node.style.transform = `scaleX(${percent / 100})`;
+      if (percent !== previous) node.style.strokeDashoffset = String(100 - percent);
       previous = percent;
     };
     globe.overlays.add(update);
     return () => { globe.overlays.delete(update); };
-  }, [period]);
+  }, [period, running]);
 
   const action = running ? 'Pause' : 'Run';
   return <button className="play" aria-label={action} aria-keyshortcuts="Space"
-    title={`${action} (Space) · One bar per ${period === 1 ? 'day' : 'week'}`} onClick={() => setPlaying(!running)}>
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d={running ? 'M5 4h5v16H5zM14 4h5v16h-5z' : 'M6 3.7v16.6L20 12z'} />
+    title={`${action} (Space) · One rotation per ${period === 1 ? 'day' : 'week'}`} onClick={() => setPlaying(!running)}>
+    <svg className="play-symbol" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      {running
+        ? <><rect x="5" y="4" width="5" height="16" rx="1.5" /><rect x="14" y="4" width="5" height="16" rx="1.5" /></>
+        : <path d="M6.5 5.3q0-2.7 2.4-1.3l11 6.7q2 1.3 0 2.6L8.9 20q-2.4 1.4-2.4-1.3Z" />}
     </svg>
-    <span ref={meter} className="play-meter" aria-hidden="true" />
+    <svg className="play-meter" viewBox="0 0 56 56" fill="none" strokeWidth="1.75" aria-hidden="true">
+      <circle cx="28" cy="28" r="27" stroke="currentColor" opacity=".18" />
+      <circle ref={meter} cx="28" cy="28" r="27" pathLength="100" stroke="currentColor" strokeDasharray="100" strokeDashoffset="100" />
+    </svg>
   </button>;
 }
 
