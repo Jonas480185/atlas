@@ -14,7 +14,7 @@
     "case:suez": "vite-node --script scripts/suez.ts"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/archivo": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0",
