@@ -28,17 +28,18 @@ export class Vessels {
     this.pos = new Float32Array(n * 3); this.dir = new Float32Array(n * 3); this.inf = new Float32Array(n * 4); this.g = new InstancedBufferGeometry();
     this.g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); this.g.setIndex([0, 1, 2, 0, 2, 3]);
     const mk = (a: Float32Array, k: number) => { const t = new InstancedBufferAttribute(a, k); t.setUsage(DynamicDrawUsage); return t; }; this.P = mk(this.pos, 3); this.D = mk(this.dir, 3); this.I = mk(this.inf, 4); this.g.setAttribute('p', this.P); this.g.setAttribute('d', this.D); this.g.setAttribute('q', this.I);
-    this.mat = new ShaderMaterial({ side: DoubleSide, transparent: true, depthWrite: false, uniforms: { uRes: { value: res }, uCam: { value: cam }, uAlt: { value: 1 }, uT: { value: 0 }, uPx: { value: 1 }, uSel: { value: -1 }, uFocus: { value: 0 }, uSun: shared.uSun ?? { value: new Vector3(1, 0, 0) }, uModel: { value: 0 }, uLen: { value: 0.001 } },
-      vertexShader: /* glsl */ `attribute vec3 p,d; attribute vec4 q; uniform vec3 uCam,uSun; uniform float uAlt,uPx,uSel,uLen,uModel,uFocus; varying vec2 vQ,vEye; varying vec4 vI; varying float vA,vSel,vLight;
+    this.mat = new ShaderMaterial({ side: DoubleSide, transparent: true, depthWrite: false, uniforms: { uRes: { value: res }, uCam: { value: cam }, uAlt: { value: 1 }, uT: { value: 0 }, uPx: { value: 1 }, uSel: { value: -1 }, uFocus: { value: 0 }, uAtlas: shared.uAtlas ?? { value: 0 }, uSun: shared.uSun ?? { value: new Vector3(1, 0, 0) }, uModel: { value: 0 }, uLen: { value: 0.001 } },
+      vertexShader: /* glsl */ `attribute vec3 p,d; attribute vec4 q; uniform vec3 uCam,uSun; uniform float uAlt,uPx,uSel,uLen,uModel,uFocus,uAtlas; varying vec2 vQ,vEye; varying vec4 vI; varying float vA,vSel,vLight;
       void main(){ vQ=position.xy; if(vQ.x<0.) vQ.x*=1.+2.2*uModel; vQ.y*=1.+.9*uModel; vI=q; vec3 n=normalize(p), r=normalize(cross(d,n)); float dist=length(uCam-p);
         float size=dist*uPx*mix(4.6,3.3,smoothstep(.25,2.,uAlt)); size=max(size,.0011); vSel=float(abs(uSel-float(gl_InstanceID))<.5); size*=1.+vSel*.9+step(.5,q.y)*step(q.y,1.5)*.25;
+        size*=1.-.20*uAtlas*(1.-vSel);
         size=mix(size,uLen*.36*(.80+.35*fract(float(gl_InstanceID)*.61803)),uModel);
         vLight=smoothstep(-.18,.24,dot(n,uSun));
         vec3 eye=normalize(uCam-p);
         vEye=vec2(dot(eye,d),dot(eye,r));
         vA=q.w*mix(1.,.46,uFocus*(1.-vSel))*smoothstep(.02,.22,dot(n,normalize(uCam-p)));
         vec3 P=mix(p*1.0014,n*1.000258,uModel)+(d*vQ.x*2.6+r*vQ.y*1.15)*size; gl_Position=projectionMatrix*modelViewMatrix*vec4(P,1.); if(vA<.01) gl_Position=vec4(2.,2.,2.,1.); }`,
-      fragmentShader: /* glsl */ `varying vec2 vQ,vEye; varying vec4 vI; varying float vA,vSel,vLight; uniform float uModel,uT; float hs(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
+      fragmentShader: /* glsl */ `varying vec2 vQ,vEye; varying vec4 vI; varying float vA,vSel,vLight; uniform float uModel,uT,uAtlas; float hs(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
       vec3 cls(float c){ return c<.5||c>3.5?vec3(.98,.67,.24):(c<2.5?vec3(.30,.86,.78):vec3(.71,.67,1.)); }
       void main(){ float x=vQ.x*2.6, y=vQ.y*1.15; // hull from -0.75 to 1.05, tapering bow
         float w=.40*(1.-smoothstep(.25,1.05,x)); float hull=(1.-smoothstep(-.10,.10,abs(y)-w))*smoothstep(-.88,-.72,x)*(1.-smoothstep(1.0,1.1,x));
@@ -46,6 +47,8 @@ export class Vessels {
         vec3 c=cls(vI.x); float wait=step(.5,vI.y)*step(vI.y,1.5), re=step(1.5,vI.y); c=mix(c,vec3(1.,.25,.62),wait); 
         float glow=exp(-(x*x*.9+y*y*4.5)*1.6)*.32; if(re>.5){ wake*=1.9; }
         vec3 wc=mix(c,vec3(1.,.25,.62),re); float body=hull*mix(.55,1.,vI.z); float a=max(body,max(wake,glow*.8)); vec3 k=(body>.3?mix(c,vec3(1.),.12+vSel*.6):wc)*1.25;
+        // Preserve the class and detour hues when several wakes overlap on dark water.
+        k=mix(k,k*k*.57,uAtlas*(1.-vSel));
         if(uModel>.01){
           // Express waves in hull lengths, so the two sides meet the bow and stern.
           float X=x*.36,Y=abs(y)*.36, b=.46-X, aft=max(0.,b-.90);

@@ -41,6 +41,9 @@ export class Globe {
   private gl: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(32, 1, 0.01, 20); ctl: Controller; planet: Planet; private solids: Solids; marks: Markers; ports: Harbours; private heavens: Heavens; private post: Post; private lanes: Lanes; private arcs: Arcs; private policy: Arcs; private route: Arcs; ships: Vessels;
   private res = new Vector2(); private camPos = new Vector3(); private last = performance.now(); private raf = 0; private labels: Label[] = []; private countries: Country[] = []; private dirty = true; private lastCam = new Vector3(); private labelClock = 0;
   day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private budget = new FrameBudget(); fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
+  private cartography: 'atlas' | 'satellite' = 'atlas';
+  private atlasMix = 1;
+  private readonly backdrop = new Color();
   readonly overlays = new Set<() => void>();
   private readonly overlayBounds: Bounds[] = [];
   private marketBounds: Bounds | null = null;
@@ -61,7 +64,7 @@ export class Globe {
   onPick: (p: Pick) => void = () => {}; onHover: (p: Pick, x: number, y: number) => void = () => {};
   constructor(readonly canvas: HTMLCanvasElement, readonly root: HTMLElement, readonly w: World, n: number, calm: boolean, readonly hi: boolean) {
     this.gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); this.gl.setClearColor(0x000000); this.gl.info.autoReset = true; this.planet = new Planet(hi); this.post = new Post(this.gl, hi ? 4 : 2, hi ? 6 : 5); this.solids = new Solids(this.planet.u); this.marks = new Markers(w, this.planet.u); if (!hi) this.dpr = Math.min(this.dpr, 1.5);
-    this.lanes = new Lanes(w, this.res, this.camPos); this.arcs = new Arcs(this.res); this.policy = new Arcs(this.res); this.route = new Arcs(this.res); this.ships = new Vessels(w, this.res, this.camPos, n, this.planet.u);
+    this.lanes = new Lanes(w, this.res, this.camPos, this.planet.u.uAtlas); this.arcs = new Arcs(this.res); this.policy = new Arcs(this.res); this.route = new Arcs(this.res); this.ships = new Vessels(w, this.res, this.camPos, n, this.planet.u);
     const gate = this.marks.gates[w.net.passages.findIndex(p => p.id === 'suez')];
     this.courses = new Courses(this.res, this.camPos, gate ? toXYZ(gate.lon, gate.lat, [0, 0, 0]) : [0, 0, 0]);
     this.scene.add(this.courses.mesh);
@@ -148,6 +151,23 @@ export class Globe {
     this.ships.set(v, at);
     if (this.replayDay != null) this.ships.replay(this.replayDay);
   }
+  setCartography(mode: 'atlas' | 'satellite') {
+    this.cartography = mode;
+  }
+
+  // At harbour and deck scale both styles use the native, sunlit materials.
+  private updateCartography(alt: number, dt: number) {
+    const target = this.cartography === 'atlas' ? 1 : 0;
+    this.atlasMix += (target - this.atlasMix) * (this.ctl.calm ? 1 : Math.min(1, dt * 12));
+    if (Math.abs(target - this.atlasMix) < .002) this.atlasMix = target;
+    const k = Math.min(1, Math.max(0, (alt - .18) / .64));
+    const weight = this.atlasMix * k * k * (3 - 2 * k);
+    if (weight === this.planet.u.uAtlas.value) return;
+    this.planet.u.uAtlas.value = weight;
+    this.post.bloom = 1 - .6 * weight;
+    this.gl.setClearColor(this.backdrop.setRGB(.001, .003, .008).multiplyScalar(weight));
+  }
+
   setBase(b: Float32Array) { this.lanes.setBase(b); }
   setEdges(e: Float32Array, jump = false) { this.lanes.set(e, jump); }
   /** Colours countries on a scale that adapts to the size of the shock; returns the value at full colour. */
@@ -276,7 +296,9 @@ export class Globe {
   }
   private makeLabels() {
     this.w.net.passages.forEach((p, i) => {
-      const b = document.createElement('button'), m = MAJOR.indexOf(p.id); this.add(p.name, this.marks.gates[i].lon, this.marks.gates[i].lat, 'passage', m >= 0 ? 100 - m : 40, m >= 0 ? 9 : 2.1, b); b.dataset.p = String(i); b.type = 'button'; b.addEventListener('click', () => this.onPick({ kind: 'passage', passage: i }));
+      const b = document.createElement('button'), m = MAJOR.indexOf(p.id); this.add(p.name, this.marks.gates[i].lon, this.marks.gates[i].lat, 'passage', m >= 0 ? 100 - m : 40, m >= 0 ? 9 : 2.1, b); b.dataset.p = String(i);
+      if (p.id === 'malacca') b.setAttribute('aria-label', p.name);
+      b.type = 'button'; b.addEventListener('click', () => this.onPick({ kind: 'passage', passage: i }));
       b.addEventListener('wheel', (e) => this.canvas.dispatchEvent(new WheelEvent('wheel', e)), { passive: true });
     });
     for (const g of [...this.w.gateways].sort((a, b) => b.calls - a.calls).slice(0, 110)) {
@@ -299,10 +321,18 @@ export class Globe {
         if (x > l + 4 && x < w - r - 8 && y > Math.max(t, 64) + 8 && y < h - b - 20) {
           // A port or canal label can sit on either side of its anchor.
           for (let side = 0; side < (L.kind === 'land' ? 1 : 2); side++) {
+            // The westbound trunk runs directly behind Malacca's left label.
+            // Try its short name to the east before covering that traffic.
+            const malacca = L.kind === 'passage' && this.w.net.passages[+L.el.dataset.p!].id === 'malacca';
+            const compact = malacca && side === 0 && x + L.w >= w - r;
             const start = x - (L.kind === 'land' ? L.w / 2 : side * L.w);
-            const end = start + L.w;
+            const end = start + (compact ? 69 : L.w);
             if (start <= l + 4 || end >= w - r || !reserveArea(used, start, y - 11, end, y + 11)) continue;
             on = true;
+            if (malacca) {
+              const name = compact ? 'Malacca' : L.el.getAttribute('aria-label')!;
+              if (L.el.textContent !== name) L.el.textContent = name;
+            }
             L.el.classList.toggle('flip', side === 1);
             L.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
             break;
@@ -332,6 +362,7 @@ export class Globe {
     this.camPos.copy(this.cam.position);
     this.cam.updateMatrixWorld();
     const alt = this.cam.position.length() - 1, u = this.planet.u;
+    this.updateCartography(alt, dt);
     // the sun hangs off to one side, so relief always throws shade and the night side stays in view
     const light = (this.sun - 0.5) * 240, deck: Vector3 = u.uDeck.value;
     if (this.ctl.ride || this.ctl.pullingAway) {
