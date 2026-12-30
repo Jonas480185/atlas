@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from '
 import { fmt } from './charts';
 import { deviation, extremes, indicators, measures, movement, nearest, nextMove, type Bulletin, type Move } from './impact';
 import { Icon } from './Symbols';
-import { lookBack, openWorld, setPlaying, showOverlay, useAtlas, visibleHistory, type Indicator, type Sample } from './store';
+import { getGlobe, lookBack, openWorld, setPlaying, showOverlay, useAtlas, visibleHistory, type Indicator, type Sample } from './store';
 
 export function reviewDay(day: number) {
   if (useAtlas.getState().busy) return;
@@ -125,11 +125,28 @@ export function Markets({ items }: { items: Bulletin[] }) {
   const history = useAtlas(s => s.history), review = useAtlas(s => s.review), snap = useAtlas(s => s.snap);
   const chosen = useAtlas(s => s.indicator), expanded = useAtlas(s => s.overlay === 'market');
   const data = useMemo(() => visibleHistory({ history, review, snap }), [history, review, snap]);
+  const panel = useRef<HTMLElement>(null);
+  const position = useAtlas(s => s.suez?.shot);
+  const obscured = useAtlas(s => s.drawer || s.tray || s.overlay === 'log' || s.bare || !!s.caption);
+  useEffect(() => {
+    const globe = getGlobe(), node = panel.current;
+    if (!globe || !node || obscured) return;
+    const measure = () => globe.setMarketBounds(node.getBoundingClientRect());
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    addEventListener('resize', measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      removeEventListener('resize', measure);
+      globe.setMarketBounds(null);
+    };
+  }, [expanded, position, obscured]);
   const short = useMemo(() => data.slice(-90), [data]);
   const latest = data[data.length - 1];
   const signal = (key: Indicator) => review == null ? items.find(n => n.metric === key)?.day : undefined;
   if (!latest) return null;
-  return <section className={`markets${expanded ? ' expanded' : ''}`} aria-label="World markets">
+  return <section ref={panel} className={`markets${expanded ? ' expanded' : ''}`} aria-label="World markets">
     <button className="world-link" onClick={openWorld}><Icon name="world" />World figures<Icon name="arrow" /></button>
     <Chart key={chosen} metric={chosen} data={data} expanded={expanded} signal={signal(chosen)} />
     <div className="quotes">
@@ -144,7 +161,7 @@ export function Markets({ items }: { items: Bulletin[] }) {
           }}>
           {day != null && <i key={day} className="quote-pulse" aria-hidden="true" />}
           <span>{m.name}</span><em>{m.short}</em><Spark metric={key} data={short} />
-          <b>{m.format(v)}{key === 'equity' && tone !== 'flat' && <small>{fmt.pct(v, 1)}</small>}</b>
+          <b>{m.format(v)}{key === 'equity' && tone !== 'flat' && <small>{fmt.pct(v, 2)}</small>}</b>
         </button>;
       })}
     </div>

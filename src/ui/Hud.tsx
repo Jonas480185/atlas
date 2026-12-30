@@ -40,7 +40,10 @@ export function Status() {
     key={current.id} onClick={() => showOverlay(open ? null : 'log')}>
     <ActionIcon kind={action} />
     <b>{name}</b>
-    <span>{left == null ? `${Math.round(current.severity * 100)}%` : `${left} ${left === 1 ? 'day' : 'days'} left`}</span>
+    <span>{left == null ? `${Math.round(current.severity * 100)}%` : <>
+      <span className="strength-readout">{Math.round(current.severity * 100)}%</span>
+      {left} {left === 1 ? 'day' : 'days'} left
+    </>}</span>
     {snap.events.length > 1 && <em>+{snap.events.length - 1}</em>}
     <Icon name="down" />
     {left != null && <i style={{ transform: `scaleX(${Math.max(0, 1 - (snap.day - current.start) / current.duration!)})` }} />}

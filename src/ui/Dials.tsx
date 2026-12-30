@@ -117,7 +117,7 @@ function Dial({ e, lon, lat, locked, multi }: { e: SimEvent; lon: number; lat: n
     else if (e.gateway != null) select({ kind: 'port', port: e.gateway });
     else showOverlay('log');
   };
-  const width = 60 + Math.min(152, Math.max(83, caption.length * 7.1, end.length * 7.1));
+  const width = multi ? 210 : e.kind === 'passage' || e.kind === 'port' ? 148 : 60 + Math.max(76, caption.length * 6.35);
   return <div className={`dial ${locked ? 'locked' : ''}`} data-reopen={reopen} data-lon={lon} data-lat={lat} data-width={width}>
     <div className="ring" ref={ref} role="slider" tabIndex={locked ? -1 : 0} aria-disabled={locked} aria-label={`${name}: ${measure}`}
       aria-valuemin={5} aria-valuemax={max * 100} aria-valuenow={Math.round(v * 100)} aria-valuetext={`${Math.round(v * 100)}%`}

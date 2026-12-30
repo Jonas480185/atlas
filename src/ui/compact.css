@@ -142,6 +142,10 @@
   }
   .operation b { font-size: 14px; }
   .operation .action-art { display: block; width: 22px; }
+  .operation .symbol:last-of-type { display: block; width: 16px; }
+  .operation { gap: 7px; }
+  .operation .strength-readout { display: inline; }
+  .operation .strength-readout::after { content: ' · '; }
   .operation span { font-size: 12px; }
   .markets:not(.expanded) .ticker:nth-child(n+4) { display: none; }
   .markets:not(.expanded) .quotes { flex: 1; justify-content: space-between; gap: 6px; }
@@ -216,7 +220,7 @@
     top: auto; bottom: var(--dock); left: 0; right: 0; width: 100%; padding: 13px var(--edge) 14px;
     background: linear-gradient(0deg,#06111bfa, #06111bef); border-top: 1px solid #6487976e;
   }
-  .course::before,.course small { display: none; }
+  .course::before { display: none; }
   .course .dismiss { top: 7px; right: 5px; }
   .course strong { padding-right: 26px; font-size: 17px; margin: 0; }
   .course p { font-size: 14px; margin: 4px 0; }
@@ -246,9 +250,11 @@
   .chrome > .topline { gap: 0; }
   .topline .links { gap: 0; }
   .topline h1 { font-size: 15px; }
+  .operation .action-art { display: none; }
+  .operation { gap: 5px; }
   .markets:not(.expanded) .ticker em { font-size: 12px; }
   .markets:not(.expanded) .ticker b { font-size: 16px; }
-  .markets:not(.expanded) .ticker b small { display: none; }
+  .markets:not(.expanded) .ticker b small { margin-left: 3px; font-size: 11px; }
   .transport { gap: 5px; }
   .speed { margin-left: 0; }
   .jump button:first-child { padding: 0 3px; }
@@ -295,7 +301,8 @@
   }
   .markets:not(.expanded) .ticker em { font-size: 12px; }
   .markets:not(.expanded) .ticker b { font-size: 14px; }
-  .markets:not(.expanded) .ticker b small { display: none; }
+  .markets:not(.expanded) .ticker b small { margin-left: 4px; font-size: 11px; }
+  .markets:not(.expanded) .ticker[data-metric=equity] .spark { display: none; }
   .markets:not(.expanded) .ticker .spark { display: block; width: 38px; margin-left: auto; margin-right: 8px; }
   .tools {
     left: var(--edge); top: calc((100% - var(--dock) + var(--head) + 36px) / 2);
@@ -331,7 +338,8 @@
   .speed button,.jump button { min-width: 31px; padding: 0 4px; }
   .suez .course { bottom: var(--dock); padding: 9px 0; }
   .course strong { font-size: 15px; margin-top: 0; padding-right: 25px; }
-  .course small,.route-key { display: none; }
+  .course p span { font-size: 12px; }
+  .route-key { display: none; }
   .course .dismiss { top: -1px; }
   .course p { font-size: 13px; margin: 4px 0; }
   .course .voyage-actions { margin-top: 8px; }

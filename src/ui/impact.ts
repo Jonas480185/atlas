@@ -17,7 +17,7 @@ const pct = (n: number) => fmt.pct(n, 2);
 const points = (v: number) => (v * 100).toFixed(2);
 export const measures: Record<Indicator, Measure> = {
   equity: {
-    name: 'Simulated stock index', short: 'Sim. stocks', normal: 1, range: .001, adverse: -1,
+    name: 'Simulated stock index', short: 'Sim. stock index', normal: 1, range: .001, adverse: -1,
     description: 'This simulated stock index tracks producers’ earnings. Output sets sales volume. Higher input costs reduce a 10% margin at fixed selling prices. Normal is 100. No live quotes.',
     format: points, levels: [.005, .01, .02, .05, .1, .2, .3, .5],
   },

@@ -165,6 +165,7 @@ aside .solid { background: #244252; }
 .operation b { font-size: 16px; font-weight: 610; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .operation .action-art { width: 31px; }
 .operation span,.operation .symbol { color: #ffa08a; white-space: nowrap; }
+.operation .strength-readout { display: none; }
 .operation em { font-weight: 680; color: var(--ink); }
 .operation.confirmed { animation: confirm .52s var(--ease); }
 .operation.confirmed::before,.operation.confirmed::after {

@@ -36,8 +36,8 @@
   mask-image: linear-gradient(transparent, black 14%, black 86%, transparent);
 }
 .course .dismiss { position: absolute; top: 6px; right: -5px; }
-.course small { font-size: 13px; color: var(--ink2); }
-.course strong { display: block; font-size: clamp(19px, 1.55vw, 27px); font-weight: 620; line-height: 1.2; margin-top: 6px; text-wrap: balance; }
+.course p span { font-size: 13px; color: var(--ink2); }
+.course strong { display: block; padding-right: 28px; font-size: clamp(19px, 1.55vw, 27px); font-weight: 620; line-height: 1.2; margin-top: 6px; text-wrap: balance; }
 .course p { font-size: 16px; margin: 8px 0 13px; }
 .course p b { color: var(--gold); }
 .route-key { display: flex; align-items: center; gap: 7px; color: #d3e7ec; font-size: 13px; }

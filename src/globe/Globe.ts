@@ -32,6 +32,14 @@ export class Globe {
   day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private slow = 0; private fast = 0; fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
   readonly overlays = new Set<() => void>();
   readonly dialBounds: [number, number, number, number][] = [];
+  private marketBounds: [number, number, number, number] | null = null;
+  /** A small screen can have a floating quote strip instead of a side
+   * rail. Reserve exactly that area without shrinking the whole globe. */
+  setMarketBounds(rect: DOMRect | null) {
+    this.marketBounds = rect?.width && rect.height
+      ? [rect.left - 7, rect.top - 4, rect.right + 7, rect.bottom + 4] : null;
+    this.dirty = true;
+  }
   private courses: Courses;
   labelsOn = true; private replayDay: number | null = null; private routeOf: unknown = null; private armed = false; private leaning = 0;
   onPick: (p: Pick) => void = () => {}; onHover: (p: Pick, x: number, y: number) => void = () => {};
@@ -241,15 +249,32 @@ export class Globe {
   private landLabels() { for (const [, n, lon, lat, rank] of this.countries) if (rank <= 5) this.add(n, lon, lat, 'land', 30 - rank * 2, rank <= 2 ? 3.6 : rank <= 3 ? 2.1 : 1.6); this.dirty = true; }
   private placeLabels() {
     const { x: w, y: h } = this.res, v = new Vector3(), dist = this.ctl.cur.dist, used = this.dialBounds.slice(), { l, r, t, b } = this.inset;
+    if (this.marketBounds) used.push(this.marketBounds);
     if (this.dirty) this.labels.sort((a, c) => Number(c.hot) - Number(a.hot) || c.prio - a.prio);
     for (const L of this.labels) {
       const focus = this.courses.mesh.visible;
       const relevant = !this.harbourLight && (!focus || (L.kind === 'passage' && ['suez', 'good_hope'].includes(this.w.net.passages[+L.el.dataset.p!].id)));
       let on = relevant && this.labelsOn && !this.ctl.ride && (dist < L.min || L.hot); if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
       if (on) {
-        v.project(this.cam); const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, flip = L.kind !== 'land' && x + L.w > w - r, off = L.kind === 'land' ? -L.w / 2 : flip ? -L.w : 0, box: [number, number, number, number] = [x + off, y - 10, x + off + L.w, y + 10];
-        L.el.classList.toggle('flip', flip); on = x + Math.min(off, 0) > l + 4 && x < w - r - 8 && box[2] < w - r && y > Math.max(t, 64) + 8 && y < h - b - 20 && !used.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]); if (on) { used.push(box); L.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; }
-      } L.el.classList.toggle('on', on); if (L.el instanceof HTMLButtonElement && L.el.tabIndex !== (on ? 0 : -1)) L.el.tabIndex = on ? 0 : -1;
+        v.project(this.cam);
+        const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h;
+        on = false;
+        if (x > l + 4 && x < w - r - 8 && y > Math.max(t, 64) + 8 && y < h - b - 20) {
+          // A port or canal label can sit on either side of its anchor.
+          for (let side = 0; side < (L.kind === 'land' ? 1 : 2); side++) {
+            const start = x - (L.kind === 'land' ? L.w / 2 : side * L.w);
+            const end = start + L.w;
+            if (start <= l + 4 || end >= w - r || used.some(q =>
+              start < q[2] && end > q[0] && y - 11 < q[3] && y + 11 > q[1])) continue;
+            on = true;
+            L.el.classList.toggle('flip', side === 1);
+            L.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+            used.push([start, y - 11, end, y + 11]);
+            break;
+          }
+        }
+      }
+      L.el.classList.toggle('on', on); if (L.el instanceof HTMLButtonElement && L.el.tabIndex !== (on ? 0 : -1)) L.el.tabIndex = on ? 0 : -1;
     }
   }
   // --- loop
