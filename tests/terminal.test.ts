@@ -4,13 +4,21 @@ import { referenceRate } from '../src/sim/markets';
 import { loadWorld } from '../src/sim/nodeWorld';
 import { trace } from '../src/ui/market-analysis';
 import { sample, visibleHistory } from '../src/ui/store';
-import { axisLabels, modelCsv, monthly, monthLabel, ordered, ratio, windowStart } from '../src/ui/terminal';
+import { axisLabels, modelCsv, monthly, monthLabel, observedName, ordered, ratio, windowStart } from '../src/ui/terminal';
 
 const world = loadWorld();
 const initial = new Engine(world, 50).snapshot();
 const base = sample(initial);
 
 describe('observed traffic', () => {
+  it('only links exact passage matches to the map', () => {
+    const find = (id: string) => world.net.passages.find(p => p.id === id)!;
+    expect(observedName(find('suez'))).toBe('Suez Canal');
+    expect(observedName(find('good_hope'))).toBe('Cape of Good Hope');
+    expect(observedName(find('horn'))).toBeNull();
+    expect(observedName(find('danish'))).toBeNull();
+  });
+
   it('uses the common calendar and omits the incomplete last month at every passage', () => {
     const { dates, locations } = monthly(world.portwatch);
     expect(dates).toHaveLength(95);

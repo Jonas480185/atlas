@@ -80,7 +80,7 @@ aside { position: absolute; z-index: 4; right: var(--edge); top: var(--head); bo
 input { caret-color: var(--gold); }
 button, select { touch-action: manipulation; }
 button:disabled { cursor: default; }
-button:focus-visible, select:focus-visible, [role=slider]:focus-visible { outline: 2px solid var(--bright); outline-offset: 3px; }
+button:focus-visible, select:focus-visible, [role=slider]:focus-visible { outline: 2px solid var(--chart); outline-offset: 2px; }
 .symbol { display: block; width: 19px; height: 19px; flex: none; }
 .chrome::before {
   content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;

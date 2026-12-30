@@ -15,8 +15,9 @@ import { WorldPanel } from './WorldPanel';
 import { Compass, Icon } from './Symbols';
 import { stepOff } from './suez';
 import { SuezCallout } from './SuezCallout';
-import { Tape, Exposure, Legend } from './Workspace';
+import { Tape, Exposure, Legend, MapControls, Context } from './Workspace';
 import { inspectMarket } from './MarketChart';
+import { observedName } from './terminal';
 import { shortView } from './layout';
 
 function keys(e: KeyboardEvent) {
@@ -61,10 +62,10 @@ function Instruments() {
   };
   return <>
     <header className="topline">
-      <h1><Compass />Atlas</h1>
+      <h1><Compass />Atlas<small>Trade intelligence</small></h1>
       <CommandBar />
       <Status />
-      <span className="origin-tag">Trade model <b>2023 baseline</b></span>
+      <Context />
       <div className="links">
         <button className="open-log text" aria-label="Event log" aria-keyshortcuts="L" aria-expanded={log}
           onClick={() => showOverlay(log ? null : 'log')}><Icon name="log" /><span>Log</span></button>
@@ -78,6 +79,7 @@ function Instruments() {
     <Tape />
     <Exposure />
     <Legend />
+    <MapControls />
     <Tools />
     <SuezCallout />
     <div className="inspection">
@@ -124,7 +126,7 @@ export function App() {
         const desk = wide && overlay === 'market' && innerWidth >= 1220;
         if (desk && !riding && !comparing) {
           const columns = document.querySelector<HTMLElement>('.markets.expanded');
-          getGlobe()?.setInset(0, columns?.offsetWidth ?? watch, 94, 96);
+          getGlobe()?.setInset(0, (columns?.offsetWidth ?? watch) + edge, 94, 96);
           return;
         }
         const left = riding ? 0 : (tool ? 245 : actions?.offsetWidth ?? 168) + edge;
@@ -147,6 +149,18 @@ export function App() {
     addEventListener('pointerdown', outside);
     return () => { removeEventListener('keydown', keys); removeEventListener('pointerdown', outside); };
   }, []);
+  const observed = useAtlas(s => s.observed), comparison = useAtlas(s => s.comparison);
+  const showingTraffic = useAtlas(s => s.marketSource === 'traffic' || (s.marketSource === 'auto' && !s.marks.length));
+  useEffect(() => {
+    const passages = useAtlas.getState().world?.net.passages;
+    if (!ready || !passages) return;
+    labels.current?.querySelectorAll<HTMLButtonElement>('.passage').forEach(button => {
+      const match = observedName(passages[Number(button.dataset.p)]);
+      if (showingTraffic && match && (match === observed || match === comparison))
+        button.dataset.series = match === observed ? 'primary' : 'peer';
+      else delete button.dataset.series;
+    });
+  }, [ready, observed, comparison, showingTraffic]);
   const dim = intro || hidden || caption;
   const mode = [
     ready && 'ready', caption && 'cinema', (drawer || overlay === 'log') && 'open', tool && 'placing',

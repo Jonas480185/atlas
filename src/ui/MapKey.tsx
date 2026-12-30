@@ -22,7 +22,7 @@ export function MapKey() {
   return <div className={`key ${open ? '' : 'shut'}`}>
     <button className="keybtn text" onClick={() => showOverlay(open ? null : 'layers')}
       aria-label={`Map key · ${name}`} title={`Map key · ${name}`} aria-expanded={open}>
-      <Icon name="layers" /><span>{layer === 'none' ? 'Map' : name}</span>
+      <Icon name="layers" /><span>{layer === 'output' || layer === 'none' ? 'Layers' : name}</span>
     </button>
     {open && <div className="menu map-menu">
       <div role="group" aria-label="Ships shown">

@@ -15,7 +15,7 @@ export function CommandBar() {
   return (
     <div className="cmd" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
       <Icon name="search" />
-      <input ref={ref} value={v} placeholder="Search Atlas" aria-label="Command" role="combobox" aria-expanded={open} aria-controls="cmd-list" aria-activedescendant={k >= 0 ? `cmd-${k}` : undefined} autoComplete="off" spellCheck={false} onFocus={() => { useAtlas.setState({ overlay: null, tray: false }); setOpen(true); }} onChange={(e) => { setV(e.target.value); setOpen(true); setK(-1); }}
+      <input ref={ref} value={v} placeholder="Search places or actions" aria-label="Command" role="combobox" aria-expanded={open} aria-controls="cmd-list" aria-activedescendant={k >= 0 ? `cmd-${k}` : undefined} autoComplete="off" spellCheck={false} onFocus={() => { useAtlas.setState({ overlay: null, tray: false }); setOpen(true); }} onChange={(e) => { setV(e.target.value); setOpen(true); setK(-1); }}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setK(Math.min(k + 1, list.length - 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setK(Math.max(k - 1, -1)); } else if (e.key === 'Enter') { const t = k >= 0 ? list[k] : v; if (t.trim()) run(t); } else if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); ref.current?.blur(); } }} />
       <kbd>/</kbd>
       {open && <div className="menu">{cmd && <p className={cmd.do === 'error' ? 'err' : ''}>{cmd.do === 'error' ? cmd.text : <>{cmd.text}<span>Enter</span></>}</p>}

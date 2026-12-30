@@ -28,7 +28,16 @@ export class Solids {
  c=mix(c,vec3(.006,.011,.022)+vC*(.035+.14*vY*vY+.17*smoothstep(.88,1.,vY)),uAtlas);
  gl_FragColor=vec4(c,1.); }` })); wall.frustumCulled = false;
     const curtain = new Mesh(w, new ShaderMaterial({ side: DoubleSide, transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: this.u, vertexShader: /* glsl */ `attribute vec4 s; attribute float id; varying float vY,vK; varying vec3 vP; ${COMMON} ${POS} void main(){ float k=texelFetch(uLut,ivec2(int(id+.5),2),0).g; vec2 q=position.x<.5?s.xy:s.zw; vY=position.y; vK=k; vP=dir(q)*(1.+position.y*mix(.012,.055,smoothstep(.05,.9,uAlt))+position.y*liftOf(id)*.075); gl_Position=k<.02?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.); }`,
-      fragmentShader: /* glsl */ `varying float vY,vK; varying vec3 vP; uniform float uTime; void main(){ float f=pow(1.-vY,1.7), b=.6+.4*sin(vY*38.-uTime*4.); float base=smoothstep(.06,0.,vY); gl_FragColor=vec4(vec3(1.,.10,.42)*(f*b*.42+base*1.6)*vK,1.); }` })); curtain.frustumCulled = false; curtain.renderOrder = 5;
+      fragmentShader: /* glsl */ `varying float vY,vK; varying vec3 vP; uniform float uTime,uAtlas;
+        void main(){
+          float f=pow(max(0.,1.-vY),1.7), b=.6+.4*sin(vY*38.-uTime*4.);
+          float base=1.-smoothstep(0.,.06,vY);
+          // Keep the boundary legible over the raised data layer without a
+          // stack of bright additive faces at oblique camera angles.
+          vec3 fence=vec3(1.,.10,.42)*(f*b*.42+base*1.6);
+          vec3 edge=vec3(1.,.26,.19)*(.05*f+.17*base);
+          gl_FragColor=vec4(mix(fence,edge,uAtlas)*vK,1.);
+        }` })); curtain.frustumCulled = false; curtain.renderOrder = 5;
     this.group.add(top, wall, curtain);
   }
 }

@@ -37,7 +37,7 @@ export class Controller {
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.touch(); this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0022), e.clientX, e.clientY); }, { passive: false });
     el.addEventListener('keydown', (e) => {
       const k = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[e.key];
-      if (k) { if (this.ride) { this.ride.yaw += k[0] * 0.004; this.ride.pitch = clamp(this.ride.pitch + k[1] * 0.004, 0.06, 1.45); } else this.pan(k[0], k[1]); this.touch(); e.preventDefault(); } else if (e.key === '+' || e.key === '=') { this.touch(); this.zoom(0.8); } else if (e.key === '-') { this.touch(); this.zoom(1.25); }
+      if (k) { if (this.ride) { this.ride.yaw += k[0] * 0.004; this.ride.pitch = clamp(this.ride.pitch + k[1] * 0.004, 0.06, 1.45); } else this.pan(k[0], k[1]); this.touch(); e.preventDefault(); } else if (e.key === '+' || e.key === '=') { this.zoomBy(0.8); } else if (e.key === '-') { this.zoomBy(1.25); }
     });
   }
   cancelFlight() {
@@ -50,6 +50,10 @@ export class Controller {
   private pan(dx: number, dy: number) {
     const k = this.perPx(), h = this.to.heading * D, q = 1 / Math.max(0.5, Math.cos(this.to.tilt)), x = dx * Math.cos(h) - dy * q * Math.sin(h), y = dx * Math.sin(h) + dy * q * Math.cos(h);
     this.to.lon -= (x * k) / Math.max(0.25, Math.cos(this.to.lat * D)); this.to.lat = clamp(this.to.lat + y * k, -78, 80);
+  }
+  zoomBy(factor: number) {
+    this.touch();
+    this.zoom(factor);
   }
   zoom(f: number, x?: number, y?: number) {
     if (this.ride) { this.ride.r = clamp(this.ride.r * f, 0.00135, 0.06); return; } const d = clamp(1 + (this.to.dist - 1) * f, 1.0045, 6.5), g = x != null && y != null && d < 3 ? this.ground(x, y) : null;

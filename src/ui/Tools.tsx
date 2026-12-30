@@ -5,7 +5,7 @@ import { closeSuez } from './suez';
 import { playStory } from './story';
 import { planScenario, TOOLS, targets, type Settings } from './interventions';
 import { ActionIcon, Icon } from './Symbols';
-import { addEvents, applyTarget, arm, showOverlay, dropAt, getGlobe, look, endStory, select, useAtlas, bare, SIGHTS } from './store';
+import { addEvents, applyTarget, arm, showOverlay, dropAt, getGlobe, setCartography, look, endStory, select, useAtlas, bare, SIGHTS } from './store';
 
 export function toggleScenarios() {
   const opening = !useAtlas.getState().tray;
@@ -36,7 +36,7 @@ const ToolFace = memo(function ToolFace({ action, index }: { action: typeof TOOL
   return <>
     <i className="tool-piece"><ActionIcon kind={id} />{count > 0 && <sup>{count}</sup>}</i>
     <span><b>{name}</b><strong>{short}</strong>
-      <em>{duration ? `${duration} days` : `${Math.round(100 * severity)}% duty`}</em>
+      <em><span className="brief">{duration ? `${duration}d` : `${Math.round(100 * severity)}%`}</span><span className="long">{duration ? `${duration} days` : `${Math.round(100 * severity)}% duty`}</span></em>
     </span>
     <kbd>{index + 1}</kbd>
     <small className="tool-hint" id={`tool-hint-${id}`}>
@@ -184,6 +184,7 @@ export function Tools() {
         <ToolFace action={t} index={i} />
       </button>)}
       <button className="more" aria-expanded={tray} aria-keyshortcuts="6" onClick={toggleScenarios}>
+        <img className="case-preview" alt="" loading="lazy" decoding="async" src={`${import.meta.env.BASE_URL}textures/close/mandeb.webp`} />
         <i className="tool-piece"><ActionIcon kind="scenarios" /></i><span>Scenarios</span>
         <kbd>6</kbd><Icon name="arrow" />
       </button>
@@ -211,6 +212,7 @@ export function Tools() {
 const THUMB: Record<string, string> = { story: 'good_hope', suez: 'suez', evergiven: 'suez', redsea: 'mandeb', hormuz: 'hormuz', panama: 'panama', malacca: 'malacca', taiwan: 'taiwan', tariff: 'losangeles', lockdown: 'shanghai' };
 function Tray() {
   const w = useAtlas(s => s.world)!, events = useAtlas(s => s.snap!.events);
+  const cargo = useAtlas(s => s.pass0);
   const review = useAtlas(s => s.review), busy = useAtlas(s => s.busy);
   const ref = useRef<HTMLElement>(null);
   const images = useMemo(() => {
@@ -226,6 +228,7 @@ function Tray() {
   return <section className="tray" aria-label="Scenarios" ref={ref} tabIndex={-1}
     onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
     <div className="tray-heading"><h2>Scenarios</h2>
+      {review == null && <span className="cargo-note">Baseline cargo in million tonnes per day</span>}
       {review != null && <p>Applying a scenario rewrites the run from day {Math.floor(review)}.</p>}
       <button aria-label="Close scenarios" className="dismiss" onClick={close}><Icon name="close" /></button>
     </div>
@@ -236,7 +239,9 @@ function Tray() {
         <strong>Guided Suez analysis</strong><span>70 seconds · Starts a new run</span>
       </button>
       {SCENARIOS.map(s => {
-        const { status, missing } = planScenario(s.events(w), events);
+        const shocks = s.events(w);
+        const passage = shocks.find(e => e.kind === 'passage')?.passage;
+        const { status, missing } = planScenario(shocks, events);
         const note = status === 'active' ? 'In force' : status === 'custom' ? 'Different settings · View log'
           : status === 'partial' ? 'Partly active · Add the rest' : s.note.replace('; ', ' · ');
         return <button key={s.id} className="card" data-id={s.id} disabled={status === 'active' || busy}
@@ -250,6 +255,9 @@ function Tray() {
             addEvents(missing);
           }}>
           <i className="case-map" style={images[s.id]} />
+          {passage != null && review == null && <span className="case-cargo" title="Baseline cargo in million tonnes per day">
+            <Icon name="ship"/>{cargo[passage].toFixed(2)} Mt/day
+          </span>}
           <Icon name={status === 'custom' ? 'log' : status === 'active' ? 'history' : 'arrow'} />
           <strong>{s.name}</strong><span>{note}</span>
         </button>;
@@ -258,6 +266,31 @@ function Tray() {
   </section>;
 }
 export function ViewMenu() {
-  const { sound, clouds, sun } = useAtlas(), [open, setOpen] = useState(false);
-  return (<div className="view" onKeyDown={e => { if (open && e.key === 'Escape') { e.stopPropagation(); setOpen(false); e.currentTarget.querySelector('button')?.focus(); } }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}><button className="text" aria-label="View" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="view" /><span>View</span></button>{open && <div className="menu"><label><input type="checkbox" checked={clouds} onChange={(e) => look.clouds(e.target.checked)} />Clouds</label><label><input type="checkbox" checked={sound} onChange={(e) => look.sound(e.target.checked)} />Sound</label><label className="sun"><span>Sunlight</span><input type="range" min={0} max={1} step={0.01} value={sun} onChange={(e) => look.sun(+e.target.value)} /></label><h2>Go to</h2><ul>{SIGHTS.map((s) => <li key={s.name}><button className="text" onClick={() => { setOpen(false); endStory(); select(null); s.go(); }}>{s.name}</button></li>)}</ul><button className="text hide" onClick={() => { setOpen(false); bare(true); }}>Hide the controls <kbd>H</kbd></button></div>}</div>);
+  const { sound, clouds, sun, cartography } = useAtlas(), [open, setOpen] = useState(false);
+  return <div className="view" onKeyDown={e => {
+    if (open && e.key === 'Escape') {
+      e.stopPropagation();
+      setOpen(false);
+      e.currentTarget.querySelector('button')?.focus();
+    }
+  }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+    <button className="text" aria-label="View" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Icon name="view" /><span>View</span>
+    </button>
+    {open && <div className="menu">
+      <label><input type="checkbox" checked={cartography === 'satellite'}
+        onChange={e => setCartography(e.target.checked ? 'satellite' : 'atlas')} />Satellite view</label>
+      <label><input type="checkbox" checked={clouds} onChange={e => look.clouds(e.target.checked)} />Satellite clouds</label>
+      <label><input type="checkbox" checked={sound} onChange={e => look.sound(e.target.checked)} />Sound</label>
+      <label className="sun"><span>Sunlight</span>
+        <input type="range" min={0} max={1} step={0.01} value={sun} onChange={e => look.sun(+e.target.value)} />
+      </label>
+      <h2>Go to</h2>
+      <ul>{SIGHTS.map(s => <li key={s.name}><button className="text"
+        onClick={() => { setOpen(false); endStory(); select(null); s.go(); }}>{s.name}</button></li>)}</ul>
+      <button className="text hide" onClick={() => { setOpen(false); bare(true); }}>
+        Hide the controls <kbd>H</kbd>
+      </button>
+    </div>}
+  </div>;
 }

@@ -22,13 +22,14 @@ export interface State {
   status: 'loading' | 'ready' | 'error'; step: string; error: string; world: World | null; snap: Snapshot | null; lanes: Lane[]; news: NewsItem[]; history: Sample[]; marks: Mark[];
   speed: number; playing: boolean; layer: Layer; fleet: number; sel: Pick; detail: AreaDetail | null; pass0: Float32Array; perMarker: number; span: number; model: boolean; toast: string; busy: boolean;
   marketSource: 'auto' | 'traffic' | 'scenario';
+  cartography: 'atlas' | 'satellite';
   observed: string; comparison: string;
   indicator: Indicator; marketDay: number | null; overlay: Overlay | null; settings: Settings;
   /** armed event tool, and the first country of a tariff */ tool: Tool | null; first: Place | null; tray: boolean; drawer: boolean; review: number | null; caption: { text: string; i: number; n: number } | null; riding: boolean; intro: boolean; bare: boolean; sound: boolean; clouds: boolean; sun: number;
 }
 export const SPEEDS = [0.25, 1, 3, 8];
 const blank = { observed: 'Suez Canal', comparison: 'Cape of Good Hope', marketSource: 'auto' as const, overlay: null, marketDay: null, review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
-export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, indicator: 'us500', settings: { severity: 1, duration: 60 }, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
+export const useAtlas = create<State>(() => ({ cartography: 'atlas', status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, indicator: 'us500', settings: { severity: 1, duration: 60 }, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
 const set = useAtlas.setState, get = useAtlas.getState;
 let worker: Worker | null = null; let globe: Globe | null = null;
 const send = (m: ToWorker) => worker?.postMessage(m);
@@ -283,6 +284,10 @@ export const reset = () => {
   set({ drawer: false, overlay: null });
   change({ type: 'reset' });
 };
+export function setCartography(mode: State['cartography']) {
+  globe?.setCartography(mode);
+  set({ cartography: mode });
+}
 export function setLayer(layer: Layer) { set({ layer }); const s = get().snap; if (s && globe) set({ span: globe.paint(layer, s) }); }
 export function arm(tool: Tool | null) {
   const definition = TOOLS.find(t => t.id === tool);

@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmt } from './charts';
 import { deviation, isPair, isStock, measures } from './impact';
 import { dailyImports, formatGap, importGap } from './imports';
 import { marketTitle } from './market-analysis';
 import { inspectMarket } from './MarketChart';
-import { openWorld, sample, select, setLayer, showOverlay, useAtlas, type Indicator } from './store';
+import { getGlobe, openWorld, sample, select, setCartography, setLayer, SIGHTS, showOverlay, useAtlas, type Indicator } from './store';
 import { Icon } from './Symbols';
 
-const series: Indicator[] = ['us500', 'de40', 'eurUsd', 'box', 'cpi', 'arrivals', 'energy', 'usdJpy', 'gdp'];
+const series: Indicator[] = ['us500', 'de40', 'eurUsd', 'usdJpy', 'box', 'cpi', 'arrivals', 'energy', 'gdp'];
 
 export function Tape() {
   const snap = useAtlas(s => s.snap)!;
@@ -15,25 +15,44 @@ export function Tape() {
   const indicator = useAtlas(s => s.indicator);
   const archive = useAtlas(s => s.marketSource !== 'scenario' && (s.marketSource === 'traffic' || !s.marks.length));
   return <div className="tape" role="group" aria-label="Model indicators">
-    <div><i />Simulation <b>D{Math.floor(snap.day)}</b></div>
+    <div><Icon name="pulse"/>Simulation <b>D{Math.floor(snap.day)}</b></div>
     {series.map(key => {
       const v = point[key];
       const m = measures[key];
       return <button key={key} className={deviation(key, v)} aria-pressed={!archive && indicator === key}
         title={`${m.name} · ${m.description}`} onClick={() => inspectMarket(key)}>
         <span>{isStock(key) || isPair(key) ? marketTitle(key) : m.short}</span>
-        <b>{m.format(v)}</b>{(isStock(key) || isPair(key)) && <small>{fmt.pct(v, 2)}</small>}
+        <b>{m.format(v)}</b>{(isStock(key) || isPair(key)) && <small>{Math.abs(v - 1) >= .00005 && <i className={v < 1 ? 'fall' : 'rise'}/>}{fmt.pct(v, 2)}</small>}
       </button>;
     })}
   </div>;
 }
 
+export function Context() {
+  const last = useAtlas(s => {
+    if (s.snap!.events.length) return null;
+    for (let i = s.marks.length - 1; i >= 0; i--)
+      if (s.marks[i].start <= s.snap!.day) return s.marks[i];
+    return null;
+  });
+  if (last) return <button className="origin-tag" onClick={() => showOverlay('log')}>Last event <b>{last.label}</b></button>;
+  return <span className="origin-tag">Baseline <b>2023</b></span>;
+}
+
+// Regional indicator pairs use ISO 3166-1 alpha-2, while the model uses alpha-3.
+const countries = new Map(`AGOAO AREAE ARGAR AUSAU AUTAT BELBE BGDBD BGRBG BLRBY BRABR BRNBN CANCA CHECH CHLCL CHNCN
+  CIVCI CMRCM CODCD COLCO CRICR CYPCY CZECZ DEUDE DNKDK EGYEG ESPES ESTEE FINFI FRAFR GBRGB GRCGR HKGHK HRVHR
+  HUNHU IDNID INDIN IRLIE ISLIS ISRIL ITAIT JORJO JPNJP KAZKZ KENKE KHMKH KORKR LAOLA LTULT LUXLU LVALV MARMA
+  MEXMX MLTMT MMRMM MUSMU MYSMY NGANG NLDNL NORNO NZLNZ PAKPK PERPE PHLPH POLPL PRTPT ROURO RUSRU SAUSA SENSN
+  SGPSG STPST SVKSK SVNSI SWESE THATH TUNTN TURTR TWNTW UKRUA USAUS VNMVN ZAFZA ZMBZM`
+  .split(/\s+/).map(code => [code.slice(0, 3), String.fromCodePoint(...[...code.slice(3)].map(c => 0x1f1e6 + c.charCodeAt(0) - 65))]));
+
 export function Exposure() {
   const w = useAtlas(s => s.world)!;
   const snap = useAtlas(s => s.snap)!;
   const active = useAtlas(s => s.marks.some(m => m.start <= s.snap!.day));
-  const [basis, setBasis] = useState<boolean | null>(null);
-  const baseline = !active || basis === true;
+  const [fixedBaseline, setBasis] = useState(false);
+  const baseline = !active || fixedBaseline;
   const normal = dailyImports(w);
   const base = normal.reduce((acc, n) => acc + n, 0);
   const gap = importGap(w, snap);
@@ -42,7 +61,7 @@ export function Exposure() {
   })).filter(r => r.area.id !== 'ROW' && !r.area.id.startsWith('X') && Math.abs(r.value) >= .5)
     .sort((u, v) => Math.abs(v.value) - Math.abs(u.value)).slice(0, 6), [normal, w, snap, baseline]);
   const top = Math.abs(rows[0]?.value || 1);
-  const clock = `Model day ${Math.floor(snap.day)}`;
+  const clock = `Day ${Math.floor(snap.day)}`;
   return <section className="exposure" aria-label="Goods imports">
     <div className="module-head">
       <button onClick={openWorld} title="Open world figures">Goods imports <Icon name="external"/></button>
@@ -52,16 +71,18 @@ export function Exposure() {
       <strong className={baseline || Math.abs(gap) < .5 ? '' : gap < 0 ? 'negative' : 'positive'}>{baseline ? formatGap(base).replace('+', '') : formatGap(gap)}</strong>
       <span>{baseline ? 'per day' : 'vs normal'}</span>
     </div>
-    <p>{baseline ? '2023 daily average · All modes' : `${clock} · Daily clearance gap`}</p>
+    <p>{baseline ? '2023 daily average · All modes' : `${clock} · Clearance gap`}</p>
     <div className="flow-head"><span>{baseline ? 'Largest importers' : 'Largest gaps'}</span><span>USD</span></div>
     {rows.map(({ area, value, i }) => <button key={i} className="import-row" title={`${area.name} · ${baseline ? 'Inspect model imports' : fmt.pct(snap.arrivals[i]) + ' vs normal'}`}
       onClick={() => {setLayer('imports'); select({kind: 'area', area: i, iso: area.id, name: area.name});}}>
-      <span>{area.name}</span>
-      <i className={baseline ? '' : value < 0 ? 'negative' : 'positive'} style={{ width: Math.abs(value) / top * 100 + '%' }} />
+      <span><em aria-hidden="true">{countries.get(area.id)}</em>{area.name}</span>
+      <i className={baseline ? '' : value < 0 ? 'negative' : 'positive'}>
+        <u style={{ width: Math.abs(value) / top * (baseline ? 100 : 50) + '%' }} />
+      </i>
       <b className={baseline ? '' : value < 0 ? 'negative' : 'positive'}>{baseline ? formatGap(value).replace('+','') : formatGap(value)}</b>
     </button>)}
     {!rows.length && <p className="no-gap">No national gap above $0.5M on this day.</p>}
-    <button className="flow-source" onClick={() => useAtlas.setState({ model: true })}>Atlas model · OECD ICIO 2023 <Icon name="about"/></button>
+    <button className="flow-source" onClick={() => useAtlas.setState({ model: true })}>OECD ICIO · 2023 <Icon name="about"/></button>
   </section>;
 }
 
@@ -76,4 +97,52 @@ export function Legend() {
       <i className={layer}/>{layer === 'stocks' ? '100%' : (layer === 'prices' ? '−' : '+') + limit}</>}
     {fleet >= 0 && <span>{['Containers', 'Oil & gas', 'Dry bulk'][fleet]}</span>}
   </button>;
+}
+
+function zoom(factor: number) {
+  getGlobe()?.ctl.zoomBy(factor);
+}
+
+export function MapControls() {
+  const mode = useAtlas(s => s.cartography);
+  const location = useRef<HTMLSpanElement>(null);
+  const style = useRef<HTMLDivElement>(null), navigation = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const g = getGlobe(), node = location.current;
+    if (!g || !node) return;
+    const controls = [style.current!, navigation.current!];
+    const measure = () => g.setMapBounds(controls.map(el => el.getBoundingClientRect()));
+    const resize = new ResizeObserver(measure);
+    controls.forEach(el => resize.observe(el));
+    addEventListener('resize', measure);
+    let next = 0;
+    const update = () => {
+      const now = performance.now();
+      if (now < next) return;
+      next = now + 200;
+      const { lat, lon } = g.ctl.cur;
+      const lng = ((lon % 360 + 540) % 360) - 180;
+      const text = `${Math.abs(lat).toFixed(1)}°${lat < 0 ? 'S' : 'N'}   ${Math.abs(lng).toFixed(1)}°${lng < 0 ? 'W' : 'E'}`;
+      if (text !== node.textContent) node.textContent = text;
+    };
+    g.overlays.add(update);
+    return () => {
+      g.overlays.delete(update);
+      removeEventListener('resize', measure);
+      resize.disconnect();
+      g.setMapBounds([]);
+    };
+  }, []);
+  return <>
+    <div ref={style} role="group" aria-label="Map style" className="map-style">
+      <button aria-pressed={mode === 'atlas'} onClick={() => setCartography('atlas')}><Icon name="world"/>Atlas</button>
+      <button aria-pressed={mode === 'satellite'} onClick={() => setCartography('satellite')}><Icon name="satellite"/>Satellite</button>
+    </div>
+    <div ref={navigation} role="group" aria-label="Globe navigation" className="map-nav">
+      <span ref={location} title="Camera target" />
+      <button title="Zoom out" aria-label="Zoom out" onClick={() => zoom(1.4)}><Icon name="minus"/></button>
+      <button title="Zoom in" aria-label="Zoom in" onClick={() => zoom(1 / 1.4)}><Icon name="plus"/></button>
+      <button title="Global overview" aria-label="Global overview" onClick={() => SIGHTS[0].go()}><Icon name="cross"/></button>
+    </div>
+  </>;
 }

@@ -1,7 +1,13 @@
-import type { World } from '../sim/data';
+import type { World, Passage } from '../sim/data';
 import type { Indicator, Sample } from './store';
 import { FX, referenceRate } from '../sim/markets';
 import { isPair, isStock, measures } from './impact';
+
+// The archive also contains proxies for two model gates. Neither the Strait
+// of Magellan nor the Øresund represents the full gate used by the model.
+export function observedName(passage: Passage) {
+  return passage.id === 'horn' || passage.id === 'danish' ? null : passage.pw;
+}
 
 export type Traffic = World['portwatch'];
 export const monthLabel = (ym: number) => new Date(Date.UTC(Math.floor(ym / 100), ym % 100 - 1, 1))

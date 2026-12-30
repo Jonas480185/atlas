@@ -1,6 +1,6 @@
 import { memo, useMemo, useState, type PointerEvent } from 'react';
 import { fmt } from './charts';
-import { monthLabel, monthly, ratio } from './terminal';
+import { monthLabel, monthly, observedName, ratio } from './terminal';
 import { getGlobe, observePassage, showOverlay, useAtlas } from './store';
 import { Icon } from './Symbols';
 
@@ -19,7 +19,7 @@ export const Traffic = memo(function Traffic({ expanded, close }: { expanded: bo
   const first = length ? Math.max(dates.length - length, 0) : 0, last = dates.length - 1;
   const i = pin ?? hover ?? last;
   const label = monthLabel(dates[i]);
-  const gate = w.net.passages.find(p => p.pw === name && p.id !== 'horn' && p.id !== 'danish');
+  const gate = w.net.passages.find(p => observedName(p) === name);
   const lookup = (s: string) => locations.find(row => row.name === s)?.values;
   const data = lookup(name)!, peer = lookup(other);
   const selected = data[i], annual = ratio(selected, data[i - 12]);
@@ -44,11 +44,11 @@ export const Traffic = memo(function Traffic({ expanded, close }: { expanded: bo
         </label>
         <button className="desk-expand" aria-label={expanded ? 'Collapse traffic' : 'Expand traffic'} onClick={expanded ? close : () => {
           showOverlay('market'); useAtlas.setState({ marketSource: 'traffic' });
-        }}><Icon name={expanded ? 'close' : 'external'} /></button>
+        }}><Icon name={expanded ? 'close' : 'expand'} /></button>
       </div>
       <div className="transit-reading"><strong>{selected.toFixed(1)}</strong> <span>transits/day</span>{change(annual)}<small>YoY</small></div>
       <div className="periods">
-        <b>{pin == null ? label : `Pinned · ${label}`}</b>
+        <b>{pin != null && <Icon name="pin"/>}{pin == null ? label : `Pinned · ${label}`}</b>
         {[12, 36, 0].map(n => <button key={n} aria-pressed={length === n} onClick={() => {
           setLength(n); setPin(null); setHover(null);
         }}>{n ? n / 12 + 'Y' : 'All'}</button>)}
@@ -71,14 +71,15 @@ export const Traffic = memo(function Traffic({ expanded, close }: { expanded: bo
           }}>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <defs><linearGradient id="transit-wash" x1="0" x2="0" y1="0" y2="1">
-              <stop stopColor="currentColor" stopOpacity=".32"/><stop offset="1" stopColor="currentColor" stopOpacity=".015"/>
+              <stop stopColor="currentColor" stopOpacity=".38"/><stop offset="1" stopColor="currentColor" stopOpacity=".015"/>
             </linearGradient></defs>
-            <path className="guides" d="M0 0H100M0 25H100M0 50H100M0 75H100M0 100H100M25 0V100M50 0V100M75 0V100" />
+            <path className="guides" d="M0 0H100M0 25H100M0 50H100M0 75H100M0 100H100" />
             <path fill="url(#transit-wash)" d={line(data) + 'V100H0Z'} />
             {peer && <path className="peer" d={line(peer)} />}
             <path className="curve" d={line(data)} />
-            <path className="probe" d={`M${X(i)} 0V100M0 ${Y(selected)}H100`} />
+            {(pin != null || hover != null) && <path className="probe" d={`M${X(i)} 0V100M0 ${Y(selected)}H100`} />}
           </svg>
+          {pin != null && <div className="beyond" style={{ left: X(i) + '%' }} />}
           <i className="cursor" style={{ left: X(i) + '%', top: Y(selected) + '%' }} />
           {peer && <i className="cursor peer" style={{ left: X(i) + '%', top: Y(peer[i]) + '%' }} />}
           <div className="plot-scale" aria-hidden="true">{[4,3,2,1,0].map(n => <span key={n}>{top * n / 4}</span>)}</div>
@@ -89,7 +90,7 @@ export const Traffic = memo(function Traffic({ expanded, close }: { expanded: bo
         </figcaption>
       </figure>
       <div className="archive-key">
-        <span><i />{name}</span>
+        <span><i />{name}<b>{selected.toFixed(1)}</b></span>
         <label><i />{other || 'Compare'} {peer && <b>{peer[i].toFixed(1)}</b>}<Icon name="down" />
           <select aria-label="Compare passage" value={other} onChange={e => useAtlas.setState({ comparison: e.target.value })}>
             <option value="">No comparison</option>{options.filter(o => o.key !== name)}
@@ -127,7 +128,7 @@ export const Traffic = memo(function Traffic({ expanded, close }: { expanded: bo
         {sorted.map(row => {
           const values = row.values.slice(first, i + 1);
           const hi = Math.max(...values), lo = Math.min(...values);
-          return <button key={row.name} className="archive-row" aria-pressed={name === row.name} onClick={e => {
+          return <button key={row.name} className="archive-row" data-peer={other === row.name || undefined} aria-pressed={name === row.name} onClick={e => {
             observePassage(row.name);
             const panel = e.currentTarget.closest('.markets')!;
             panel.scrollTop = 0;
@@ -135,6 +136,7 @@ export const Traffic = memo(function Traffic({ expanded, close }: { expanded: bo
           }}>
             <span>{row.name}</span>
             <svg viewBox="0 0 80 22" preserveAspectRatio="none" aria-hidden="true">
+              {values.length === 1 && <circle cx="0" cy="11" r="1.8" fill="currentColor" />}
               <path d={values.map((v, j) => `${j ? 'L' : 'M'}${(80 * j / Math.max(1, values.length - 1)).toFixed(1)} ${(2 + 18 * (hi-v) / (hi-lo || 1)).toFixed(1)}`).join('')} />
             </svg>
             <b>{row.values[i].toFixed(1)}</b>{change(ratio(row.values[i], row.values[i - 12]))}

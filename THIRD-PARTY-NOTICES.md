@@ -7,6 +7,7 @@ The built app contains the packages below. The simulation, the renderer and the 
 | [three.js](https://github.com/mrdoob/three.js) | MIT |
 | [React](https://github.com/facebook/react), react-dom, scheduler | MIT |
 | [zustand](https://github.com/pmndrs/zustand) | MIT |
+| [Figtree](https://github.com/erikdkennedy/figtree), interface typeface | SIL Open Font License 1.1 |
 | [Archivo](https://github.com/Omnibus-Type/Archivo), the typeface, via [Fontsource](https://github.com/fontsource/font-files) | SIL Open Font License 1.1 |
 
 The wordmark in `docs/media` is set in Archivo.
@@ -89,9 +90,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Archivo
+## Figtree and Archivo
 
 ```text
+Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree) Figtree-Italic[wght].ttf: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+
 Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo) Archivo-Italic[wdth,wght].ttf: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

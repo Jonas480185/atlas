@@ -47,6 +47,12 @@ export class Globe {
   readonly overlays = new Set<() => void>();
   private readonly overlayBounds: Bounds[] = [];
   private marketBounds: Bounds | null = null;
+  private mapBounds: Bounds[] = [];
+  setMapBounds(rects: DOMRect[]) {
+    this.mapBounds = rects.filter(r => r.width && r.height)
+      .map(r => [r.left - 7, r.top - 5, r.right + 7, r.bottom + 5]);
+    this.dirty = true;
+  }
   /** A small screen can have a floating quote strip instead of a side
    * rail. Reserve exactly that area without shrinking the whole globe. */
   setMarketBounds(rect: DOMRect | null) {
@@ -386,6 +392,7 @@ export class Globe {
     this.info = this.post.render(this.scene, this.cam, now / 1000); this.labelClock += dt;
     const previousCount = this.overlayBounds.length;
     this.overlayBounds.length = 0;
+    for (const rect of this.mapBounds) this.overlayBounds.push(rect);
     if (this.marketBounds) this.overlayBounds.push(this.marketBounds);
     for (const draw of this.overlays) draw();
     if (previousCount !== this.overlayBounds.length) this.dirty = true;

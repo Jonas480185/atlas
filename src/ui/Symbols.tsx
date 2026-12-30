@@ -2,6 +2,14 @@ import { memo } from 'react';
 import type { Tool } from '../globe/Globe';
 
 const lines = {
+  sectors: 'M3 4h18v16H3zM12 4v16m0-7h9',
+  currency: 'M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4',
+  economy: 'M4 20v-6h3v6H4Zm7 0V9h3v11h-3Zm7 0V4h3v16h-3Z',
+  plus: 'M5 12h14M12 5v14',
+  minus: 'M5 12h14',
+  expand: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
+  pulse: 'M2 12h5l3-8 4 16 3-8h5',
+  satellite: 'm8 6 3-3 10 10-3 3zM6 4l-3 3 4 4 3-3M16 14l-3 3 4 4 3-3M10 14l3-3M3 14c0 4 3 7 7 7m-4-7c0 2 2 4 4 4',
   search: 'M16.5 16.5 21 21M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Z',
   layers: 'm2 8 10-5 10 5-10 5L2 8Zm0 4 10 5 10-5M2 16l10 5 10-5',
   view: 'M3 6h4l2-2h6l2 2h4v13H3V6Zm13 6.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
@@ -29,13 +37,14 @@ export function Icon({ name }: { name: keyof typeof lines }) {
     strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" aria-hidden="true"><path d={lines[name]} /></svg>;
 }
 
-/** Wireframe globe with a tilted equator for the Atlas wordmark. */
 export function Compass() {
-  return <svg className="compass" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.55" aria-hidden="true">
-    <g transform="rotate(-28 16 16)">
-      <circle cx="16" cy="16" r="13.8" />
-      <ellipse cx="16" cy="16" rx="6.8" ry="13.8" />
-      <path d="M2 16h28M5 8.3Q16 12 27 8.3M5 23.7Q16 20 27 23.7"/>
+  return <svg className="compass" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="1.85" aria-hidden="true">
+    <g transform="rotate(-32 18 18)">
+      <circle cx="18" cy="18" r="14.6" />
+      <ellipse cx="18" cy="18" rx="7.5" ry="14.6" />
+      <path d="M5 11Q18 15 31 11M5 25Q18 21 31 25" />
+      <path d="M.6 18h34.8" strokeWidth="2.8" />
+      <circle cx="32.6" cy="18" r="3" fill="white" stroke="#0c141f" strokeWidth="1.35" />
     </g>
   </svg>;
 }
