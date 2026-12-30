@@ -1,3 +1,4 @@
+import { memo, useId } from 'react';
 import type { Tool } from '../globe/Globe';
 
 const lines = {
@@ -44,42 +45,73 @@ export function Compass() {
   </svg>;
 }
 
-/** Two-tone map symbols. Keep the moving parts separate for tool feedback. */
-export function ActionIcon({ kind }: { kind: Tool | 'scenarios' }) {
+/** Raised edges face the chart light. Separate parts move when a tool is armed. */
+export const ActionIcon = memo(function ActionIcon({ kind }: { kind: Tool | 'scenarios' }) {
+  const id = useId(), steel = `url(#${id}-steel)`, brass = `url(#${id}-brass)`;
   return <svg className={`action-art art-${kind}`} viewBox="0 0 56 48" aria-hidden="true"
-    fill="none" stroke="currentColor" strokeLinejoin="round" strokeLinecap="round" strokeWidth="1.65">
+    fill="none" stroke="currentColor" strokeLinejoin="round" strokeLinecap="round" strokeWidth="1.5">
+    <defs>
+      <linearGradient id={`${id}-steel`} x2=".28" y2="1">
+        <stop stopColor="#d2e7f2" /><stop offset=".46" stopColor="#7e9cad" /><stop offset="1" stopColor="#274760" />
+      </linearGradient>
+      <linearGradient id={`${id}-brass`} x2=".35" y2="1">
+        <stop stopColor="#fff0b7" /><stop offset=".55" stopColor="#f1b85c" /><stop offset="1" stopColor="#bb742a" />
+      </linearGradient>
+    </defs>
     {kind === 'passage' && <>
-      <path className="steel" d="M5 5h8l6 10v18l-6 10H5l5-12V17ZM51 5h-8l-6 10v18l6 10h8l-5-12V17Z" />
-      <path d="m8 6 6 10v16L8 42M48 6l-6 10v16l6 10M26 5v8m4-8v8m-4 22v8m4-8v8" />
-      <g className="brass moving"><path d="M6 20h44v8H6z" /><path className="cut" d="m13 21-4 6m13-6-4 6m13-6-4 6m13-6-4 6m12-6-4 6" /></g>
+      <path fill={steel} d="M4 5h10l6 10v17l-6 11H4l6-12V16ZM52 5H42l-6 10v17l6 11h10l-6-12V16Z" />
+      <path stroke="#203845" strokeWidth="2.2" d="m9 6 6 10v16L9 42M47 6l-6 10v16l6 10" />
+      <path d="M27 4v10m-3-3 3 3 3-3m-1 33V34m-3 3 3-3 3 3" />
+      <g className="moving">
+        <path fill={brass} stroke="#ffe0a2" d="M4 19h48v10H4Z" />
+        <path d="m13 20-5 8m16-8-5 8m16-8-5 8m16-8-5 8" stroke="#452913" strokeWidth="3.7" />
+      </g>
     </>}
     {kind === 'port' && <>
-      <path className="steel" d="M8 16h7V8h5v8h6v6h-5l7 16h-5l-6-12-5 12H7l6-16H8Z" />
-      <path d="m5 15 11-11 30 11M20 9l8 6m13 4v8m6-8v8M4 38h28v5H4zm32 4q2-2 4 0t4 0 4 0 4 0" />
-      <path className="brass" d="M4 15h47v4H4z" /><g className="moving"><path className="brass" d="M36 26h15v10H36z" /><path d="M40 28v6m4-6v6m4-6v6" className="cut" /></g>
+      <path strokeWidth="1.7" d="m5 17 12-14 32 14M18 5l12 12M42 17v10" />
+      <path fill={steel} d="M6 39 15 3h4l10 36h-6l-6-21-5 21Z" />
+      <path fill="#496886" d="M4 18h6v6H4zM3 39h30v5H3z" />
+      <path d="M4 15h48v4H4z" fill={brass} stroke="#ffdda5" />
+      <path stroke="#80c4d2" d="M36 43q2-2 4 0t4 0 4 0 4 0" />
+      <g className="moving"><path d="m35 28 7-5 7 5" /><path fill={brass} stroke="#ffe6aa" d="M33 28h19v10H33z" />
+        <path d="M38 30v6m5-6v6m4-6v6" stroke="#6b3d19" strokeWidth="2" /></g>
     </>}
     {kind === 'blockade' && <>
-      <g className="moving"><path className="steel" d="m5 24 14-4h33L42 34H14zM16 20V10h15l4 10zm5-10V5h4v5" />
-      <path d="M20 14h3m4 0h2m5 3 13-6M6 25l15 2h25m-26 0 3 7" /></g>
-      <path className="brass" d="M2 35h9v4H2zm14 1h9v4h-9zm15 0h9v4h-9zm14-1h9v4h-9Z" />
-      <path d="M11 37q2 6 5 1m9 0q3 6 6 0m9 0q3 5 5-1" />
+      <g className="moving">
+        <path d="M21 14V3m-5 5h11m7 10 14-6" strokeWidth="2" />
+        <path fill={steel} d="M9 24v-6h5v-6h14l4 9h6v4Z" />
+        <path stroke="#1b3746" strokeWidth="2.5" d="M18 16h2m4 0h2" />
+        <path fill={steel} d="m4 22 17 2 31-4-10 13H13Z" />
+        <path stroke="#243844" strokeWidth="2.3" d="m10 27 12 1 24-3" />
+      </g>
+      <path d="M7 39q6 8 14 0 7 8 14 0 7 8 14 0" />
+      <path stroke="#ffe0a2" fill={brass} d="M3 37h8v4H3zm14 0h8v4h-8zm14 0h8v4h-8zm14 0h8v4h-8Z" />
     </>}
     {kind === 'lockdown' && <>
-      <path className="steel" d="M5 40V21l13-8v9l12-8v9l9-5 1-13h6l2 35H5Z" />
-      <path d="M10 27h4v5h-4zm9 0h4v5h-4zM40 10h6" />
-      <g className="moving"><path d="M34 30v-5a6 6 0 0 1 12 0v5" strokeWidth="3" /><path className="brass" d="M30 29h20v15H30Z" /><path className="cut" d="M40 35v4" strokeWidth="3" /></g>
+      <path fill={steel} d="M5 41V21l13-8v9l12-9v10l6-3 2-16h7l3 37Z" />
+      <path fill="#314e62" stroke="none" d="M6 23l11-7v8L29 16v24H6Z" />
+      <path strokeWidth="3.8" d="M11 29h1m7 0h1m-9 6h1m7 0h1" />
+      <path stroke="#284151" strokeWidth="2" d="M39 10h5" />
+      <path d="M33 31v-6a7 7 0 0 1 14 0v6" strokeWidth="3.5" stroke="#fff1d2" />
+      <g className="moving"><rect x="28" y="28" width="24" height="16" rx="2" fill={brass} stroke="#ffdf93" />
+        <path d="M40 34v5" strokeWidth="3" stroke="#502f17" /><circle cx="40" cy="34" r="2.5" fill="#502f17" stroke="none" /></g>
     </>}
     {kind === 'tariff' && <>
-      <path className="steel" d="m5 12 17-7 17 7v21l-17 8-17-8Z" />
-      <path d="m6 13 16 7 16-7m-16 7v20m-10-30 17 7v6M12 29l4 2" />
-      <g className="moving"><circle className="brass" cx="39" cy="31" r="13" />
-        <path className="cut" d="m34 37 10-12M36 27a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm10 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z" /></g>
+      <path fill={steel} d="M4 12 21 4l18 8v20l-18 9-17-9Z" />
+      <path fill="#33576d" d="m21 20 18-8v20l-18 9Z" />
+      <path d="m4 12 17 8M14 8l17 8v6" />
+      <path stroke="#213b50" strokeWidth="2.6" d="m9 28 6 3" />
+      <g className="moving"><circle cx="39" cy="31" r="14" fill={brass} stroke="#ffe6a9" />
+        <g stroke="#4d2e18" strokeWidth="2.4">
+          <path d="m34 37 10-12" /><circle cx="34" cy="27" r="2.2" /><circle cx="44" cy="35" r="2.2" />
+        </g></g>
     </>}
     {kind === 'scenarios' && <>
-      <path className="steel" d="m5 10 15-5 16 6 15-5v31l-15 5-16-6-15 5Z" />
-      <path d="M20 6v29m16-24v30M10 32C21 9 26 37 41 16" strokeDasharray="3 4" />
-      <g className="moving"><path className="brass" d="M34 15a8 8 0 1 1 16 0q0 5-8 14-8-9-8-14Z" />
-        <circle className="cut" cx="42" cy="15" r="2" /></g>
+      <path fill={steel} d="M4 11 19 5l17 6 16-6v32l-16 6-17-6-15 6Z" />
+      <path fill="#385a6e" d="m19 5 17 6v32l-17-6Z" />
+      <path strokeDasharray="3 4" strokeWidth="2.2" d="M10 31c9-22 16 6 31-10" />
+      <g className="moving"><path fill={brass} stroke="#ffe1a0" d="M32 13a10 10 0 1 1 20 0q0 6-10 17-10-11-10-17Z" />
+        <circle cx="42" cy="13" r="3.6" fill="#4a321d" stroke="#ffe1a0" /></g>
     </>}
   </svg>;
-}
+});

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react';
 import type { Target, Tool } from '../globe/Globe';
 import { SCENARIOS } from './scenarios';
 import { closeSuez } from './suez';
 import { playStory } from './story';
-import { planScenario, TOOLS, targets } from './interventions';
+import { planScenario, TOOLS, targets, type Settings } from './interventions';
 import { ActionIcon, Icon } from './Symbols';
 import { addEvents, applyTarget, arm, showOverlay, dropAt, getGlobe, look, endStory, select, useAtlas, bare, SIGHTS } from './store';
 
@@ -16,35 +16,84 @@ export function toggleScenarios() {
   }
 }
 
+const AIM: Record<Tool, string> = {
+  passage: 'Drag to a strait or canal',
+  port: 'Drag to a port',
+  blockade: 'Drag to a country',
+  lockdown: 'Drag to a country',
+  tariff: 'Drag to the importing country',
+};
+
+const APPLY: Record<Tool, string> = {
+  passage: 'Close passage', port: 'Close port', blockade: 'Start blockade',
+  lockdown: 'Start lockdown', tariff: 'Apply tariff',
+};
+
+const ToolFace = memo(function ToolFace({ action, index }: { action: typeof TOOLS[number]; index: number }) {
+  const { id, name, short, duration, severity } = action;
+  const count = useAtlas(s => s.snap?.events.reduce((n, e) =>
+    n + Number(id === 'lockdown' ? e.kind === 'output' && e.sector == null : e.kind === id), 0) ?? 0);
+  return <>
+    <i className="tool-piece"><ActionIcon kind={id} />{count > 0 && <sup>{count}</sup>}</i>
+    <span><b>{name}</b><strong>{short}</strong>
+      <em>{duration ? `${duration} days` : `${Math.round(100 * severity)}% duty`}</em>
+    </span>
+    <kbd>{index + 1}</kbd>
+    <small className="tool-hint" id={`tool-hint-${id}`}>
+      {AIM[id]} or click to adjust settings.{count > 0 && ` ${count} in effect.`}
+    </small>
+  </>;
+});
+
+function preview(id: Tool, { severity, duration }: Settings) {
+  const percent = Math.round(severity * 100);
+  const effect = id === 'tariff' ? `${percent}% duty` : id === 'blockade' ? `${percent}% blockade`
+    : id === 'lockdown' ? `${percent}% capacity cut` : percent === 100 ? 'Closed' : `${100 - percent}% capacity`;
+  return `${effect} · ${duration ? `${duration} ${duration === 1 ? 'day' : 'days'}` : 'until lifted'}`;
+}
+
 function SetTarget({ id }: { id: Tool }) {
   const first = useAtlas(s => s.first), w = useAtlas(s => s.world)!;
   const settings = useAtlas(s => s.settings);
   const action = TOOLS.find(t => t.id === id)!;
   const options = useMemo(() => targets(w, action.target), [w, action.target]);
-  const tariff = id === 'tariff';
+  const tariff = id === 'tariff', max = tariff ? 1.5 : 1;
+  const intensity = (settings.severity - .05) / (max - .05);
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => { panel.current?.focus({ preventScroll: true }); }, []);
   const prompt = tariff ? (first ? `Who does ${first.name} tax?` : 'Who sets the tariff?')
     : id === 'passage' ? 'Choose a strait or canal' : id === 'port' ? 'Choose a port' : 'Choose a country';
   const prepare = (patch: Partial<typeof settings>) => useAtlas.setState({ settings: { ...settings, ...patch } });
   const [picked, setPicked] = useState('');
   const target = options.find(t => String(t.i) === picked);
+  // Native selects clip long names on small screens. Keep the full destination above the controls.
+  const proposal = !target ? (tariff ? prompt : `${prompt} on the map or below.`)
+    : first ? `${first.name} taxes ${target.name}.` : tariff ? `${target.name} sets the tariff.`
+    : `${target.name} · ${preview(id, settings)}`;
+  const apply = tariff && !first ? 'Choose supplier' : (id === 'passage' || id === 'port') && settings.severity < 1
+    ? 'Limit traffic' : APPLY[id];
   const escape = () => {
     arm(null);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`.tools [data-tool="${id}"]`)?.focus({ preventScroll: true }));
   };
-  return <section className="targeting" aria-label="Configure intervention"
+  return <section className="targeting" aria-label="Configure intervention" tabIndex={-1} ref={panel}
     onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); escape(); } }}>
     <div className="tool-title">
-      <ActionIcon kind={id} /><h2>{action.name}</h2>
+      <i className="tool-piece"><ActionIcon kind={id} /></i><h2>{action.name}</h2>
       <button className="dismiss" aria-label="Cancel intervention" onClick={escape}><Icon name="close" /></button>
     </div>
-    <p role="status">{tariff ? prompt : `${prompt} on the globe or from the list.`}</p>
+    <p><span role="status">{proposal}</span>
+      {first && <button className="change-importer" aria-label="Change importer"
+        onClick={() => useAtlas.setState({ first: null })}>Edit importer</button>}
+    </p>
     <label className="strength">{action.input}<b>{Math.round(settings.severity * 100)}%</b>
-      <input type="range" min={.05} max={tariff ? 1.5 : 1} step={.05} value={settings.severity}
+      <input type="range" min={.05} max={max} style={{ '--strength': `${100 * intensity}%` } as CSSProperties} step={.05} value={settings.severity}
         aria-label={action.input} aria-valuetext={`${Math.round(settings.severity * 100)}%`}
         onChange={e => prepare({ severity: +e.target.value })} /></label>
     <label className="duration">Duration
       <select aria-label="Duration" value={settings.duration ?? 0} onChange={e => prepare({ duration: +e.target.value || null })}>
-        {[7, 21, 30, 45, 60, 90, 180, 0].map(d => <option value={d} key={d}>{d ? `${d} days` : 'Until lifted'}</option>)}
+        {[1, 3, 7, 14, 21, 30, 45, 60, 90, 120, 180, 0].map(d =>
+          <option value={d} key={d}>{!d ? 'Until lifted' : d === 1 ? '1 day' : `${d} days`}</option>)}
       </select>
     </label>
     <div className="choose-target">
@@ -52,7 +101,9 @@ function SetTarget({ id }: { id: Tool }) {
         <option value="">{first ? 'Trade partner' : id === 'passage' ? 'Strait or canal' : id === 'port' ? 'Port' : tariff ? 'Importer' : 'Country'}</option>
         {options.map(place => <option key={place.i} disabled={place.i === first?.i} value={place.i}>{place.name}</option>)}
       </select>
-      <button className="solid" disabled={!target} onClick={() => target && applyTarget(target, true)}>{tariff && !first ? 'Next' : 'Apply'}</button>
+      <button className="solid" disabled={!target} onClick={() => target && applyTarget(target, true)}>
+        <span>{apply}</span><span>{tariff && !first ? 'Next' : 'Apply'}</span>
+      </button>
     </div>
   </section>;
 }
@@ -60,6 +111,7 @@ function SetTarget({ id }: { id: Tool }) {
 /** Drag directly for the default intervention, or choose the settings first. */
 export function Tools() {
   const tool = useAtlas(s => s.tool), first = useAtlas(s => s.first), tray = useAtlas(s => s.tray);
+  const settings = useAtlas(s => s.settings);
   const ghost = useRef<HTMLDivElement>(null), [drag, setDrag] = useState<Tool | null>(null);
   const [over, setOver] = useState<Target | null>(null);
   const from = useRef<{ x: number; y: number; id: Tool; pointer: number } | null>(null);
@@ -69,7 +121,7 @@ export function Tools() {
     if (!g) return;
     const el = document.elementFromPoint(x, y);
     const hit = el?.closest('canvas,.lb,.dial') ? g.hit(id, x, y) : null;
-    setOver(hit);
+    setOver(prev => prev && hit && prev.kind === hit.kind && prev.i === hit.i && prev.x === hit.x && prev.y === hit.y ? prev : hit);
     g.aim(hit, true);
     if (ghost.current) ghost.current.style.transform = `translate(${x}px,${y}px)`;
   };
@@ -105,8 +157,8 @@ export function Tools() {
     if (!drag && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 8) {
       arm(f.id);
       setDrag(f.id);
-    }
-    if (drag) follow(e.clientX, e.clientY, drag);
+      follow(e.clientX, e.clientY, f.id);
+    } else if (drag) follow(e.clientX, e.clientY, drag);
   };
   const up = (e: PE) => {
     const f = from.current;
@@ -120,60 +172,84 @@ export function Tools() {
   };
   const action = TOOLS.find(t => t.id === active);
   const choosing = tool && !drag;
+  const aim = action && over && !(action.id === 'tariff' && first?.i === over.i) ? over : null;
   return <>
     <nav className="tools" aria-label="Interventions" hidden={!!choosing}>
       {TOOLS.map((t, i) => <button key={t.id} data-tool={t.id} aria-label={t.name}
-        aria-pressed={active === t.id} aria-keyshortcuts={String(i + 1)}
+        aria-pressed={active === t.id} aria-keyshortcuts={String(i + 1)} aria-describedby={`tool-hint-${t.id}`}
         onPointerDown={e => down(e, t.id)} onPointerMove={move} onPointerUp={up}
         onPointerCancel={cancel} onLostPointerCapture={cancel}
         onClick={e => { if (!suppress.current || e.detail === 0) arm(tool === t.id ? null : t.id); }}>
-        <ActionIcon kind={t.id} />
-        <span><b>{t.name}</b><strong>{t.short}</strong><em>{t.duration ? `${t.duration} days` : '50% duty'}</em></span>
-        <kbd>{i + 1}</kbd>
+        <ToolFace action={t} index={i} />
       </button>)}
       <button className="more" aria-expanded={tray} aria-keyshortcuts="6" onClick={toggleScenarios}>
-        <ActionIcon kind="scenarios" /><span>Scenarios</span><Icon name="arrow" />
+        <i className="tool-piece"><ActionIcon kind="scenarios" /></i><span>Scenarios</span>
+        <kbd>6</kbd><Icon name="arrow" />
       </button>
     </nav>
     {choosing && <SetTarget id={tool} key={tool + (first?.i ?? '')} />}
-    {action && <>
-      <div className={`ghost ${drag ? 'on' : ''}`} ref={ghost}><ActionIcon kind={action.id} /></div>
-      {over && !(action.id === 'tariff' && first?.i === over.i) &&
-        <div className={`snap ${over.x > innerWidth * .6 ? 'flip' : ''}`} style={{ transform: `translate(${over.x}px,${over.y}px)` }}>
-          <i /><b>{action.id === 'tariff' ? (first ? `${first.name} taxes ${over.name}` : `${over.name} raises a tariff`) : over.name}</b>
-        </div>}
-    </>}
+    <div className={`ghost ${drag && !aim ? 'on' : ''}`} ref={ghost} aria-hidden="true">
+      {drag && !aim && <ActionIcon kind={drag} />}
+    </div>
+    {action && aim &&
+      <div className={`snap ${aim.x > innerWidth / 2 ? 'flip' : ''} ${aim.y > innerHeight * .55 ? 'above' : ''}`}
+        style={{ transform: `translate(${aim.x}px,${aim.y}px)` }}>
+        <i />
+        <div className="placement">
+          <ActionIcon kind={action.id} />
+          <div>
+            <b>{action.id === 'tariff' ? (first ? `${first.name} taxes ${aim.name}` : `${aim.name} sets the tariff`) : aim.name}</b>
+            <small>{action.id === 'tariff' && !first ? 'Next, choose a supplier' : preview(action.id, settings)}</small>
+          </div>
+        </div>
+      </div>}
     {tray && <Tray />}
   </>;
 }
 
-const THUMB: Record<string, string> = { suez: 'suez', evergiven: 'suez', redsea: 'mandeb', hormuz: 'hormuz', panama: 'panama', malacca: 'malacca', taiwan: 'taiwan', tariff: 'losangeles', lockdown: 'shanghai' };
+const THUMB: Record<string, string> = { story: 'good_hope', suez: 'suez', evergiven: 'suez', redsea: 'mandeb', hormuz: 'hormuz', panama: 'panama', malacca: 'malacca', taiwan: 'taiwan', tariff: 'losangeles', lockdown: 'shanghai' };
 function Tray() {
-  const { world: w, snap, review, busy } = useAtlas();
-  const base = import.meta.env.BASE_URL, ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { ref.current?.querySelector<HTMLButtonElement>('.card')?.focus({ preventScroll: true }); }, []);
-  return <section className="tray" aria-label="Scenarios" ref={ref}>
+  const w = useAtlas(s => s.world)!, events = useAtlas(s => s.snap!.events);
+  const review = useAtlas(s => s.review), busy = useAtlas(s => s.busy);
+  const ref = useRef<HTMLElement>(null);
+  const images = useMemo(() => {
+    const base = import.meta.env.BASE_URL;
+    return Object.fromEntries([{ id: 'story' }, ...SCENARIOS].map(s =>
+      [s.id, { backgroundImage: `url(${base}textures/close/${THUMB[s.id]}.webp)` }]));
+  }, []);
+  useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
+  const close = () => {
+    toggleScenarios();
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.tools .more')?.focus({ preventScroll: true }));
+  };
+  return <section className="tray" aria-label="Scenarios" ref={ref} tabIndex={-1}
+    onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
     <div className="tray-heading"><h2>Scenarios</h2>
-      <button aria-label="Close scenarios" className="dismiss" onClick={toggleScenarios}><Icon name="close" /></button>
+      {review != null && <p>Applying a scenario rewrites the run from day {Math.floor(review)}.</p>}
+      <button aria-label="Close scenarios" className="dismiss" onClick={close}><Icon name="close" /></button>
     </div>
     <div className="cases">
-      <button className="card story" disabled={busy} onClick={() => void playStory()}>
-        <strong>Watch the story of Suez</strong><span>70 seconds, driven by the live model. Starts the run over.</span>
+      <button className="card story" disabled={busy} onClick={() => { endStory(); void playStory(); }}>
+        <i className="case-map" style={images.story} />
+        <i className="story-play" aria-hidden="true" />
+        <strong>Watch the Suez detour</strong><span>70 seconds · Starts a new run</span>
       </button>
       {SCENARIOS.map(s => {
-        const { status, missing } = planScenario(s.events(w!), snap!.events);
+        const { status, missing } = planScenario(s.events(w), events);
         const note = status === 'active' ? 'In force' : status === 'custom' ? 'Different settings · View log'
-          : status === 'partial' ? 'Partly active · Add the rest' : s.note;
+          : status === 'partial' ? 'Partly active · Add the rest' : s.note.replace('; ', ' · ');
         return <button key={s.id} className="card" data-id={s.id} disabled={status === 'active' || busy}
-          style={{ backgroundImage: `linear-gradient(transparent 30%, rgba(2,10,16,.92)), url(${base}textures/close/${THUMB[s.id]}.webp)` }}
-          onClick={() => {
+          data-status={status} onClick={() => {
             if (status === 'custom') { showOverlay('log'); return; }
+            endStory();
             if (s.id === 'suez' && review == null) { closeSuez(); return; }
             useAtlas.setState({ tray: false });
             select(null);
             getGlobe()?.ctl.fly(s.view, 2.6);
             addEvents(missing);
           }}>
+          <i className="case-map" style={images[s.id]} />
+          <Icon name={status === 'custom' ? 'log' : status === 'active' ? 'history' : 'arrow'} />
           <strong>{s.name}</strong><span>{note}</span>
         </button>;
       })}
