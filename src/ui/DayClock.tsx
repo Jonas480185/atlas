@@ -48,17 +48,17 @@ const Register = memo(function Register({ day, review, speed }: Reading) {
   </strong>;
 }, (prev, next) => next.busy || (prev.day === next.day && prev.review === next.review && prev.speed === next.speed));
 
-function Chronometer({ running, period }: { running: boolean; period: number }) {
-  const hand = useRef<SVGGElement>(null);
+function Playback({ running, period }: { running: boolean; period: number }) {
+  const meter = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const globe = getGlobe(), node = hand.current;
+    const globe = getGlobe(), node = meter.current;
     if (!globe || !node || globe.ctl.calm) return;
-    // The ships and the hand share one interpolated clock and one render loop.
+    // The ships and the progress bar share one interpolated clock and one render loop.
     let previous = -1;
     const update = () => {
-      const angle = Math.round((globe.day / period % 1) * 360);
-      if (angle !== previous) node.style.transform = `rotate(${angle}deg)`;
-      previous = angle;
+      const percent = Math.floor((globe.day / period % 1) * 100);
+      if (percent !== previous) node.style.transform = `scaleX(${percent / 100})`;
+      previous = percent;
     };
     globe.overlays.add(update);
     return () => { globe.overlays.delete(update); };
@@ -66,50 +66,28 @@ function Chronometer({ running, period }: { running: boolean; period: number }) 
 
   const action = running ? 'Pause' : 'Run';
   return <button className="play" aria-label={action} aria-keyshortcuts="Space"
-    title={`${action} (Space) · One turn per ${period === 1 ? 'day' : 'week'}`} onClick={() => setPlaying(!running)}>
-    <svg viewBox="0 0 80 80" aria-hidden="true">
-      <defs>
-        <linearGradient id="chronometer-rim" x1="0" x2=".8" y1="0" y2="1">
-          <stop stopColor="#ffe8ab" /><stop offset=".35" stopColor="#ac7737" />
-          <stop offset=".58" stopColor="#754f27" /><stop offset="1" stopColor="#efc68b" />
-        </linearGradient>
-        <linearGradient id="chronometer-key" x1="0" x2=".18" y1="0" y2="1">
-          <stop stopColor="#fff0b9" /><stop offset=".48" stopColor="#ffcf83" /><stop offset="1" stopColor="#d59d52" />
-        </linearGradient>
-      </defs>
-      <circle cx="40" cy="40" r="37" fill="#09121b" stroke="url(#chronometer-rim)" strokeWidth="2" />
-      <circle cx="40" cy="40" r="32" fill="none" stroke="#ae8d56" strokeWidth="4"
-        pathLength={period === 1 ? 48 : 49} strokeDasharray=".22 .78" />
-      <circle cx="40" cy="40" r="32" fill="none" stroke="#ffe0a2" strokeWidth="7" transform="rotate(-90 40 40)"
-        pathLength={period === 1 ? 12 : 7} strokeDasharray=".076 .924" />
-      <circle cx="40" cy="41.5" r="26" fill="#935b27" />
-      <circle cx="40" cy="39.5" r="25" fill="url(#chronometer-key)" stroke="#ffedba" />
-      <circle cx="40" cy="39.5" r="22.5" fill="none" stroke="#aa6829" strokeOpacity=".6" />
-      <g ref={hand} className="clock-hand">
-        <path d="M35 0h10l-5 12Z" stroke="#081419" strokeLinejoin="round" fill="#fff3c8" />
-      </g>
-      <path fill="#192328" d={running ? 'M31 29h6v21h-6zM43 29h6v21h-6z' : 'M33 27l20 12.5L33 52z'} />
+    title={`${action} (Space) · One bar per ${period === 1 ? 'day' : 'week'}`} onClick={() => setPlaying(!running)}>
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d={running ? 'M5 4h5v16H5zM14 4h5v16h-5z' : 'M6 3.7v16.6L20 12z'} />
     </svg>
+    <span ref={meter} className="play-meter" aria-hidden="true" />
   </button>;
 }
 
 const speedLabel = (speed: number) => `${speed} ${speed === 1 ? 'day' : 'days'} per second`;
-const speedMarks = ['M8 1.5v7M11 1l5 4-5 4', 'M10 1l5 4-5 4', 'M6 1l5 4-5 4M13 1l5 4-5 4', 'M3 1l5 4-5 4M10 1l5 4-5 4M17 1l5 4-5 4'];
-
 export function DayClock() {
   const running = useAtlas(s => s.playing), speed = useAtlas(s => s.speed);
   const review = useAtlas(s => s.review), busy = useAtlas(s => s.busy);
   const time = useAtlas(s => s.snap!.day), day = Math.floor(review ?? time);
-  return <div className="transport">
-    <Chronometer running={running} period={clockPeriod(speed)} />
+  return <div className="transport" data-running={running}>
     <div className="ctl">
       <Register day={day} review={review != null} busy={busy} speed={speed} />
-      <span className="pace">{review != null ? 'Review' : busy ? 'Updating' : running ? (speed === .03 ? 'On board' : `${speed === .25 ? '¼' : speed} d/s`) : 'Paused'}</span>
+      <span className="pace">{review != null ? 'Replay' : busy ? 'Updating' : running ? (speed === .03 ? 'On board' : `${speed === .25 ? '¼' : speed} d/s`) : 'Paused'}</span>
     </div>
+    <Playback running={running} period={clockPeriod(speed)} />
     <div className="speed" role="group" aria-label="Days per second">
-      {SPEEDS.map((s, i) => <button key={s} aria-label={speedLabel(s)} aria-pressed={speed === s}
+      {SPEEDS.map(s => <button key={s} aria-label={speedLabel(s)} aria-pressed={speed === s}
         onClick={() => setSpeed(s)} title={speedLabel(s)}>
-        <svg viewBox="0 0 24 10" aria-hidden="true"><path d={speedMarks[i]} /></svg>
         {s === .25 ? '¼' : s}×
       </button>)}
     </div>

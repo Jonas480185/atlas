@@ -1,101 +1,128 @@
 .time {
-  --metal: linear-gradient(175deg, #1d3443, #112330 52%, #0b1924);
-  --bevel: inset 0 1px #8db4c440, inset 0 -2px #030b1299, 0 1px 3px #01060a55;
+  --key: linear-gradient(#1b2937, #111e2a);
+  --rim: #374959;
   position: absolute; z-index: 5; inset: auto 0 0; height: var(--dock);
   display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: clamp(24px, 3.2vw, 64px); padding: 0 var(--edge);
-  background: linear-gradient(180deg, #0b1c28ee, #050f19f7 38%, #030c15fa 85%);
-}
-.time::before {
-  content: ''; position: absolute; inset: 0 0 auto; height: 1px;
-  background: linear-gradient(90deg, transparent, #81acc16e 12%, #81acc147 88%, transparent);
+  gap: clamp(24px, 2.8vw, 56px); padding: 0 var(--edge);
+  background: linear-gradient(#0b1520, #060d16);
+  box-shadow: inset 0 1px #52667b82;
+  font-variant-numeric: tabular-nums;
 }
 .transport,.speed,.jump,.jump button,.jump-size { display: flex; align-items: center; }
 .transport { gap: clamp(10px, 1.1vw, 18px); }
-.play { border-radius: 50%; width: 70px; height: 70px; flex-shrink: 0; box-shadow: 0 3px 6px #01070bc9; }
-.play svg { width: 100%; height: 100%; display: block; transition: transform .18s var(--ease); }
-.play:hover svg { transform: scale(1.05); }
-.play:active svg { transform: scale(.96); }
-.clock-hand { transform-origin: center; }
+.time :is(.play,.speed button,.jump button,.jump-size) {
+  position: relative; border: 1px solid var(--rim); border-radius: 3px;
+  min-height: 42px; color: var(--ink2); background: var(--key);
+  box-shadow: inset 0 1px #b1dbff0f; font-weight: 560;
+  transition: color .14s, background-color .14s, border-color .14s;
+}
+.time .play {
+  display: grid; place-items: center; width: 48px; height: 46px; flex-shrink: 0;
+  color: var(--gold); border-color: #9c7948; background: #291f11;
+}
+.transport[data-running=true] .play { color: var(--ink); background: var(--key); border-color: var(--rim); }
+.play svg { width: 24px; height: 24px; }
+.play-meter {
+  position: absolute; inset: auto 0 0; height: 2px; background: var(--gold);
+  transform: scaleX(0); transform-origin: left;
+}
 
-/* An odometer. During a tick each old number leaves through the top edge. */
-.ctl { position: relative; }
+/* Model time. Each numeral has a fixed advance so the adjacent controls stay put. */
+.ctl { position: relative; min-width: 103px; }
 .ctl strong { display: grid; gap: 5px; font-size: 13px; font-weight: 560; line-height: 1; }
-.ctl .day { text-transform: uppercase; letter-spacing: .12em; color: var(--gold); }
-.pace { position: absolute; top: 0; right: 0; line-height: 1; font-size: 12px; color: var(--ink2); }
-.digits {
-  display: flex; gap: 2px; color: #fff3d4; font-size: 36px; font-weight: 600; line-height: 1.16;
-  border-radius: 4px; background: #02080d; box-shadow: 0 -1px 1px #000, 0 1px #86a7b052;
+.ctl .day { text-transform: uppercase; letter-spacing: .12em; color: var(--ink2); }
+.pace { position: absolute; top: 0; right: 0; font-size: 12px; line-height: 1; color: var(--ink2); }
+.transport[data-running=true] .pace { color: var(--gain); }
+.time .digits {
+  display: flex; color: var(--gold); font-size: 50px; font-weight: 560; line-height: 1;
+  text-shadow: 0 0 16px #f7b04d16; font-stretch: 105%;
 }
-.digits i {
-  position: relative; display: block; width: .87em; overflow: hidden; text-align: center;
-  font-style: normal; border-radius: 3px;
-  background: linear-gradient(#0b1520, #263846 37%, #1b2c39 49%, #112330 50%, #1c2d39 72%, #0c1924);
-  box-shadow: inset 0 0 0 1px #a5b8c515;
-}
-.digits b { position: relative; display: block; font-weight: inherit; text-shadow: 0 1px 3px #0009; }
+.time .digits.long { font-size: 30px; }
+.digits i { display: block; width: .68em; overflow: hidden; text-align: center; font-style: normal; }
+.digits b { position: relative; display: block; font-weight: inherit; }
 .digits b::before { content: attr(data-from); position: absolute; inset: auto 0 100%; }
-.digits i::after {
-  content: ''; position: absolute; inset: 49% 0 auto; border-top: 1px solid #020d1645;
-  box-shadow: 0 1px #b5c8cd12;
+.speed { margin-left: -6px; }
+.time .speed button { min-width: 42px; padding: 0 6px; border-radius: 0; text-align: center; }
+.time .speed button + button { border-left: none; }
+.time .speed button:first-child { border-radius: 3px 0 0 3px; }
+.time .speed button:last-child { border-radius: 0 3px 3px 0; }
+.time .speed button[aria-pressed=true] {
+  background: #312719; color: var(--gold);
+  box-shadow: inset 0 -2px var(--gold), inset 0 0 0 1px #ffc36524;
 }
-.speed {
-  gap: 1px; border: 1px solid #344d5c; border-radius: 5px; background: #07131d; overflow: clip;
-}
-.speed button,.jump button,.jump-size {
-  min-height: 43px; min-width: 40px; padding: 0 6px; border-radius: 0;
-  background: var(--metal); box-shadow: var(--bevel); color: var(--ink2); font-weight: 570;
-  transition: color .14s, box-shadow .14s;
-}
-.speed button { display: grid; justify-items: center; align-content: center; gap: 3px; line-height: 1.1; }
-.speed svg { width: 22px; stroke: currentColor; fill: none; stroke-width: 1.65; opacity: .8; }
-.speed button[aria-pressed=true] {
-  background: linear-gradient(#ffe5ab, #efbe76 54%, #dda75f); color: #13202a;
-  box-shadow: inset 0 1px #ffffdbc4, inset 0 -2px #a16733;
-}
-.speed button:focus-visible { outline-offset: -3px; outline-color: white; }
-.speed button[aria-pressed=true]:focus-visible { outline-color: #13202a; }
-.jump { gap: 0; white-space: nowrap; }
-.jump button,.jump-size { justify-content: center; border: 1px solid #385464; }
-.jump button.advance-time { border-radius: 5px 0 0 5px; padding: 0 10px; min-width: 105px; color: var(--ink); }
-.jump .advance-time .symbol { margin-right: 6px; color: var(--gold); }
+.time .jump { gap: 0; white-space: nowrap; }
+.time .jump button,.time .jump-size { justify-content: center; min-width: 42px; padding: 0 6px; }
+.time .jump button.advance-time { border-radius: 3px 0 0 3px; padding: 0 10px; min-width: 104px; color: var(--ink); }
+.jump .advance-time .symbol { margin-right: 6px; color: var(--chart); }
 .jump span { margin-left: .25em; }
-.jump button:last-child { margin-left: 12px; border-radius: 5px; }
-.jump-size { position: relative; min-width: 32px; border-radius: 0 5px 5px 0; border-left: none; }
+.time .jump button:last-child { margin-left: 26px; background: transparent; color: var(--ink3); }
+.time .jump button:last-child::before {
+  content: ''; position: absolute; top: 5px; bottom: 5px; left: -14px; border-left: 1px solid var(--rim);
+}
+.time .jump-size { min-width: 34px; border-radius: 0 3px 3px 0; border-left: none; }
 .jump-size .symbol { width: 16px; }
 .jump-size select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .jump-size:focus-within { outline: 2px solid var(--chart); outline-offset: 1px; }
-.speed button:not([aria-pressed=true]):hover,.jump :is(button:enabled,.jump-size:has(select:enabled)):hover {
-  color: white; box-shadow: var(--bevel), inset 0 0 0 32px #559ac62a;
+.time :is(.play,.speed button:not([aria-pressed=true]),.jump button:enabled,.jump-size:has(select:enabled)):hover {
+  color: white; background: #25384a; border-color: #638099;
 }
-.time :is(.speed,.jump) button:active:enabled { box-shadow: inset 0 3px 8px #03090f77; }
-.jump button:disabled,.jump-size:has(select:disabled),.chart-jump button:disabled,.extreme:disabled { opacity: .55; }
+.time .jump button:last-child:enabled:hover { color: var(--alarm); border-color: #875246; background: #351d17; }
+.time :is(.play,.speed button,.jump button):active:enabled { box-shadow: inset 0 3px 8px #03090f77; }
+.time button:disabled,.jump-size:has(select:disabled),.chart-jump button:disabled,.extreme:disabled { opacity: .55; cursor: default; }
+.time :is(.speed,.jump) button:focus-visible { z-index: 1; }
 
-.track { position: relative; height: 74px; user-select: none; touch-action: none; cursor: ew-resize; container-type: inline-size; }
+/* Shortcuts sit outside the range slider, so a press cannot also move the date. */
+.time-history { min-width: 0; container: history / inline-size; }
 .track-label {
-  position: absolute; inset: 0 0 auto; display: flex; justify-content: flex-end; gap: 8px;
-  color: var(--ink2); font-size: 12px; line-height: 1; white-space: nowrap;
+  display: flex; height: 27px; align-items: center; gap: 14px; white-space: nowrap;
+  font-size: 13px; line-height: 1; color: var(--ink2);
 }
-.track-label span { margin-right: auto; color: #ffaf96; }
-.track-label em { overflow: hidden; text-overflow: ellipsis; }
-.track .strip { position: absolute; top: 15px; width: 100%; height: 26px; overflow: visible; }
-.strip path { stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; fill: none; }
+.track-label strong { display: flex; align-items: baseline; gap: 8px; margin-right: auto; min-width: 0; }
+.track-label em { overflow: hidden; text-overflow: ellipsis; font-weight: 510; }
+.track-label strong b { color: var(--chart); font-weight: 620; }
+.track-label button {
+  display: flex; align-items: center; gap: 5px; min-height: 26px;
+  padding-inline: 5px; font-size: 12px; font-weight: 500; border-radius: 2px;
+}
+.track-label .record-link em { display: none; }
+.track-label button:hover { color: white; background: var(--raise); }
+.track-label button span { color: var(--ink); font-weight: 590; }
+.track-label button b { color: var(--chart); font-weight: 580; }
+.track-label button::before,.record-pin {
+  content: ''; width: 7px; height: 7px; border: 1.5px solid var(--chart);
+  border-radius: 100%; background: var(--deep);
+}
+.track-label .event-link::before { background: var(--alarm); border: none; border-radius: 0; rotate: 45deg; }
+.track-label .expiry { color: var(--ink2); font-size: 12px; }
+.seek-help { color: var(--ink3); font-size: 12px; }
+.track:focus-visible { outline: 1px solid var(--chart); outline-offset: 1px; border-radius: 0; }
+.track { position: relative; height: 52px; user-select: none; touch-action: none; cursor: ew-resize; }
+.track-plot { position: absolute; inset: 3px 0 23px; }
+.time .track .strip { display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.strip path { stroke-width: 1.65; vector-effect: non-scaling-stroke; stroke-linejoin: round; fill: none; }
 .strip .guide { stroke: #56717e; stroke-dasharray: 2 4; stroke-width: 1; }
 .strip .under-line { fill: url(#track-fill); }
 .strip .observed { stroke: var(--chart); }
-.evbars { position: absolute; inset: 43px 0 auto; height: 3px; background: #3a5666; }
+.record-pin { position: absolute; translate: -50% -50%; border-width: 2px; width: 8px; height: 8px; }
+.time-history:has(.record-link:is(:hover,:focus-visible)) .record-pin {
+  background: var(--ink); box-shadow: 0 0 0 4px #7cd4fb38; z-index: 1;
+}
+.evbars { position: absolute; inset: 30px 0 auto; height: 2px; background: #435465; }
 .evbars > * { position: absolute; height: 100%; }
-.evbars .elapsed { background: var(--gold); }
-.evbars .scheduled { background: repeating-linear-gradient(120deg, #e4775d 0 2px, #442e2e 2px 6px); }
-.evbars span { min-width: 2px; background: #986460; }
+.evbars .elapsed { background: #8096ad; }
+.evbars .scheduled { background: repeating-linear-gradient(90deg, #ed8678 0 4px, #3e2525 4px 8px); }
+.evbars span { min-width: 2px; background: #925f5b; }
 .evbars .live { background: var(--alarm); }
 .evbars span::before,.due::after {
   content: ''; position: absolute; height: 7px; width: 7px; background: var(--alarm); top: -2px; left: -3px;
   transform: rotate(45deg);
 }
-.needle,.due { position: absolute; top: 14px; bottom: 21px; width: 2px; margin-left: -1px; background: var(--gold); }
+.time-history:has(.event-link:is(:hover,:focus-visible)) .evbars span:last-child::before {
+  box-shadow: 0 0 0 4px #ff776d38; outline: 1px solid var(--ink); z-index: 2;
+}
+.needle,.due { position: absolute; top: 0; bottom: 16px; width: 2px; margin-left: -1px; background: var(--gold); }
 .needle::before,.needle::after {
-  content: ''; position: absolute; left: -4px; top: 0; height: 7px; width: 10px; background: var(--gold);
+  content: ''; position: absolute; left: -4px; top: 0; height: 6px; width: 10px; background: var(--gold);
   clip-path: polygon(0 0,100% 0,50% 100%);
 }
 .needle::after { top: auto; bottom: 0; transform: rotate(180deg); }
@@ -103,73 +130,118 @@
 .track .needle.pinned { background: var(--chart); width: 1px; }
 .needle.pinned::before { background: var(--chart); rotate: 45deg; height: 7px; width: 7px; clip-path: none; left: -3px; }
 .needle.pinned::after { display: none; }
-.due { top: 20px; bottom: 28px; background: transparent; border-left: 1px dashed #ffa081; }
-.due::after { top: 21px; left: -4px; height: 6px; width: 6px; border: 1px solid var(--alarm); background: #29191b; }
-.ticks { position: absolute; inset: 49px 0 0; }
+.due { top: 7px; bottom: 22px; background: transparent; border-left: 1px dashed #ffa081; }
+.due::after { top: 20px; left: -4px; height: 6px; width: 6px; border: 1px solid var(--alarm); background: #29191b; }
+.ticks { container: ticks / inline-size; position: absolute; inset: 34px 0 0; }
 .ticks svg { position: absolute; width: 100%; height: 4px; }
 .ticks path { stroke: #6a8796; vector-effect: non-scaling-stroke; }
-.ticks span { position: absolute; font-size: 12px; color: var(--ink2); padding-top: 8px; translate: -50% 0; }
-.ticks span::before { content: ''; position: absolute; top: 0; height: 6px; width: 1px; left: 50%; background: #7d96a3; }
+.ticks span { line-height: 1; position: absolute; font-size: 12px; color: var(--ink2); padding-top: 5px; translate: -50% 0; }
+.ticks span::before { content: ''; position: absolute; top: 0; height: 4px; width: 1px; left: 50%; background: #7d96a3; }
+.ticks span:first-of-type { translate: 0; }
+.ticks span:first-of-type::before { left: 0; }
+.ticks span:last-child { translate: -100% 0; }
+.ticks span:last-child::before { left: 100%; }
 .track output {
-  position: absolute; bottom: calc(100% + 5px); translate: -50% 0; width: max-content; max-width: 65%; pointer-events: none;
-  background: #142735; padding: 6px 12px; border-radius: 4px;
+  position: absolute; bottom: calc(100% + 6px); translate: -50% 0; width: max-content; max-width: 65%; pointer-events: none;
+  background: var(--panel); padding: 6px 12px; border: 1px solid var(--line); border-radius: 3px;
   font-size: 13px; color: var(--ink); text-align: center; box-shadow: 0 6px 15px #0006;
 }
 .track output b { color: var(--chart); }
 .track output.start { translate: 0; }
 .track output.end { translate: -100% 0; }
-
-@container (max-width: 320px) {
-  .ticks svg { display: none; }
-  .track-label em { font-size: 11px; }
+@container history (max-width: 650px) {
+  .track-label { gap: 6px; }
+  .track-label .event-link { display: none; }
 }
-@container (max-width: 200px) {
-  .ticks span:not(:first-of-type,:last-of-type):nth-of-type(even) { color: transparent; }
+@container history (max-width: 470px) {
+  .track-label .record-link { display: none; }
+  .track-label { font-size: 12px; }
+}
+@container history (max-width: 310px) {
+  .ticks svg,.track-label .expiry,.track-label .seek-help { display: none; }
+}
+@container ticks (max-width: 380px) {
+  .ticks.long span:not(:first-of-type,:last-of-type):is(:nth-of-type(even),:nth-last-of-type(2)) { color: transparent; }
+}
+@container ticks (max-width: 220px) {
+  .ticks span:not(:first-of-type,:last-of-type):is(:nth-of-type(even),:nth-last-of-type(2)) { color: transparent; }
+  .ticks.long span:not(:first-of-type,:last-of-type) { color: transparent; }
 }
 @media (max-width: 979px), (max-height: 640px) {
-  .time .jump,.time .speed { gap: 0; }
-  .time .jump button:last-child { margin-left: 6px; }
+  .time .track { height: 50px; }
+  .time .jump button:last-child { margin-left: 15px; }
+  .time .jump button:last-child::before { left: -8px; }
   .time .jump button.advance-time { min-width: 92px; }
   .time .jump-size { min-width: 28px; padding: 0 3px; }
-  .time .jump-size,.time .speed button,.time .jump button { min-height: 40px; }
-  .time .digits { font-size: 32px; }
+  .time :is(.jump-size,.speed button,.jump button,.play) { min-height: 40px; }
+  .time .speed button { min-width: 35px; }
+  .time .digits { font-size: 41px; }
+  .ctl { min-width: 87px; }
 }
 @media (max-width: 859px), (max-height: 640px) {
   .time .ctl .day { font-size: 11px; }
-  .time .digits { font-size: 26px; }
-  .time .digits.long { font-size: 18px; }
-  .time .ctl strong { gap: 3px; }
+  .time .digits { font-size: 28px; }
+  .time .digits.long { font-size: 20px; }
+  .time .ctl { min-width: 0; }
+  .time .ctl strong { gap: 2px; }
   .time .jump .advance-time .symbol { display: none; }
   .time .jump button.advance-time { min-width: 45px; padding: 0 7px; }
-  .time .jump button:last-child { margin-left: 4px; }
-  .time .speed button { font-size: 14px; padding: 0 3px; }
-  .time .speed svg { width: 19px; }
+  .time .jump button:last-child { margin-left: 8px; min-width: 35px; }
+  .time .jump button:last-child::before { display: none; }
+  .time .speed button { font-size: 14px; padding: 0 3px; min-width: 30px; }
+}
+@media (max-width: 539px), (max-width: 859px) and (min-height: 641px) {
+  .time-history { grid-area: 2 / span 2; display: flex; align-items: center; gap: 6px; }
+  footer.time { background: #070f19; }
+  .time .track-label { display: flex; font-size: 11px; width: clamp(92px, 24vw, 106px); }
+  .time .track-label:has(.record-link) strong { display: none; }
+  .time .track-label .record-link {
+    display: flex; width: 100%; flex-wrap: wrap; align-content: center; gap: 3px 4px; padding: 2px 3px;
+    background: #122335; text-align: left; min-height: 34px; font-size: 11px;
+  }
+  .time .track-label .record-link em { display: block; width: 100%; }
+  .time .track-label .record-link::before,.time .record-link b,.time .record-hour { display: none; }
+  .time .record-link span { color: var(--chart); }
+  .time .track-label strong { display: grid; gap: 3px; }
+  .time .track-label em { font-stretch: 87%; }
+  .time .track-label b { font-size: 13px; }
+  .time .track-label :is(.event-link,.expiry,.seek-help) { display: none; }
+  .time .track { flex: 1; height: 36px; margin: 0 5px 0 4px; }
+  .time .track-plot { inset: 0 0 24px; }
+  .time .speed { margin-left: 0; }
+  .time .play { width: 40px; height: 40px; }
 }
 @media (min-width: 540px) and (max-width: 859px) and (min-height: 641px) {
   .time .pace { display: block; font-size: 11px; }
-  .time .digits { font-size: 28px; }
+  .time .ctl { min-width: 82px; }
+  .time .digits { font-size: 32px; }
   .time .digits.long { font-size: 22px; }
   .time .jump .advance-time .symbol,.time .jump .advance-time span { display: inline-block; }
   .time .jump button.advance-time { min-width: 97px; }
+  .time .speed button { min-width: 42px; }
+}
+@media (min-width: 540px) and (max-height: 640px) {
+  .time .play { width: 40px; height: 40px; }
+  .time .speed { margin-left: 0; }
+  .track-plot { inset: 0 0 26px; }
 }
 @media (max-width: 429px), (min-width: 540px) and (max-width: 600px) and (max-height: 640px) {
-  .time .digits { font-size: clamp(20px, 26vw - 74px, 26px); gap: 1px; }
-  .time .digits.long { font-size: clamp(14px, 12vw - 29px, 17px); }
+  .time .digits { font-size: clamp(21px, 15vw - 27px, 28px); }
+  .time .digits.long { font-size: clamp(15px, 9vw - 14px, 19px); }
   .time .speed button { min-width: clamp(26px, 7.8vw, 32px); }
-  .time .jump button.advance-time { min-width: 37px; padding: 0 4px; }
-  .time .jump button:last-child { min-width: 31px; padding: 0 4px; }
+  .time .jump button.advance-time { min-width: 38px; padding: 0 4px; }
+  .time .jump button:last-child { min-width: 31px; padding: 0 4px; margin-left: 6px; }
   .time .jump-size { min-width: 24px; }
 }
 @media (max-width: 359px) {
-  .time .play { height: 37px; width: 37px; }
+  .time .play { height: 37px; width: 37px; min-height: 37px; }
   .time .transport { gap: 4px; }
-  .time .digits { font-size: clamp(18px, 25vw - 62px, 26px); }
-  .time .digits.long { font-size: 13px; }
+  .time .digits.long { font-size: 14px; }
   .time .speed button { min-width: 25px; padding: 0 1px; }
   .time .jump button.advance-time { min-width: 35px; }
-  .time .jump button:last-child { min-width: 28px; margin-left: 2px; padding: 0 2px; }
+  .time .jump button:last-child { min-width: 28px; margin-left: 4px; padding: 0 2px; }
 }
-@media (prefers-reduced-motion: reduce) { .clock-hand { display: none; } }
+@media (prefers-reduced-motion: reduce) { .play-meter { display: none; } }
 
 .banner {
   position: absolute; z-index: 5; left: 50%; translate: -50% 0; bottom: calc(var(--dock) + 10px);

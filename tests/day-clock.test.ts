@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockPeriod, deadline, ruler } from '../src/ui/day-clock';
+import { clockPeriod, deadline, recordedEvents, ruler } from '../src/ui/day-clock';
 
 describe('simulation clock', () => {
   it('uses a daily scale at cruise speed and a weekly scale in fast forward', () => {
@@ -18,5 +18,20 @@ describe('simulation clock', () => {
       expect(ticks.length).toBeLessThan(60);
     }
     expect(ruler(10, 1)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('only shows interventions known on the replay day, including exact expiries', () => {
+    const marks = [
+      { id: 1, start: 5.25, end: 9.5 },
+      { id: 2, start: 6, end: null },
+      { id: 3, start: 10, end: null },
+    ];
+    expect(recordedEvents(marks, 5)).toEqual([]);
+    expect(recordedEvents(marks, 5.25)).toEqual([{ id: 1, start: 5.25, active: true, duration: 0 }]);
+    expect(recordedEvents(marks, 7)).toEqual([
+      { id: 1, start: 5.25, active: true, duration: 1.75 },
+      { id: 2, start: 6, active: true, duration: 1 },
+    ]);
+    expect(recordedEvents(marks, 9.5)[0]).toEqual({ id: 1, start: 5.25, active: false, duration: 4.25 });
   });
 });

@@ -1,14 +1,19 @@
-import { useMemo, useState, type PointerEvent } from 'react';
+import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { DayClock, JumpControls } from './DayClock';
-import { deadline, ruler } from './day-clock';
-import { measures, nearest, timeAxis } from './impact';
-import { lookBack, useAtlas, visibleHistory } from './store';
+import { clockSuffix, deadline, recordedEvents, ruler } from './day-clock';
+import { extremes, measures, nearest, timeAxis } from './impact';
+import { turningPoint } from './market-analysis';
+import { lookBack, setPlaying, useAtlas, visibleHistory } from './store';
 
 export function Timeline() {
-  const { snap, history, review, marks, busy, indicator, marketDay } = useAtlas();
+  const snap = useAtlas(s => s.snap)!, history = useAtlas(s => s.history);
+  const review = useAtlas(s => s.review), marks = useAtlas(s => s.marks);
+  const indicator = useAtlas(s => s.indicator), marketDay = useAtlas(s => s.marketDay);
+  const busy = useAtlas(s => s.busy);
+  const track = useRef<HTMLDivElement>(null);
   const data = useMemo(() => visibleHistory({ snap, history, review }), [snap, history, review]);
   const [probe, setProbe] = useState<number | null>(null);
-  const day = review ?? snap!.day;
+  const day = review ?? snap.day;
   const m = measures[indicator];
   const { now, count, step, span, next } = timeAxis(history, data);
   const ticks = useMemo(() => ruler(step, count).map(d => `M${d * 1000 / span} 0v4`).join(''), [step, count, span]);
@@ -19,12 +24,15 @@ export function Timeline() {
     return Math.max(0, Math.min(now, Math.round(day * 1000) / 1000));
   };
   const path = useMemo(() => {
-    const lo = Math.min(m.normal - m.range, ...data.map(p => p[indicator]));
-    const hi = Math.max(m.normal + m.range, ...data.map(p => p[indicator]));
+    const { low, high } = extremes(data, indicator);
+    const { trough, peak, significant } = turningPoint(indicator, low, high);
+    const lo = Math.min(m.normal - m.range, low[indicator]);
+    const hi = Math.max(m.normal + m.range, high[indicator]);
     const y = (v: number) => 2 + 25 * (hi - v) / (hi - lo);
     const line = data.map((p, i) => `${i ? 'L' : 'M'}${(1000 * p.day / span).toFixed(2)} ${y(p[indicator]).toFixed(1)}`).join('');
     return {
       line, base: y(m.normal),
+      record: significant ? { day: peak.day, y: y(peak[indicator]), value: m.format(peak[indicator]), label: trough ? 'Low' : 'High' } : null,
       area: `${line}L${1000 * data[data.length - 1].day / span} 30H0Z`,
     };
   }, [data, m, indicator, span]);
@@ -35,60 +43,89 @@ export function Timeline() {
     const i = nearest(data, probe);
     point = data[i > 0 && data[i].day > probe + 1e-6 ? i - 1 : i];
   }
-  const past = review == null ? marks : marks.filter(q => q.start <= day);
+  const past = useMemo(() => recordedEvents(marks, snap.day), [marks, snap.day]);
+  // An intervention can change its name after the user edits its severity.
+  // Read labels from the selected snapshot in replay, never from later edits.
+  const labels = useMemo(() => new Map((review == null ? marks : snap.events).map(e => [e.id, e.label])), [review, marks, snap]);
+  const last = past.at(-1);
+  const start = last?.start, event = last && labels.get(last.id);
+  const { record } = path;
+  const reading = m.format(data[data.length - 1][indicator]);
+  const seek = (at: number) => {
+    setPlaying(false);
+    lookBack(at);
+    track.current?.focus({ preventScroll: true });
+  };
   return <footer className="time" aria-busy={busy}>
     <DayClock />
-    <div className="track" role="slider" tabIndex={0} aria-label={`Timeline. ${m.name}. Move back to review earlier days`}
-      aria-disabled={busy} aria-valuemin={0} aria-valuemax={Math.floor(now)} aria-valuenow={Math.floor(day)} aria-valuetext={`Day ${Math.floor(day)}, ${m.name} ${m.format(data[data.length - 1][indicator])}`}
-      onPointerDown={e => {
-        if (!e.isPrimary || e.button !== 0 || busy) return;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        setProbe(null);
-        lookBack(date(e));
-      }}
-      onPointerMove={e => {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) lookBack(date(e));
-        else if (e.pointerType === 'mouse') setProbe(date(e));
-      }} onPointerLeave={() => setProbe(null)}
-      onKeyDown={e => {
-        const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-        if (d || e.key === 'Home' || e.key === 'End') {
-          e.preventDefault();
-          lookBack(e.key === 'Home' ? 0 : e.key === 'End' ? now : Math.max(0, day + d * (e.shiftKey ? 10 : 1)));
-        }
-      }}>
+    <div className="time-history">
       <div className="track-label">
-        {until != null && <span>{snap!.events.length > 1 ? 'First expiry' : 'Ends'} on day {deadline(until)}</span>}
-        <em title={m.name}>{m.name}</em>
+        <strong><em>{m.short}</em><b>{reading}</b></strong>
+        {record && <button className="record-link" disabled={busy} onClick={() => seek(record.day)}
+          title={`Replay day ${deadline(record.day)}`}
+          aria-label={`Review ${m.name} ${record.label.toLowerCase()} of ${record.value} on day ${deadline(record.day)}`}>
+          <em>{m.short}</em>
+          {record.label} <b>{record.value}</b> <span>D{Math.floor(record.day)}<span className="record-hour">{clockSuffix(record.day)}</span></span>
+        </button>}
+        {start != null && <button className="event-link" disabled={busy} onClick={() => seek(start)}
+          title={event ? `Replay the start of ${event}` : 'Replay the start of the latest intervention'}
+          aria-label={`Review the start of ${event ?? 'the latest intervention'} on day ${deadline(start)}`}>
+          Start <span>D{deadline(start)}</span>
+        </button>}
+        {until != null && <span className="expiry">{snap.events.length > 1 ? 'First expiry' : 'Ends'} D{deadline(until)}</span>}
+        {start == null && !record && now >= 1 && <span className="seek-help">Drag to replay</span>}
       </div>
-      <svg className="strip" viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="track-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop stopColor="var(--chart)" stopOpacity=".23" /><stop offset="1" stopColor="var(--chart)" stopOpacity=".01" />
-          </linearGradient>
-        </defs>
-        <path className="under-line" d={path.area} />
-        <path d={`M0 ${path.base}H1000`} className="guide" />
-        <path d={path.line} className="observed" />
-      </svg>
-      <div className="evbars">
-        <i className="elapsed" style={{ width: x(day) }} />
-        {until != null && <i className="scheduled" style={{ left: x(day), width: x(until - day) }} />}
-        {past.map(e => <span key={e.id} style={{ left: x(e.start), width: x(Math.max(0, Math.min(e.end ?? day, day) - e.start)) }}
-          title={`${e.label}, day ${Math.floor(e.start)}`} className={e.end == null || e.end > day ? 'live' : ''} />)}
+      <div className="track" ref={track} role="slider" tabIndex={0} aria-label={`Timeline. ${m.name}. Move back to review earlier days`}
+        aria-disabled={busy} aria-valuemin={0} aria-valuemax={Math.floor(now)} aria-valuenow={Math.floor(day)} aria-valuetext={`Day ${Math.floor(day)}, ${m.name} ${reading}`}
+        onPointerDown={e => {
+          if (!e.isPrimary || e.button !== 0 || busy) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setProbe(null);
+          lookBack(date(e));
+        }}
+        onPointerMove={e => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) lookBack(date(e));
+          else if (e.pointerType === 'mouse') setProbe(date(e));
+        }} onPointerLeave={() => setProbe(null)}
+        onKeyDown={e => {
+          const d = ['ArrowLeft', 'ArrowDown'].includes(e.key) ? -1 : ['ArrowRight', 'ArrowUp'].includes(e.key) ? 1 : 0;
+          if (d || e.key === 'Home' || e.key === 'End') {
+            e.preventDefault();
+            lookBack(e.key === 'Home' ? 0 : e.key === 'End' ? now : Math.max(0, day + d * (e.shiftKey ? 10 : 1)));
+          }
+        }}>
+        <div className="track-plot">
+          <svg className="strip" viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="track-fill" x1="0" x2="0" y1="0" y2="1">
+                <stop stopColor="var(--chart)" stopOpacity=".23" /><stop offset="1" stopColor="var(--chart)" stopOpacity=".01" />
+              </linearGradient>
+            </defs>
+            <path className="under-line" d={path.area} />
+            <path d={`M0 ${path.base}H1000`} className="guide" />
+            <path d={path.line} className="observed" />
+          </svg>
+          {record && record.day !== day && <i className="record-pin" style={{ left: x(record.day), top: `${record.y * 100 / 30}%` }} />}
+        </div>
+        <div className="evbars">
+          <i className="elapsed" style={{ width: x(day) }} />
+          {until != null && <i className="scheduled" style={{ left: x(day), width: x(until - day) }} />}
+          {past.map(e => <span key={e.id} style={{ left: x(e.start), width: x(e.duration) }}
+            title={`${labels.get(e.id) ?? 'Intervention'} on day ${deadline(e.start)}`} className={e.active ? 'live' : ''} />)}
+        </div>
+        <div className={span >= 1000 ? 'ticks long' : 'ticks'} aria-hidden="true">
+          <svg viewBox="0 0 1000 4" preserveAspectRatio="none"><path d={ticks} /></svg>
+          {Array.from({ length: count + 1 }, (_, i) =>
+            <span key={i} style={{ left: x(i * step) }}>{i * step}</span>)}
+        </div>
+        {until != null && <i className="due" style={{ left: x(until) }} title={`Next scheduled end on day ${deadline(until)}`} />}
+        {marketDay != null && marketDay < day && <i className="needle pinned" style={{ left: x(marketDay) }} aria-hidden="true" />}
+        <i className="needle" style={{ left: x(day) }} />
+        {point && <output style={{ left: x(point.day) }}
+          className={point.day < span / 3 ? 'start' : point.day > span * 2 / 3 ? 'end' : ''}>
+          Day {Math.floor(point.day)} · {m.name} <b>{m.format(point[indicator])}</b>
+        </output>}
       </div>
-      <div className="ticks" aria-hidden="true">
-        <svg viewBox="0 0 1000 4" preserveAspectRatio="none"><path d={ticks} /></svg>
-        {Array.from({ length: count + 1 }, (_, i) =>
-          <span key={i} style={{ left: x(i * step) }}>{i * step}</span>)}
-      </div>
-      {until != null && <i className="due" style={{ left: x(until) }} title={`Next scheduled end on day ${deadline(until)}`} />}
-      {marketDay != null && marketDay < day && <i className="needle pinned" style={{ left: x(marketDay) }} aria-hidden="true" />}
-      <i className="needle" style={{ left: x(day) }} />
-      {point && <output style={{ left: x(point.day) }}
-        className={point.day < span / 3 ? 'start' : point.day > span * 2 / 3 ? 'end' : ''}>
-        Day {Math.floor(point.day)} · {m.name} <b>{m.format(point[indicator])}</b>
-      </output>}
     </div>
     <JumpControls />
   </footer>;
