@@ -69,6 +69,15 @@ describe('adaptive resolution', () => {
     }
   });
 
+  it('distinguishes a partial refresh after a loading stall from a faster screen', () => {
+    const budget = new FrameBudget();
+    budget.reset(1.25);
+    budget.calibrate([183.2, 16.7, ...hz30]);
+    expect(run(budget, 1000 / 30, 240)).toBe(1.25);
+    budget.calibrate([183.2, 16.7, 16.7, ...hz30]);
+    expect(run(budget, 1000 / 30, 240)).toBe(.6);
+  });
+
   it('still scales down for a 30 fps scene on a faster screen or without a reliable measurement', () => {
     for (const data of [[], [33.3, 33.4], [16.7, 33.3, 33.4, 33.3], [...hz30, 16.7], [25, 30, 40, 60]]) {
       const budget = new FrameBudget();

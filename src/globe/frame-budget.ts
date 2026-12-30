@@ -21,10 +21,11 @@ export class FrameBudget {
   private fast = 0;
 
   calibrate(intervals: number[]) {
-    // The first interval can be partial. A complete one still counts when
-    // a fast load leaves only four intervals before the first 3D frame.
-    const regular = intervals.filter(dt => dt > 31 && dt < 35).length;
-    this.capped = regular >= 4 && !intervals.some((dt, i) => i > 0 && dt < 24);
+    // A long startup task can delay the first refresh and leave a partial
+    // interval just after it. Count complete intervals even on a short load.
+    const refreshes = intervals.filter(dt => dt <= 42);
+    const regular = refreshes.filter(dt => dt > 31 && dt < 35).length;
+    this.capped = regular >= 4 && !refreshes.some((dt, i) => i > 0 && dt < 24);
   }
 
   reset(initial: number) {
