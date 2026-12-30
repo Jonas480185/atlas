@@ -3,6 +3,22 @@ import type { SimEvent } from './events';
 import type { Freight } from './freight';
 import { P } from './params';
 
+/**
+ * A hypothetical equity basket with fixed selling prices and a constant
+ * earnings multiple. Each economy × industry is one constituent. At a normal
+ * unit sale of 1, every extra unit of input cost reduces the starting margin
+ * one for one. Losses can wipe out a constituent but not its neighbours.
+ * This is a readout only. It never feeds back into the trade simulation.
+ */
+export function producerIndex(normal: Float64Array, output: Float64Array, cost: Float64Array): number {
+  let base = 0, value = 0;
+  for (let i = 0; i < normal.length; i++) {
+    base += normal[i];
+    value += output[i] * Math.max(0, 1 - (cost[i] - 1) / P.equityMargin);
+  }
+  return base ? value / base : 1;
+}
+
 const RING = 160;
 const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
 

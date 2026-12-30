@@ -39,7 +39,7 @@ function Destination({ port, since }: { port: number; since: number }) {
       <dl><dt>Imports today</dt><dd>{fmt.pct(snap.arrivals[area])}</dd></dl>
       <ImportTrend area={area} since={since} day={snap.day} />
       <dl>
-        {sector >= 0 && <><dt>{world.sectors[sector]} stocks</dt><dd>{fmt.pct(snap.cover[area])}</dd></>}
+        {sector >= 0 && <><dt>{world.sectors[sector]} inventory</dt><dd>{fmt.pct(snap.cover[area])}</dd></>}
         <dt>Output</dt><dd>{fmt.pct(snap.gdp[area], 2)}</dd>
       </dl>
       <button className="explore" onClick={() => select({ kind: 'area', area, iso: region.id, name: region.name })}>View industries ↗</button>

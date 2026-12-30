@@ -5,6 +5,8 @@
  * electronics, machinery, vehicles, utilities & construction, transport, services.
  */
 export const P = {
+  /** Starting profit per unit of sales for the illustrative producer equity index only. */
+  equityMargin: 0.1,
   /** service speed, km per day: container 16 kn, tanker 12.5 kn, gas 16 kn, bulk 12 kn, car carrier 16 kn */
   speed: [711, 556, 711, 533, 711],
   /** average cargo per laden voyage, tonnes, on a 7 000 km leg; short feeder legs use smaller ships, long hauls larger ones */

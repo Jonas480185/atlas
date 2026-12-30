@@ -1,13 +1,13 @@
 import type { World } from './data';
 import type { NewEvent, SimEvent } from './events';
-import { Economy } from './economy';
+import { Economy, producerIndex } from './economy';
 import { Fleet, type Voyage } from './ships';
 import { Freight } from './freight';
 import { P } from './params';
 
 export interface NewsItem { day: number; tone: 'event' | 'bad' | 'good' | 'info'; text: string; area?: number; passage?: number }
 export interface Snapshot {
-  day: number; gdp: Float32Array; cpi: Float32Array; world: { gdp: number; cpi: number; trade: number; arrivals: number; queue: number };
+  day: number; gdp: Float32Array; cpi: Float32Array; world: { equity: number; gdp: number; cpi: number; trade: number; arrivals: number; queue: number };
   rate: number[]; price: number[]; passMt: Float32Array; passLoad: Float32Array; severity: Float32Array; waiting: number; rerouted: number; events: SimEvent[];
   /** Cleared goods imports by area, relative to a normal day. */
   arrivals: Float32Array;
@@ -74,7 +74,7 @@ export class Engine {
     for (let d = 0; d < w.R - 1; d++) {
       if (eco.gdp0[d] * 365 < 6e4) continue; const n = w.areas[d].name;
       this.say('gdp' + d, 1 - eco.gdp[d], [0.01, 0.03, 0.08, 0.2], 'bad', `${n}: output ${pc(eco.gdp[d], 1)}% below normal`, { area: d });
-      for (let s = 1; s < w.G; s++) { const k = d * w.S + s; if (eco.q0[k] * 365 < 4000) continue; const r = eco.cover(d, s); this.say(`st${k}`, 1 - r, [0.4, 0.7], 'bad', `${n}: ${w.sectors[s].toLowerCase()} stocks at ${Math.round(r * 100)}% of normal`, { area: d }); }
+      for (let s = 1; s < w.G; s++) { const k = d * w.S + s; if (eco.q0[k] * 365 < 4000) continue; const r = eco.cover(d, s); this.say(`st${k}`, 1 - r, [0.4, 0.7], 'bad', `${n}: ${w.sectors[s].toLowerCase()} inventories at ${Math.round(r * 100)}% of normal`, { area: d }); }
       this.say('cpi' + d, eco.cpi[d], [1.03, 1.06, 1.12], 'bad', `${n}: consumer prices ${pc(eco.cpi[d], 1)}% above normal`, { area: d });
     }
   }
@@ -90,7 +90,7 @@ export class Engine {
       }
       cover[d] = minimum;
     }
-    return { day: this.time, gdp: Float32Array.from(eco.gdp), cpi: Float32Array.from(eco.cpi), world: { gdp: eco.worldGDP(), cpi: eco.worldCPI(), trade: eco.tradeIndex, arrivals: eco.arrivalsIndex, queue: eco.queueIndex }, rate: [...eco.rate], price: [...eco.worldPrice],
+    return { day: this.time, gdp: Float32Array.from(eco.gdp), cpi: Float32Array.from(eco.cpi), world: { equity: producerIndex(eco.x0, eco.x, eco.cost), gdp: eco.worldGDP(), cpi: eco.worldCPI(), trade: eco.tradeIndex, arrivals: eco.arrivalsIndex, queue: eco.queueIndex }, rate: [...eco.rate], price: [...eco.worldPrice],
       arrivals: Float32Array.from(eco.arrivalsByArea), cover, coverSector,
       passMt: Float32Array.from(f.passMt), passLoad: Float32Array.from(f.passLoad), severity: Float32Array.from(f.severity), ...this.fleet.atSea(this.time), events: this.events.map((e) => ({ ...e })) };
   }
