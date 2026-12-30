@@ -22,6 +22,13 @@ describe('interventions on the globe and in the target picker', () => {
     expect(intervention('port', port, null, settings)).toMatchObject({ gateway: port.i, ...settings });
   });
 
+  it('keeps existing port names intact in the log and on the live dial', () => {
+    const port = targets(w, 'port').find(p => p.name === "Port of Saint John's")!;
+    const event = intervention('port', port, null, settings)!;
+    expect(event.label).toBe("Port of Saint John's at 60% capacity");
+    expect(activeName(w, { ...event, start: 5, id: 1, severity: 1 })).toBe("Port of Saint John's closed");
+  });
+
   it('charges imports into the first country from the second', () => {
     expect(intervention('tariff', china, null, settings)).toBeNull();
     expect(intervention('tariff', china, china, settings)).toBeNull();

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Vessels } from '../globe/vessels';
 import type { Pick } from '../globe/Globe';
 import { Diverge, fmt, Line } from './charts';
+import { portClosure, portTitle } from './interventions';
 import { closePassage } from './scenarios';
 import { addEvents, getGlobe, leave, ride, select, setPlaying, useAtlas } from './store';
 
@@ -37,7 +38,7 @@ function PassageView({ i }: { i: number }) {
 }
 function Port({ i }: { i: number }) {
   const w = useAtlas((s) => s.world)!, g = w.gateways[i], [days, setDays] = useState(14);
-  return (<><Head t={`Port of ${g.name}`} sub={w.areas[g.area].name} /><section><div className="form"><label><span>Closed for</span><input type="range" min={2} max={120} step={1} value={days} onChange={(e) => setDays(+e.target.value)} /><b>{days} days</b></label><button className="solid" onClick={() => addEvents([{ kind: 'port', gateway: i, severity: 1, duration: days, label: `Port of ${g.name} closed` }])}>Close the port</button></div><p className="hint">Part of its cargo moves to other ports in {w.areas[g.area].name}. The rest waits.</p></section></>);
+  return (<><Head t={portTitle(g.name)} sub={w.areas[g.area].name} /><section><div className="form"><label><span>Closed for</span><input type="range" min={2} max={120} step={1} value={days} onChange={(e) => setDays(+e.target.value)} /><b>{days} days</b></label><button className="solid" onClick={() => addEvents([portClosure(i, g.name, { severity: 1, duration: days })])}>Close the port</button></div><p className="hint">Part of its cargo moves to other ports in {w.areas[g.area].name}. The rest waits.</p></section></>);
 }
 function Ship({ id }: { id: number }) {
   const { world, snap, perMarker, riding, review } = useAtlas(), w = world!, [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 400); return () => clearInterval(t); }, []);

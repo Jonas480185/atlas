@@ -1,5 +1,6 @@
 import type { World } from '../sim/data';
 import type { NewEvent } from '../sim/events';
+import { portClosure } from './interventions';
 import { closePassage } from './scenarios';
 
 export type Command =
@@ -24,7 +25,11 @@ export function parse(w: World, input: string, P = places(w)): Command {
   const span = dur ? ` for ${dur} days` : '', words = s.split(' '), verb = words[0], rest = words.slice(1).join(' ').replace(/^(the|on|in|to) /, '');
   if (/^(close|shut|block|blockade|restrict|limit)$/.test(verb)) {
     const p = find(P, rest); if (!p) return { do: 'error', text: `No passage, port or country matches “${rest || '…'}”` }; const sev = pct ?? 1;
-    const ev: NewEvent = p.kind === 'passage' ? closePassage(w, w.net.passages[p.i].id, Math.min(sev, 1), dur) : p.kind === 'gateway' ? { kind: 'port', gateway: p.i, severity: Math.min(sev, 1), duration: dur, label: `Port of ${w.gateways[p.i].name} closed` } : { kind: 'blockade', area: p.i, severity: Math.min(sev, 1), duration: dur, label: `Blockade of ${p.name}` };
+    const ev: NewEvent = p.kind === 'passage'
+      ? closePassage(w, w.net.passages[p.i].id, Math.min(sev, 1), dur)
+      : p.kind === 'gateway'
+        ? portClosure(p.i, w.gateways[p.i].name, { severity: Math.min(sev, 1), duration: dur })
+        : { kind: 'blockade', area: p.i, severity: Math.min(sev, 1), duration: dur, label: `Blockade of ${p.name}` };
     return { do: 'events', events: [ev], text: `${p.kind === 'area' ? 'Blockade' : 'Close'} ${p.name}${sev < 1 ? ` by ${Math.round(sev * 100)}%` : ''}${span}`, at: p };
   }
   if (/^(tariffs?|embargo|sanctions?|sanction)$/.test(verb)) {

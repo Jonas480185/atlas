@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ActionIcon, Icon } from './Symbols';
 import { fmt } from './charts';
+import { portTitle } from './interventions';
 import { shortView } from './layout';
 import { closeSuez, visitDestination } from './suez';
 import { endStory, getGlobe, importTrace, ride, select, useAtlas } from './store';
@@ -34,7 +35,7 @@ function Destination({ port, since }: { port: number; since: number }) {
   return <div className="suez visible detour at-port">
     <div className="callout course">
       <button className="dismiss" onClick={endStory} aria-label="Hide destination figures"><Icon name="close" /></button>
-      <strong>Port of {name}</strong>
+      <strong>{portTitle(name)}</strong>
       <p>{region.name} vs normal · Day {Math.floor(snap.day)}</p>
       <dl><dt>Imports today</dt><dd>{fmt.pct(snap.arrivals[area])}</dd></dl>
       <ImportTrend area={area} since={since} day={snap.day} />
@@ -108,7 +109,7 @@ export function SuezCallout() {
           <div className="voyage-actions">
             <button className="board" onClick={() => ride(vessel.id, suez.detour)}>Ride along <Icon name="external" /></button>
             <button className="visit" disabled={busy} onClick={visitDestination}
-              aria-label={`Skip 21 days and visit the port of ${world!.gateways[vessel.to].name}`}>Visit port<span>Skip 21 days</span></button>
+              aria-label={`Skip 21 days and visit ${portTitle(world!.gateways[vessel.to].name)}`}>Visit port<span>Skip 21 days</span></button>
           </div>
         </> : <>
           <strong>Suez Canal closed</strong>

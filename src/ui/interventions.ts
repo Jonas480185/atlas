@@ -21,6 +21,12 @@ export function targets(w: World, kind: Place['kind']): Place[] {
   return list.map(({ name }, i) => ({ kind, name, i })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export const portTitle = (name: string) => /\bport\b/i.test(name) ? name : `Port of ${name}`;
+
+export function portClosure(gateway: number, name: string, { severity, duration }: Settings): NewEvent {
+  return { kind: 'port', gateway, severity, duration, label: restriction(portTitle(name), severity) };
+}
+
 /** The map and the keyboard picker must issue the very same intervention. */
 export function intervention(tool: Tool, target: Place, first: Place | null, settings: Settings): NewEvent | null {
   const { severity, duration } = settings;
@@ -29,7 +35,7 @@ export function intervention(tool: Tool, target: Place, first: Place | null, set
   const common = { severity, duration };
   switch (tool) {
     case 'passage': return { ...common, kind: 'passage', passage: i, label: restriction(name, severity) };
-    case 'port': return { ...common, kind: 'port', gateway: i, label: restriction(`Port of ${name}`, severity) };
+    case 'port': return portClosure(i, name, common);
     case 'blockade': return { ...common, kind: 'blockade', area: i, label: `Blockade of ${name}` };
     case 'lockdown': return { ...common, kind: 'output', area: i, label: `Lockdown in ${name}` };
     case 'tariff': return first?.kind === 'area' && first.i !== i
@@ -47,7 +53,7 @@ function restriction(name: string, severity: number) {
 export function activeName(w: World, event: SimEvent): string {
   const { severity, passage, gateway, kind, from, to, sector, area, label } = event;
   if (passage != null) return restriction(w.net.passages[passage].name, severity);
-  if (gateway != null) return restriction(`Port of ${w.gateways[gateway].name}`, severity);
+  if (gateway != null) return restriction(portTitle(w.gateways[gateway].name), severity);
   if (kind === 'tariff' && from && to) return `${w.areas[to[0]].name} tariff on ${w.areas[from[0]].name}`;
   if (kind === 'output' && area != null && !label.startsWith('Lockdown')) {
     return `${w.areas[area].name} ${sector != null ? w.sectors[sector].toLowerCase() + ' ' : ''}capacity cut`;
