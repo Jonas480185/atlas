@@ -32,7 +32,7 @@ flowchart LR
 
 Dragging a tool onto the globe and choosing a target by name both call the same [intervention builder](../src/ui/interventions.ts). In a two-way tariff scenario, reapplying a missing direction leaves the existing rate alone.
 
-The [market panel](../src/ui/Markets.tsx) and [time controls](../src/ui/Timeline.tsx) read the same recorded observations. A threshold crossing creates a dated entry in the log. During a fast run the HUD can show one movement while the log keeps the others. The [history store](../src/ui/store.ts) thins older chart samples while keeping their extremes and first crossings. Rewinding hides future values and messages. The time scale stays fixed while dragging across the start of an intervention.
+The [market panel](../src/ui/Markets.tsx) and [time controls](../src/ui/Timeline.tsx) read the same recorded observations. A threshold crossing creates a dated entry in the log. During a fast run the HUD can show one movement while the log keeps the others. The [history store](../src/ui/store.ts) thins older chart samples while keeping their extremes, first crossings and any pinned trading day. [Equity and currency readings](MARKETS.md) travel with each snapshot so the comparison, industry contributions and converted invoice use the same point in time. Rewinding hides future values and messages. The time scale stays fixed while dragging across the start of an intervention.
 
 The clock hand follows the interpolated ship clock. React updates the charts on simulation snapshots. Moving the pointer over a price chart previews a reading without advancing the simulation.
 

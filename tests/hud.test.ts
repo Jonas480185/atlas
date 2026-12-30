@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadWorld } from '../src/sim/nodeWorld';
 import { deviation, extremes, milestones, movement, nearest, nextMove, timeAxis } from '../src/ui/impact';
+import { convert, dailyRatio, trace, turningPoint } from '../src/ui/market-analysis';
 import { SCENARIOS } from '../src/ui/scenarios';
 import { activeName, daysLeft, intervention, planScenario, targets, TOOLS } from '../src/ui/interventions';
 import { pushSample, type Sample } from '../src/ui/store';
@@ -71,7 +72,7 @@ describe('market history', () => {
   it('reports the actual reading once when several thresholds are crossed at once', () => {
     const run = [point(0), point(1, { equity: .943 }), point(2), point(3, { equity: .94 })];
     expect(milestones(run)).toEqual([
-      { day: 1, tone: 'bad', text: 'Simulated stock index −5.70% vs normal', metric: 'equity' },
+      { day: 1, tone: 'bad', text: 'Simulated world stocks −5.70% vs start', metric: 'equity' },
     ]);
     expect(milestones([...run, point(4, { cpi: 1.001, box: 1.1 })]).map(n => n.metric))
       .toEqual(['cpi', 'box', 'equity']);
@@ -110,12 +111,66 @@ describe('market history', () => {
     expect(deviation('rerouted', 0)).toBe('flat');
   });
 
-  it('retains the first crossing and the trough through repeated history thinning', () => {
+  it('values either side of an invoice at the same simulated cross rate', () => {
+    const invoice = convert('eurUsd', .99, 10_000, false);
+    expect(invoice.from).toBe('EUR');
+    expect(invoice.to).toBe('USD');
+    expect(invoice.before).toBeCloseTo(11_050);
+    expect(invoice.change).toBeCloseTo(-110.5);
+    const reverse = convert('eurUsd', .99, invoice.now, true);
+    expect(reverse.from).toBe('USD');
+    expect(reverse.now).toBeCloseTo(10_000);
+    expect(reverse.change).toBeCloseTo(100);
+    expect(convert('usdJpy', 1.02, 0, true).change).toBe(0);
+  });
+
+  it('uses the same day and scale for both stock series, including day zero', () => {
+    const run = [point(0), point(2, { us500: .96, de40: .88 }), point(3, { de40: .91 })];
+    const us = trace(run, 'us500', 180, 90, true);
+    const de = trace(run, 'de40', 180, 90, true);
+    expect(us.line).toBe(de.second);
+    expect(de.line).toBe(us.second);
+    expect(us.x(run[1])).toBe(120);
+    expect(us.y(.88)).toBeCloseTo(86);
+    expect(us.y(.96)).toBeLessThan(us.y(.88));
+    expect(trace([run[0]], 'us500', 180, 90, true).second).toBe('M0.00 45.00');
+    expect(trace(run, 'eurUsd', 180, 90, true).peer).toBeNull();
+  });
+
+  it('uses exact daily comparisons through a partial day and skips missing or zero denominators', () => {
+    const run = [point(0), point(2, { de40: .85 }), point(2.5), point(3, { de40: .935 }),
+      point(4, { de40: 0 }), point(5)];
+    expect(dailyRatio(run, 'de40', 0)).toBeNull();
+    expect(dailyRatio(run, 'de40', 1)).toBeNull();
+    expect(dailyRatio(run, 'de40', 2)).toBeNull();
+    expect(dailyRatio(run, 'de40', 3)).toBeCloseTo(1.1);
+    expect(dailyRatio(run, 'de40', 4)).toBe(0);
+    expect(dailyRatio(run, 'de40', 5)).toBeNull();
+    const jump = [point(29), point(30, { us500: .96 }), point(30.75, { us500: .96 })];
+    expect(dailyRatio(jump, 'us500', 2)).toBe(.96);
+    expect(dailyRatio(jump, 'box', 2)).toBeNull();
+  });
+
+  it('follows the watched currency in either direction without changing a previous alert', () => {
+    const run = [point(0), point(1, { eurUsd: 1.001, equity: .94 }),
+      point(2, { eurUsd: 1.002 }), point(3, { eurUsd: .996 })];
+    const items = milestones(run);
+    const up = nextMove(items.filter(n => n.day <= 1), 0, 'eurUsd')!;
+    expect(up).toEqual({ day: 1, metric: 'eurUsd' });
+    expect(movement(run, up).at(-1)?.day).toBe(2);
+    const down = nextMove(items, 2, 'eurUsd')!;
+    expect(movement(run, down).at(-1)?.day).toBe(3);
+    expect(items.filter(n => n.metric === 'eurUsd').every(n => n.tone === 'info')).toBe(true);
+    expect(turningPoint('eurUsd', run[3], run[2])).toEqual({ trough: true, peak: run[3], significant: true });
+  });
+
+  it('retains a pinned day, the first crossing and the trough through repeated history thinning', () => {
     let run: Sample[] = [];
     for (let day = 0; day < 1700; day++) {
-      run = pushSample(run, point(day, { equity: day === 7 ? .988 : day === 21 ? .987 : 1 }));
+      run = pushSample(run, point(day, { equity: day === 7 ? .988 : day === 21 ? .987 : 1 }), 3);
     }
     expect(run.length).toBeLessThanOrEqual(900);
+    expect(run[nearest(run, 3)].day).toBe(3);
     expect(milestones(run).map(n => n.day)).toEqual([7]);
     expect(extremes(run, 'equity').low.day).toBe(21);
     expect(run.at(-1)?.day).toBe(1699);

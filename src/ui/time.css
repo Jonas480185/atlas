@@ -100,6 +100,9 @@
 }
 .needle::after { top: auto; bottom: 0; transform: rotate(180deg); }
 .track:hover .needle { background: var(--bright); }
+.track .needle.pinned { background: var(--chart); width: 1px; }
+.needle.pinned::before { background: var(--chart); rotate: 45deg; height: 7px; width: 7px; clip-path: none; left: -3px; }
+.needle.pinned::after { display: none; }
 .due { top: 20px; bottom: 28px; background: transparent; border-left: 1px dashed #ffa081; }
 .due::after { top: 21px; left: -4px; height: 6px; width: 6px; border: 1px solid var(--alarm); background: #29191b; }
 .ticks { position: absolute; inset: 49px 0 0; }

@@ -1,4 +1,5 @@
 import type { NewsItem } from '../sim/engine';
+import { FX, referenceRate, type Basket, type Pair } from '../sim/markets';
 import { fmt } from './charts';
 import type { Indicator, Sample } from './store';
 
@@ -15,11 +16,37 @@ interface Measure {
 
 const pct = (n: number) => fmt.pct(n, 2);
 const points = (v: number) => (v * 100).toFixed(2);
+const stockLevels = [.005, .01, .02, .05, .1, .2, .3, .5];
+
+export const stockKeys = ['us500', 'de40', 'equity'] as const;
+export const economyKeys = ['cpi', 'box', 'arrivals', 'gdp', 'energy', 'rerouted'] as const;
+export const pairs = Object.keys(FX) as Pair[];
+export const isPair = (key: Indicator): key is Pair => key in FX;
+export const isBasket = (key: Indicator): key is Basket => key === 'us500' || key === 'de40';
+export const isStock = (key: Indicator) => key === 'equity' || isBasket(key);
+
+function stock(title: string, description: string): Measure {
+  return { name: `${title} simulation`, short: `Sim. ${title}`, format: points, description, normal: 1, range: .001, adverse: -1, levels: stockLevels };
+}
+
+function fx(key: Pair): Measure {
+  const title = FX[key].join('/');
+  return {
+    name: `${title} simulation`, short: `Sim. ${title}`, normal: 1, range: .0001, adverse: -1,
+    description: 'The exchange rate follows relative household prices instantly. Interest rates and trading are outside this model.',
+    format: value => (value * referenceRate(key)).toFixed(key === 'usdJpy' ? 2 : 4),
+    levels: [.0005, .001, .0025, .005, .01, .02, .05],
+  };
+}
+
 export const measures: Record<Indicator, Measure> = {
+  us500: stock('S&P 500', 'US industry earnings weighted by the Vanguard 500 Index Fund’s sector mix in December 2023. Technology uses electronics as a proxy.'),
+  de40: stock('DAX', 'The 40 positions of the Global X DAX Germany ETF in October 2023, mapped to Atlas industries in Germany, France and the US.'),
+  eurUsd: fx('eurUsd'), usdJpy: fx('usdJpy'), usdCny: fx('usdCny'), gbpUsd: fx('gbpUsd'),
   equity: {
-    name: 'Simulated stock index', short: 'Sim. stock index', normal: 1, range: .001, adverse: -1,
-    description: 'This simulated stock index tracks producers’ earnings. Output sets sales volume. Higher input costs reduce a 10% margin at fixed selling prices. Normal is 100. No live quotes.',
-    format: points, levels: [.005, .01, .02, .05, .1, .2, .3, .5],
+    name: 'Simulated world stocks', short: 'Sim. world stocks', normal: 1, range: .001, adverse: -1,
+    description: 'World stocks track producers’ earnings, weighted by normal sales. Output sets sales volume. Higher input costs reduce a 10% margin at fixed selling prices. Normal is 100. No live quotes.',
+    format: points, levels: stockLevels,
   },
   cpi: {
     name: 'Consumer prices', short: 'Consumer prices', normal: 1, range: .0005, adverse: 1,
@@ -102,18 +129,19 @@ export function milestones(series: Sample[]): Bulletin[] {
   const items: Bulletin[] = [];
   for (const key of indicators) {
     const m = measures[key];
+    const currency = isPair(key);
     let level = 0;
     for (const point of series) {
-      const diff = (point[key] - m.normal) * m.adverse;
+      const diff = currency ? Math.abs(point[key] - 1) : (point[key] - m.normal) * m.adverse;
       if (level >= m.levels.length) break;
       // Subtraction near 1 can place an exact threshold a few ulps below it.
       if (diff + Number.EPSILON < m.levels[level]) continue;
       while (level < m.levels.length && diff + Number.EPSILON >= m.levels[level]) level++;
-      const amount = key === 'equity' ? pct(point[key]) : m.format(point[key]);
+      const amount = isStock(key) || currency ? pct(point[key]) : m.format(point[key]);
       items.push({
-        day: point.day, metric: key, tone: key === 'rerouted' ? 'info' : 'bad',
+        day: point.day, metric: key, tone: key === 'rerouted' || currency ? 'info' : 'bad',
         text: key === 'rerouted' ? `${amount} ships on detours`
-          : key === 'box' ? `Container freight at ${amount} normal` : `${m.name} ${amount} vs normal`,
+          : key === 'box' ? `Container freight at ${amount} normal` : `${m.name} ${amount} vs ${isStock(key) || currency ? 'start' : 'normal'}`,
       });
     }
   }
@@ -121,12 +149,13 @@ export function milestones(series: Sample[]): Bulletin[] {
 }
 
 const headlineMarkets = ['equity', 'cpi', 'box'] as const;
-export type Move = { metric: typeof headlineMarkets[number]; day: number };
+export type Move = { metric: Indicator; day: number };
 
 /** A skip or fast clock may cross several thresholds. Show a single
  * reading, preserving all the others in the event log. */
-export function nextMove(items: Bulletin[], after: number): Move | null {
-  for (const metric of headlineMarkets) {
+export function nextMove(items: Bulletin[], after: number, watching: Indicator = 'equity'): Move | null {
+  const order = isBasket(watching) || isPair(watching) ? [watching, ...headlineMarkets] : headlineMarkets;
+  for (const metric of order) {
     const report = items.find(n => n.day > after && n.metric === metric);
     if (report) return { metric, day: report.day };
   }
@@ -137,8 +166,11 @@ export function nextMove(items: Bulletin[], after: number): Move | null {
  * recovers. A 30-day jump can end long after the first threshold. */
 export function movement(history: Sample[], { metric, day }: Move) {
   let peak = nearest(history, day);
+  // A currency move can set a record in either direction. Follow the
+  // original move to its high or low without reversing a pinned alert.
+  const direction = isPair(metric) ? Math.sign(history[peak][metric] - 1) : measures[metric].adverse;
   for (let i = peak + 1; i < history.length; i++) {
-    if ((history[i][metric] - history[peak][metric]) * measures[metric].adverse > 0) peak = i;
+    if ((history[i][metric] - history[peak][metric]) * direction > 0) peak = i;
   }
   return history.slice(Math.max(0, peak - 30), peak + 1);
 }

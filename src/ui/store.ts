@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { fetchWorld, type World } from '../sim/data';
 import type { AreaDetail, Lane, NewsItem, Snapshot } from '../sim/engine';
 import { nextExpiry, type NewEvent } from '../sim/events';
-import type { MarketValues } from '../sim/markets';
+import type { MarketKey, MarketValues } from '../sim/markets';
 import type { FromWorker, ToWorker } from '../sim/worker';
 import { extremes, indicators, milestones } from './impact';
 import { intervention, TOOLS, type Place, type Settings } from './interventions';
@@ -11,7 +11,7 @@ import type { Detour } from '../globe/detour';
 import { altitude, setSound, strike } from './sound';
 
 export interface Sample extends MarketValues { day: number; scheduledEnd?: number; equity: number; gdp: number; cpi: number; arrivals: number; energy: number; box: number; tanker: number; bulk: number; waiting: number; rerouted: number }
-export type Indicator = 'equity' | 'box' | 'cpi' | 'arrivals' | 'energy' | 'gdp' | 'rerouted';
+export type Indicator = MarketKey | 'equity' | 'box' | 'cpi' | 'arrivals' | 'energy' | 'gdp' | 'rerouted';
 export type Overlay = 'market' | 'log' | 'layers';
 export interface Mark { id: number; label: string; start: number; end: number | null }
 export interface State {
@@ -25,7 +25,7 @@ export interface State {
 }
 export const SPEEDS = [0.25, 1, 3, 8];
 const blank = { overlay: null, marketDay: null, review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
-export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, indicator: 'equity', settings: { severity: 1, duration: 60 }, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
+export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, indicator: 'us500', settings: { severity: 1, duration: 60 }, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
 const set = useAtlas.setState, get = useAtlas.getState;
 let worker: Worker | null = null; let globe: Globe | null = null;
 const send = (m: ToWorker) => worker?.postMessage(m);
@@ -91,13 +91,14 @@ export function mergeMarks(old: Mark[], s: Snapshot): Mark[] {
   for (const e of live.values()) out.push({ id: e.id, label: e.label, start: e.start, end: null }); return out;
 }
 /** Keeps the whole run but thins old samples so charts stay cheap. */
-export function pushSample(h: Sample[], x: Sample): Sample[] {
+export function pushSample(h: Sample[], x: Sample, pinnedDay: number | null = null): Sample[] {
   const last = h[h.length - 1];
   if (last && x.day - last.day < 1e-6) return [...h.slice(0, -1), x];
   const next = [...h, x];
   if (next.length <= 900) return next;
   // Thinning must not erase a record or change the day a threshold was crossed.
   const keep = new Set(milestones(next).map(n => n.day));
+  if (pinnedDay != null) keep.add(pinnedDay);
   for (const key of indicators) {
     const { high, low } = extremes(next, key);
     keep.add(high.day);
@@ -194,7 +195,7 @@ function receive(m: FromWorker) {
       // has been scrubbed. Retain the data without moving the view forward.
       const current = s.review == null;
       if (current) for (const n of m.news) if (n.text.startsWith('Ended')) strike(true);
-      const history = pushSample(s.history, sample(snap)), marks = mergeMarks(s.marks, snap);
+      const history = pushSample(s.history, sample(snap), s.marketDay), marks = mergeMarks(s.marks, snap);
       // Each local threshold can fire only once. Keep the start of the
       // intervention even during a wave of country reports.
       const news = m.news.length ? [...m.news.reverse(), ...s.news] : s.news;
@@ -220,6 +221,8 @@ export function setSpeed(speed: number) { if (get().review != null) live(); set(
 export function lookBack(day: number) {
   const last = snaps[snaps.length - 1];
   if (!last || !globe || get().busy) return;
+  // Scrubbing the main timeline takes precedence over a pinned chart.
+  if (get().marketDay != null) set({ marketDay: null });
   if (day >= last.day - 1e-6) { if (get().review != null) live(); return; }
   if (get().playing) setPlaying(false);
   if (get().tool || get().tray) arm(null);

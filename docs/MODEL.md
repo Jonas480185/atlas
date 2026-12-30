@@ -127,7 +127,7 @@ The [90-day Suez case](SUEZ.md) is a hypothetical full closure. It uses a differ
 ## 6. Known weaknesses
 
 - Panama carries too much cargo at baseline; Korea and Sunda too little. Coastal and domestic shipping is missing, so ship counts fit less well than tonnes.
-- No policy response: no central banks, subsidies, exchange rates or strategic oil releases. Long closures therefore look worse than they would be.
+- No policy response: no central banks, subsidies, exchange-rate feedback or strategic oil releases. Long closures therefore look worse than they would be.
 - Output and price effects have not been validated against national accounts. Most behavioural constants are judgement calls informed by published ranges.
 - Severity is the same for all ship types. In 2024 container lines left the Red Sea more than tankers did.
 - Pooled national stocks hide firm-level shortages.

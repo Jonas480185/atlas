@@ -5,7 +5,7 @@ import { measures, nearest, timeAxis } from './impact';
 import { lookBack, useAtlas, visibleHistory } from './store';
 
 export function Timeline() {
-  const { snap, history, review, marks, busy, indicator } = useAtlas();
+  const { snap, history, review, marks, busy, indicator, marketDay } = useAtlas();
   const data = useMemo(() => visibleHistory({ snap, history, review }), [snap, history, review]);
   const [probe, setProbe] = useState<number | null>(null);
   const day = review ?? snap!.day;
@@ -83,6 +83,7 @@ export function Timeline() {
           <span key={i} style={{ left: x(i * step) }}>{i * step}</span>)}
       </div>
       {until != null && <i className="due" style={{ left: x(until) }} title={`Next scheduled end on day ${deadline(until)}`} />}
+      {marketDay != null && marketDay < day && <i className="needle pinned" style={{ left: x(marketDay) }} aria-hidden="true" />}
       <i className="needle" style={{ left: x(day) }} />
       {point && <output style={{ left: x(point.day) }}
         className={point.day < span / 3 ? 'start' : point.day > span * 2 / 3 ? 'end' : ''}>

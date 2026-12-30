@@ -2,8 +2,8 @@
    the voyage. The full graph opens in place without moving the camera. */
 @media (max-width: 1250px) {
   .links :is(.view,.key) > button span,.open-log span { display: none; }
-  .links > button,.links :is(.view,.key) > button { justify-content: center; min-width: 34px; }
-  .topline .links { gap: 7px; }
+  .links > button,.links :is(.view,.key) > button { justify-content: center; min-width: 39px; }
+  .links > button.about { padding-inline: 8px; }
   .key .map-menu { right: -54px; }
   .operation { max-width: 33vw; padding: 0 15px; gap: 7px; }
   .operation b { font-size: 15px; }
@@ -57,6 +57,9 @@
     display: flex; width: 40px; margin: 0; gap: 0; font-size: 0; justify-content: center; border: 0;
   }
   .markets:not(.expanded) .world-link .symbol:last-child { display: none; }
+  .markets:not(.expanded) .instrument em .symbol {
+    display: inline-block; width: 13px; height: 13px; margin-left: 4px; vertical-align: middle; color: var(--gold);
+  }
   .launch { top: 114px; left: var(--edge); height: 42px; padding: 0 10px; gap: 9px; font-size: 14px; }
   .launch .action-art { width: 28px; }
   .launch em { font-size: 12px; }
@@ -91,7 +94,7 @@
 @media (max-width: 859px), (max-height: 640px) {
   :root { --edge: 14px; }
   .topline h1 { font-size: 17px; gap: 6px; }
-  .topline .links { gap: 4px; }
+  .links > button.about { padding-inline: 0; }
   .cmd { width: 38px; }
   .cmd .symbol { left: 10px; }
   .cmd:not(:focus-within) input { padding: 0; background: transparent; border-color: transparent; cursor: pointer; color: transparent; }
@@ -255,6 +258,7 @@
   .markets:not(.expanded) .ticker em { font-size: 12px; }
   .markets:not(.expanded) .ticker b { font-size: 16px; }
   .markets:not(.expanded) .ticker b small { margin-left: 3px; font-size: 11px; }
+  .markets:not(.expanded) .instrument em .symbol { display: none; }
   .transport { gap: 5px; }
   .speed { margin-left: 0; }
   .jump button:first-child { padding: 0 3px; }
@@ -286,7 +290,7 @@
   .operation em { font-size: 12px; }
   .topline h1 { font-size: 15px; }
   .topline .links { gap: 1px; }
-  .links > button,.links :is(.view,.key) > button { width: 35px; }
+  .links > button,.links :is(.view,.key) > button { width: 35px; min-width: 35px; }
   .view .menu,.key .map-menu { top: 40px; }
   .markets:not(.expanded),main.comparing .markets:not(.expanded),main.riding .markets:not(.expanded) {
     display: block; width: var(--watch); left: auto; right: var(--edge);
@@ -302,7 +306,7 @@
   .markets:not(.expanded) .ticker em { font-size: 12px; }
   .markets:not(.expanded) .ticker b { font-size: 14px; }
   .markets:not(.expanded) .ticker b small { margin-left: 4px; font-size: 11px; }
-  .markets:not(.expanded) .ticker[data-metric=equity] .spark { display: none; }
+  .markets:not(.expanded) .ticker.instrument :is(.spark,em .symbol) { display: none; }
   .markets:not(.expanded) .ticker .spark { display: block; width: 38px; margin-left: auto; margin-right: 8px; }
   .tools {
     left: var(--edge); top: calc((100% - var(--dock) + var(--head) + 36px) / 2);
@@ -401,4 +405,18 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .chrome,.chrome *,.chrome *::before,.chrome *::after,.dials *,.dials *::after { animation: none !important; transition: none !important; }
+}
+
+/* Leave the comparison and its dated reading in view on a short screen. */
+@media (min-width: 540px) and (max-height: 460px) {
+  .markets.expanded { padding-block: 4px; }
+  .expanded .market-switch button { min-height: 28px; }
+  .expanded .chart-detail { margin-block: 3px; }
+  .expanded .chart-name button,.expanded .instrument-picker { min-height: 26px; padding-block: 0; }
+  .expanded .quote { margin: 0 0 4px; align-items: center; }
+  .expanded .quote strong { font-size: 23px; }
+  .expanded .market-chart svg { height: clamp(52px, 100dvh - 270px, 96px); }
+  .expanded .chart-ends { margin-top: 2px; }
+  .expanded .plot-labels { bottom: 19px; }
+  .expanded :is(.compare,.extreme,.chart-jump button,.chart-jump) { min-height: 26px; }
 }

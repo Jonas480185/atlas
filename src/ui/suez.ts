@@ -25,7 +25,7 @@ export function visitDestination() {
   const { to: port, t0: since } = suez.detour.track.v, view = g.destination(port);
   if (!view) return;
   g.showDetour(null);
-  set({ suez: { shot: 'arrival', port, since, detour: null } });
+  set({ marketDay: null, suez: { shot: 'arrival', port, since, detour: null } });
   setPlaying(false);
   skip(21);
   g.ctl.fly(view, 3.8, () => {
