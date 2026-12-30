@@ -1,23 +1,109 @@
-import { useRef, type PointerEvent as PE } from 'react';
-import { lookBack, reset, setPlaying, setSpeed, skip, SPEEDS, useAtlas } from './store';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { Icon } from './Symbols';
+import { measures, nearest } from './impact';
+import { getGlobe, lookBack, reset, setPlaying, setSpeed, skip, SPEEDS, useAtlas, visibleHistory } from './store';
 
-/** The run so far, drawn like the graduated border of a chart. Drag along it to look back. */
+function Clock() {
+  const running = useAtlas(s => s.playing), speed = useAtlas(s => s.speed);
+  const review = useAtlas(s => s.review), busy = useAtlas(s => s.busy);
+  const time = useAtlas(s => s.snap!.day), day = Math.floor(review ?? time);
+  const hand = useRef<SVGGElement>(null);
+  useEffect(() => {
+    const globe = getGlobe(), node = hand.current;
+    if (!globe || !node || globe.ctl.calm) return;
+    let previous = -1;
+    const update = () => {
+      // Read the same interpolated clock as the ships, with no React frame loop.
+      const angle = Math.round(((globe.day % 1) * 360));
+      if (previous !== angle) node.setAttribute('transform', `rotate(${angle} 32 32)`);
+      previous = angle;
+    };
+    globe.overlays.add(update);
+    return () => { globe.overlays.delete(update); };
+  }, []);
+  return <div className="transport">
+    <button className="play" aria-label={running ? 'Pause' : 'Run'} onClick={() => setPlaying(!running)}>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="30" className="rim" />
+        <circle cx="32" cy="32" r="26" className="gradations" pathLength="48" strokeDasharray=".24 .76" />
+        <circle cx="32" cy="32" r="21" className="face" />
+        <g ref={hand}><path d="M29 0h6l-3 8z" /></g>
+        <path className="keyline" d={running ? 'M25 23h5v18h-5zM34 23h5v18h-5z' : 'M26 21l17 11-17 11z'} />
+      </svg>
+    </button>
+    <div className="ctl">
+      <strong>Day <span className="digits">{String(day).padStart(3, '0').split('').map((d, i) =>
+        <i key={i}><b className={!busy && running && speed <= 3 ? 'advance' : ''} key={d}>{d}</b></i>)}</span>
+      </strong>
+      <span className="pace">{review != null ? 'Review' : busy ? 'Updating' : running ? (speed === .03 ? 'On board' : 'Running') : 'Paused'}</span>
+    </div>
+    <div className="speed" role="group" aria-label="Days per second">
+      {SPEEDS.map(s => <button key={s} aria-label={`${s} days per second`} aria-pressed={speed === s}
+        onClick={() => setSpeed(s)} title={`${s} days a second`}>{s === .25 ? '¼' : s}×</button>)}
+    </div>
+  </div>;
+}
+
 export function Timeline() {
-  const { snap, marks, playing, speed, busy, history: h, review } = useAtlas(), ref = useRef<HTMLDivElement>(null), held = useRef(false), now = h[h.length - 1]?.day ?? 0, day = review ?? snap!.day, span = Math.max(120, Math.ceil((now * 1.12) / 30) * 30), x = (d: number) => `${(d / span) * 100}%`, seg = span <= 240 ? 10 : span <= 720 ? 30 : 90, n = Math.ceil(span / seg);
-  const lab = span <= 120 ? 30 : span <= 360 ? 60 : span <= 720 ? 90 : 180, lo = Math.min(0.997, ...h.map((q) => q.gdp)), hi = Math.max(1.0004, ...h.map((q) => q.gdp)), Y = (g: number) => ((hi - g) / (hi - lo)) * 34 + 2, path = h.map((q, i) => `${i ? 'L' : 'M'}${((q.day / span) * 1000).toFixed(1)} ${Y(q.gdp).toFixed(1)}`).join('');
-  const scrub = (e: PE) => { const r = ref.current!.getBoundingClientRect(); lookBack(Math.max(0, Math.min(now, ((e.clientX - r.left) / r.width) * span))); };
-  return (
-    <footer className="time" aria-busy={busy}>
-      <button className="play" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause' : 'Run'}><svg viewBox="0 0 16 16" aria-hidden>{playing ? <path d="M3.5 2h3v12h-3zM9.5 2h3v12h-3z" /> : <path d="M4 2l10 6-10 6z" />}</svg></button>
-      <div className="ctl"><strong>Day {Math.floor(day)}</strong><span role="group" aria-label="Days per second">{SPEEDS.map((s) => <button key={s} aria-pressed={playing && speed === s} onClick={() => setSpeed(s)} title={`${s} days a second`}>{s === 0.25 ? '¼' : s}×</button>)}</span></div>
-      <div className="track" ref={ref} role="slider" tabIndex={0} aria-label="Timeline. Move back to replay earlier days" aria-valuemin={0} aria-valuemax={Math.floor(now)} aria-valuenow={Math.floor(day)}
-        onPointerDown={(e) => { held.current = true; e.currentTarget.setPointerCapture(e.pointerId); scrub(e); }} onPointerMove={(e) => held.current && scrub(e)} onPointerUp={() => (held.current = false)} onPointerCancel={() => (held.current = false)}
-        onKeyDown={(e) => { const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d) { e.preventDefault(); lookBack(Math.max(0, day + d * (e.shiftKey ? 10 : 1))); } }}>
-        <svg className="gdp" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden><path className="area" d={h.length > 1 ? `${path}L${(now / span) * 1000} ${Y(1)}L0 ${Y(1)}Z` : ''} /><line x1="0" x2="1000" y1={Y(1)} y2={Y(1)} /><path d={path} /></svg>
-        <div className="evbars">{marks.map((m) => <span key={m.id} style={{ left: x(m.start), width: x(Math.max(span * 0.003, (m.end ?? now) - m.start)) }} title={`${m.label}, from day ${Math.floor(m.start)}`} className={m.end == null ? 'live' : ''} />)}</div>
-        <div className="ruler">{Array.from({ length: n }, (_, i) => <i key={i} className={i % 2 ? 'a' : ''} />)}</div><u style={{ left: x(day) }} />
-        <div className="ticks">{Array.from({ length: Math.floor(span / lab) }, (_, i) => <span key={i} style={{ left: x(i * lab) }}>{i ? i * lab : 'Day 0'}</span>)}</div></div>
-      <div className="jump"><button className="text" disabled={review != null || busy} onClick={() => skip(30)}>Skip 30 days</button><button className="text" onClick={reset}>Start over</button></div>
-    </footer>
-  );
+  const { snap, history, review, marks, busy, indicator } = useAtlas();
+  const data = useMemo(() => visibleHistory({ snap, history, review }), [snap, history, review]);
+  const [probe, setProbe] = useState<number | null>(null);
+  const now = history[history.length - 1].day, day = review ?? snap!.day;
+  const m = measures[indicator];
+  const next = snap!.events.flatMap(e => e.duration == null ? [] : [e.start + e.duration]).sort((a, b) => a - b)[0];
+  const horizon = Math.max(30, now * 1.05, next && next <= day + 180 ? next : 0);
+  const step = horizon <= 60 ? 10 : horizon <= 180 ? 30 : horizon <= 540 ? 90 : Math.ceil(horizon / 6 / 100) * 100;
+  const count = Math.ceil(horizon / step), span = step * count;
+  const x = (n: number) => `${100 * n / span}%`;
+  const date = (e: PointerEvent) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return Math.max(0, Math.min(now, ((e.clientX - rect.left) / rect.width) * span));
+  };
+  const path = useMemo(() => {
+    const lo = Math.min(m.normal - m.range, ...data.map(p => p[indicator]));
+    const hi = Math.max(m.normal + m.range, ...data.map(p => p[indicator]));
+    const y = (v: number) => 2 + 25 * (hi - v) / (hi - lo);
+    return {
+      line: data.map((p, i) => `${i ? 'L' : 'M'}${(1000 * p.day / span).toFixed(2)} ${y(p[indicator]).toFixed(1)}`).join(''),
+      base: y(m.normal),
+    };
+  }, [data, m, indicator, span]);
+  const point = probe != null && probe <= day ? data[nearest(data, probe)] : null;
+  const past = review == null ? marks : marks.filter(q => q.start <= day);
+  return <footer className="time" aria-busy={busy}>
+    <Clock />
+    <div className="track" role="slider" tabIndex={0} aria-label={`Timeline. ${m.name}. Move back to review earlier days`}
+      aria-valuemin={0} aria-valuemax={Math.floor(now)} aria-valuenow={Math.floor(day)} aria-valuetext={`Day ${Math.floor(day)}`}
+      onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); setProbe(null); lookBack(date(e)); }}
+      onPointerMove={e => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) lookBack(date(e));
+        else if (e.pointerType === 'mouse') setProbe(date(e));
+      }} onPointerLeave={() => setProbe(null)}
+      onKeyDown={e => {
+        const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+        if (d || e.key === 'Home' || e.key === 'End') {
+          e.preventDefault();
+          lookBack(e.key === 'Home' ? 0 : e.key === 'End' ? now : Math.max(0, day + d * (e.shiftKey ? 10 : 1)));
+        }
+      }}>
+      <div className="track-label">{m.name}</div>
+      <svg className="strip" viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true">
+        <path d={`M0 ${path.base}H1000`} className="guide" />
+        <path d={path.line} className="observed" />
+      </svg>
+      <div className="evbars">{past.map(e => <span key={e.id} style={{ left: x(e.start), width: x(Math.max(0, Math.min(e.end ?? day, day) - e.start)) }}
+        title={`${e.label}, day ${Math.floor(e.start)}`} className={e.end == null || e.end > day ? 'live' : ''} />)}</div>
+      <div className="ticks">{Array.from({ length: count + 1 }, (_, i) =>
+        <span key={i} style={{ left: x(i * step) }}>{i * step}</span>)}</div>
+      {next != null && next <= span && next > day && <i className="due" style={{ left: x(next) }} title={`Next scheduled end on day ${Math.floor(next)}`} />}
+      <i className="needle" style={{ left: x(day) }} />
+      {point && <output style={{ left: `${Math.max(14, Math.min(86, point.day * 100 / span))}%` }}>
+        Day {Math.floor(point.day)} · {m.name} {m.format(point[indicator])}
+      </output>}
+    </div>
+    <div className="jump">
+      <button disabled={review != null || busy} onClick={() => skip(30)} aria-label="Skip 30 days"><Icon name="skip" />+30<span> days</span></button>
+      <button onClick={reset} disabled={busy} title="Start over" aria-label="Start over"><Icon name="reset" /></button>
+    </div>
+  </footer>;
 }

@@ -3,12 +3,15 @@ import { fetchWorld, type World } from '../sim/data';
 import type { AreaDetail, Lane, NewsItem, Snapshot } from '../sim/engine';
 import type { NewEvent } from '../sim/events';
 import type { FromWorker, ToWorker } from '../sim/worker';
-import { closePassage } from './scenarios';
-import type { Globe, Layer, Pick, Target, Tool } from '../globe/Globe';
+import { extremes, indicators, milestones } from './impact';
+import { intervention, TOOLS, type Place, type Settings } from './interventions';
+import type { Globe, Layer, Pick, Tool } from '../globe/Globe';
 import type { Detour } from '../globe/detour';
 import { altitude, setSound, strike } from './sound';
 
 export interface Sample { day: number; equity: number; gdp: number; cpi: number; arrivals: number; energy: number; box: number; tanker: number; bulk: number; waiting: number; rerouted: number }
+export type Indicator = 'equity' | 'box' | 'cpi' | 'arrivals' | 'energy' | 'gdp' | 'rerouted';
+export type Overlay = 'market' | 'log' | 'layers';
 export interface Mark { id: number; label: string; start: number; end: number | null }
 export interface State {
   rideDetour: Detour | null;
@@ -16,11 +19,12 @@ export interface State {
     | { shot: 'arrival' | 'impact'; port: number; since: number; detour: null } | null;
   status: 'loading' | 'ready' | 'error'; step: string; error: string; world: World | null; snap: Snapshot | null; lanes: Lane[]; news: NewsItem[]; history: Sample[]; marks: Mark[];
   speed: number; playing: boolean; layer: Layer; fleet: number; sel: Pick; detail: AreaDetail | null; pass0: Float32Array; perMarker: number; span: number; model: boolean; toast: string; busy: boolean;
-  /** armed event tool, and the first country of a tariff */ tool: Tool | null; first: Target | null; tray: boolean; drawer: boolean; review: number | null; caption: { text: string; i: number; n: number } | null; riding: boolean; intro: boolean; bare: boolean; sound: boolean; clouds: boolean; sun: number;
+  indicator: Indicator; overlay: Overlay | null; settings: Settings;
+  /** armed event tool, and the first country of a tariff */ tool: Tool | null; first: Place | null; tray: boolean; drawer: boolean; review: number | null; caption: { text: string; i: number; n: number } | null; riding: boolean; intro: boolean; bare: boolean; sound: boolean; clouds: boolean; sun: number;
 }
 export const SPEEDS = [0.25, 1, 3, 8];
-const blank = { review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
-export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
+const blank = { overlay: null, review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
+export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, indicator: 'equity', settings: { severity: 1, duration: 60 }, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
 const set = useAtlas.setState, get = useAtlas.getState;
 let worker: Worker | null = null; let globe: Globe | null = null;
 const send = (m: ToWorker) => worker?.postMessage(m);
@@ -79,7 +83,18 @@ export function mergeMarks(old: Mark[], s: Snapshot): Mark[] {
 }
 /** Keeps the whole run but thins old samples so charts stay cheap. */
 export function pushSample(h: Sample[], x: Sample): Sample[] {
-  const l = h[h.length - 1]; if (l && x.day - l.day < 1e-6) return [...h.slice(0, -1), x]; const n = [...h, x]; return n.length > 900 ? n.filter((_, i) => i > 450 || i % 2 === 0) : n;
+  const last = h[h.length - 1];
+  if (last && x.day - last.day < 1e-6) return [...h.slice(0, -1), x];
+  const next = [...h, x];
+  if (next.length <= 900) return next;
+  // Thinning must not erase a record or change the day a threshold was crossed.
+  const keep = new Set(milestones(next).map(n => n.day));
+  for (const key of indicators) {
+    const { high, low } = extremes(next, key);
+    keep.add(high.day);
+    keep.add(low.day);
+  }
+  return next.filter((p, i) => i > 450 || i % 2 === 0 || keep.has(p.day));
 }
 
 /** Charts and news must end at the selected day. A retained snapshot can
@@ -161,13 +176,18 @@ function receive(m: FromWorker) {
       const snap = m.snapshot, s = get();
       if (snaps.length && snaps[snaps.length - 1].day > snap.day - 1e-6) snaps.pop();
       snaps.push(snap);
-      if (snaps.length > 1500) snaps = snaps.filter((_, i) => i > 700 || i % 2 === 0);
+      if (snaps.length > 1500) {
+        const plotted = new Set(s.history.map(p => p.day));
+        snaps = snaps.filter((p, i) => i > 700 || i % 2 === 0 || plotted.has(p.day));
+      }
       // A worker message already in flight can arrive after the timeline
       // has been scrubbed. Retain the data without moving the view forward.
       const current = s.review == null;
       if (current) for (const n of m.news) if (n.text.startsWith('Ended')) strike(true);
       const history = pushSample(s.history, sample(snap)), marks = mergeMarks(s.marks, snap);
-      const news = m.news.length ? [...m.news.reverse(), ...s.news].slice(0, 120) : s.news;
+      // Each local threshold can fire only once. Keep the start of the
+      // intervention even during a wave of country reports.
+      const news = m.news.length ? [...m.news.reverse(), ...s.news] : s.news;
       set({ history, marks, news, ...(current && { snap, span: globe?.paint(s.layer, snap) ?? s.span }) });
       break;
     }
@@ -192,6 +212,7 @@ export function lookBack(day: number) {
   if (!last || !globe || get().busy) return;
   if (day >= last.day - 1e-6) { if (get().review != null) live(); return; }
   if (get().playing) setPlaying(false);
+  if (get().tool || get().tray) arm(null);
   if (get().riding) leave();
   const { sel, review, layer } = get();
   if (review == null && sel?.kind === 'area') {
@@ -237,25 +258,67 @@ export const reset = () => {
   if (get().suez) endStory();
   if (get().riding) leave();
   select(null);
-  set({ drawer: false });
+  arm(null);
+  set({ drawer: false, overlay: null });
   change({ type: 'reset' });
 };
 export function setLayer(layer: Layer) { set({ layer }); const s = get().snap; if (s && globe) set({ span: globe.paint(layer, s) }); }
-export const TOOLS: { id: Tool; name: string; hint: string; days: number }[] = [
-  { id: 'passage', name: 'Close a strait', hint: 'Drop it on a strait or canal', days: 60 }, { id: 'port', name: 'Close a port', hint: 'Drop it on a port', days: 21 }, { id: 'blockade', name: 'Blockade', hint: 'Drop it on a country', days: 60 },
-  { id: 'lockdown', name: 'Lockdown', hint: 'Drop it on a country', days: 45 }, { id: 'tariff', name: 'Tariff', hint: 'Pick the country that raises it, then its target', days: 0 }];
-export function arm(tool: Tool | null) { set({ tool, first: null, tray: false }); globe?.aim(null, !!tool); if (tool && globe) { if (globe.ctl.ride) leave(); globe.ctl.drift = false; } }
-/** a tap that placed something also reaches the label below it; that second click is ignored */
+export function arm(tool: Tool | null) {
+  const definition = TOOLS.find(t => t.id === tool);
+  if (tool) {
+    if (get().riding) leave();
+    if (get().sel) select(null);
+    if (globe) globe.ctl.drift = false;
+  }
+  set({
+    tool, first: null, tray: false, overlay: null,
+    ...(definition && { drawer: false, settings: { duration: definition.duration, severity: definition.severity } }),
+  });
+  globe?.aim(null, !!tool);
+}
+
+/** Market detail and the log can be read without abandoning a voyage. */
+export function showOverlay(overlay: Overlay | null) {
+  if (get().tool) arm(null);
+  if (overlay === 'market' && get().drawer) {
+    select(null);
+    set({ drawer: false });
+  }
+  set({ overlay, tray: false });
+}
+
+export function openWorld() {
+  arm(null);
+  select(null);
+  set({ drawer: true });
+}
+
+export function applyTarget(target: Place, fly = false): boolean {
+  const { tool, first, settings, world } = get();
+  if (!tool || !world || TOOLS.find(t => t.id === tool)?.target !== target.kind) return false;
+  if (tool === 'tariff' && !first) {
+    set({ first: target });
+    return true;
+  }
+  const action = intervention(tool, target, first, settings);
+  if (!action) { say('Choose a different trading partner'); return false; }
+  addEvents([action]);
+  if (fly) {
+    const point = target.kind === 'area' ? world.areas[target.i] : target.kind === 'port'
+      ? world.gateways[target.i] : world.net.passages[target.i];
+    globe?.ctl.fly({ lon: point.lon, lat: point.lat, dist: target.kind === 'port' ? 1.32 : 2.45 });
+  }
+  arm(null);
+  return true;
+}
+
 /** the click that ends a drop must not also select what lies under it; the next press clears this */
 let dropped = false; if (typeof window !== 'undefined') addEventListener('pointerdown', () => { dropped = false; }, true);
 /** uses the armed tool at a point of the screen; returns whether it hit something */
 export function dropAt(x: number, y: number): boolean {
-  const { tool, first, world: w } = get(); if (!tool || !w || !globe) return false; const t = globe.hit(tool, x, y); if (!t) { say(tool === 'passage' ? 'No strait there. Aim for a named passage.' : tool === 'port' ? 'No port there. Zoom in and aim for one.' : 'That is not a country Atlas models on its own.'); return false; }
-  const T = TOOLS.find((q) => q.id === tool)!, d = T.days;
-  if (tool === 'tariff') { if (!first) { set({ first: t }); return true; } if (first.i === t.i) { say('Pick a different country as the target'); return false; } addEvents([{ kind: 'tariff', from: [t.i], to: [first.i], severity: 0.5, duration: null, label: `${first.name} tariff of 50% on ${t.name}` }]); }
-  else if (tool === 'passage') addEvents([closePassage(w, w.net.passages[t.i].id, 1, d)]); else if (tool === 'port') addEvents([{ kind: 'port', gateway: t.i, severity: 1, duration: d, label: `Port of ${t.name} closed` }]);
-  else if (tool === 'blockade') addEvents([{ kind: 'blockade', area: t.i, severity: 1, duration: d, label: `Blockade of ${t.name}` }]); else addEvents([{ kind: 'output', area: t.i, severity: 0.3, duration: d, label: `Lockdown in ${t.name}` }]);
-  arm(null); dropped = true; return true;
+  const { tool, world: w } = get(); if (!tool || !w || !globe) return false; const t = globe.hit(tool, x, y); if (!t) { say(tool === 'passage' ? 'No strait there. Aim for a named passage.' : tool === 'port' ? 'No port there. Zoom in and aim for one.' : 'That is not a country Atlas models on its own.'); return false; }
+  dropped = applyTarget(t);
+  return dropped;
 }
 let before = 1;
 export function ride(id: number, rideDetour: Detour | null = null) {
@@ -280,12 +343,12 @@ export const SIGHTS: { name: string; go: () => void }[] = [
   { name: 'Northern lights', go: () => { look.sun(0.1); globe?.ctl.fly({ lon: -60, lat: 48, dist: 1.75, tilt: 0.85 }, 3); } }, { name: 'Himalaya', go: () => { look.sun(0.42); globe?.ctl.fly({ lon: 85, lat: 27.3, dist: 1.05, tilt: 1.14, heading: 8 }, 3); } },
   { name: 'On board a ship', go: () => { const g = globe; if (!g) return; look.sun(0.5); const i = g.ships.tracks.findIndex((t) => t && t.v.cls === 0 && t.v.laden && t.v.stop < 0 && t.cum[t.cum.length - 1] - (g.day - t.v.t0) * t.v.speed > 6000 && g.day > t.v.t0); if (i >= 0) ride(i); } }];
 function visit(name: string, sun: number) { const w = get().world, i = w ? w.gateways.findIndex((p) => p.name.startsWith(name)) : -1; if (i < 0 || !globe) return; look.sun(sun); select(null); globe.ctl.fly(globe.ports.view(i), 3.4); }
-export function bare(on: boolean) { set({ bare: on, tray: false, tool: null }); if (on) say('Press H or Escape to bring the controls back'); }
+export function bare(on: boolean) { arm(null); set({ bare: on }); if (on) say('Press H or Escape to bring the controls back'); }
 export function setFleet(fleet: number) { set({ fleet }); globe?.setFilter(fleet); }
 export function select(sel: Pick, fly = true) {
   const { world: w, riding, sel: old } = get();
   if (riding && (sel?.kind !== 'ship' || old?.kind !== 'ship' || sel.id !== old.id)) leave();
-  set({ sel, detail: null, drawer: !!sel || (get().drawer && !sel && old == null) });
+  set({ sel, overlay: null, tray: false, detail: null, drawer: !!sel || (get().drawer && !sel && old == null) });
   globe?.select(null); globe?.selectShip(sel?.kind === 'ship' ? sel.id : -1); if (globe) globe.ctl.drift = false;
   if (sel?.kind === 'area') globe?.select(sel.area); send({ type: 'select', area: get().review == null && sel?.kind === 'area' ? sel.area : null }); if (!w || !sel || !globe) return; const d = globe.ctl.to.dist;
   if (sel.kind === 'passage') { const p = w.net.passages[sel.passage]; globe.ctl.fly({ lon: p.lon, lat: p.lat, dist: Math.min(d, 1.32) }); }

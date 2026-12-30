@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { ActionIcon, Icon } from './Symbols';
 import { fmt } from './charts';
 import { shortView } from './layout';
 import { closeSuez, visitDestination } from './suez';
@@ -32,7 +33,7 @@ function Destination({ port, since }: { port: number; since: number }) {
   const { area, name } = world.gateways[port], region = world.areas[area], sector = snap.coverSector[area];
   return <div className="suez visible detour at-port">
     <div className="callout course">
-      <button className="dismiss" onClick={endStory} aria-label="Hide destination figures">×</button>
+      <button className="dismiss" onClick={endStory} aria-label="Hide destination figures"><Icon name="close" /></button>
       <small>Simulation · Day {Math.floor(snap.day)}</small>
       <strong>Port of {name}</strong>
       <p>{region.name} vs normal</p>
@@ -42,7 +43,7 @@ function Destination({ port, since }: { port: number; since: number }) {
         {sector >= 0 && <><dt>{world.sectors[sector]} inventory</dt><dd>{fmt.pct(snap.cover[area])}</dd></>}
         <dt>Output</dt><dd>{fmt.pct(snap.gdp[area], 2)}</dd>
       </dl>
-      <button className="explore" onClick={() => select({ kind: 'area', area, iso: region.id, name: region.name })}>View industries ↗</button>
+      <button className="explore" onClick={() => select({ kind: 'area', area, iso: region.id, name: region.name })}>View industries <Icon name="external" /></button>
     </div>
   </div>;
 }
@@ -52,7 +53,8 @@ export function SuezCallout() {
   const { suez, snap, world, marks, lanes, intro, tray, tool, drawer, review, caption, model, riding, bare, fleet, busy } = useAtlas();
   const root = useRef<HTMLDivElement>(null), link = useRef<SVGPathElement>(null), target = useRef<SVGGElement>(null);
   const vessel = suez?.detour?.track.v;
-  const invite = !suez && !intro && !tray && !tool && !drawer && !riding && !bare && !caption && !model && !marks.length && review == null && fleet < 0;
+  const panel = useAtlas(s => s.overlay);
+  const invite = !panel && !suez && !intro && !tray && !tool && !drawer && !riding && !bare && !caption && !model && !marks.length && review == null && fleet < 0;
   const gate = world!.net.passages.findIndex(p => p.id === 'suez');
   useEffect(() => {
     const g = getGlobe(), el = root.current, line = link.current, pin = target.current;
@@ -69,8 +71,8 @@ export function SuezCallout() {
       const short = shortView(), small = innerWidth < 860 && !short;
       const visible = !!p && p.x >= (small ? 24 : 115) && p.x < innerWidth - 14
         && p.y > (short ? 54 : small ? 125 : 82) && p.y < innerHeight - (short ? 75 : small ? 142 : 84);
-      const show = visible && (!invite || (g.ctl.cur.dist >= 2.8 && (small || p!.x > startX + 32)));
-      el.classList.toggle('visible', show || !invite);
+      const show = visible && (!invite || (g.ctl.cur.dist >= 2.8 && (small || p!.x > startX + 14)));
+      el.classList.toggle('visible', show || !invite || g.ctl.cur.dist >= 2.8);
       if (!show || !p) { line.setAttribute('d', ''); pin.style.visibility = 'hidden'; return; }
       const x = Math.round(p.x), y = Math.round(p.y);
       pin.style.visibility = '';
@@ -96,17 +98,17 @@ export function SuezCallout() {
         <g ref={target}><circle r="13" /><circle r="9" /></g>
       </svg>
       {invite ? <button className="callout launch" onClick={closeSuez}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3c4 4 4 14 0 18M19 3c-4 4-4 14 0 18M4 12h16M8 9l-3 3 3 3m8-6 3 3-3 3" /></svg>
-        <span>Close Suez</span><em>90 days</em>
+        <ActionIcon kind="passage" />
+        <span>Close Suez</span><em>90 days</em><Icon name="arrow" />
       </button> : <div className="callout course">
-        <button className="dismiss" onClick={endStory} aria-label="Hide route comparison">×</button>
+        <button className="dismiss" onClick={endStory} aria-label="Hide route comparison"><Icon name="close" /></button>
         {vessel && suez?.detour ? <>
           <small>Simulated voyage</small>
           <strong>{world!.gateways[vessel.from].name} → {world!.gateways[vessel.to].name}</strong>
           <p role="status"><b>+{suez.detour.extraDays.toFixed(1)} days</b> via the Cape</p>
           <div className="route-key"><i />New course<i />Old route</div>
           <div className="voyage-actions">
-            <button className="board" onClick={() => ride(vessel.id, suez.detour)}>Ride along <span aria-hidden="true">↗</span></button>
+            <button className="board" onClick={() => ride(vessel.id, suez.detour)}>Ride along <Icon name="external" /></button>
             <button className="visit" disabled={busy} onClick={visitDestination}
               aria-label={`Skip 21 days and visit the port of ${world!.gateways[vessel.to].name}`}>Visit port<span>Skip 21 days</span></button>
           </div>

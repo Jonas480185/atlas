@@ -226,7 +226,7 @@ export class Globe {
   private hover(x: number, y: number) { if (this.armed) return; const p = this.pick(x, y); this.setHover(p?.kind === 'area' ? p.area : 255); this.canvas.style.cursor = p ? 'pointer' : 'grab'; this.onHover(p, x, y); }
   // --- labels
   private add(text: string, lon: number, lat: number, kind: Label['kind'], prio: number, min: number, el = document.createElement('span')) {
-    el.className = `lb ${kind}`; el.textContent = text; this.root.append(el); const p = toXYZ(lon, lat, [0, 0, 0]); this.labels.push({ el, p: new Vector3(p[0], p[1], p[2]).multiplyScalar(1.002), prio, kind, min, w: text.length * 6.2 + 16, hot: false }); return el;
+    el.className = `lb ${kind}`; el.textContent = text; this.root.append(el); const p = toXYZ(lon, lat, [0, 0, 0]); this.labels.push({ el, p: new Vector3(p[0], p[1], p[2]).multiplyScalar(1.002), prio, kind, min, w: text.length * 7 + 16, hot: false }); return el;
   }
   private makeLabels() {
     this.w.net.passages.forEach((p, i) => {

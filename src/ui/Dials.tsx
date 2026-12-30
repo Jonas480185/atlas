@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as PE } from 'react';
 import type { SimEvent } from '../sim/events';
 import { editEvent, getGlobe, removeEvent, select, useAtlas } from './store';
+import { activeName } from './interventions';
 import { shortView } from './layout';
 
 const R = 27, C = 2 * Math.PI * R;
@@ -56,14 +57,15 @@ export function Dials() {
   return <div className="dials" ref={root}>{ev.map((e) => { const p = spot(e); return p && <Dial key={e.id} e={e} lon={p.lon} lat={p.lat} locked={review != null} />; })}</div>;
 }
 function Dial({ e, lon, lat, locked }: { e: SimEvent; lon: number; lat: number; locked: boolean }) {
+  const name = activeName(useAtlas(s => s.world)!, e);
   const max = e.kind === 'tariff' ? 1.5 : 1, [v, setV] = useState(e.severity), ref = useRef<HTMLDivElement>(null), held = useRef(false), last = useRef(0), day = useAtlas((s) => s.snap!.day); useEffect(() => { if (!held.current) setV(e.severity); }, [e.severity]);
   const reopen = useAtlas(s => s.suez?.shot === 'map' && e.passage != null && s.world?.net.passages[e.passage]?.id === 'suez');
   const at = (x: PE) => { const r = ref.current!.getBoundingClientRect(), a = (Math.atan2(x.clientX - r.left - r.width / 2, -(x.clientY - r.top - r.height / 2)) / (2 * Math.PI) + 1) % 1; let f = a; if (last.current > 0.8 && a < 0.25) f = 1; else if (last.current < 0.2 && a > 0.75) f = 0; if (f === a) last.current = a; return Math.max(0.05, Math.round(f * max * 20) / 20); };
   const commit = (n: number) => { if (Math.abs(n - e.severity) > 0.004) editEvent(e.id, { severity: n }); }, key = (d: number) => { const n = Math.max(0.05, Math.min(max, Math.round((v + d) * 20) / 20)); setV(n); commit(n); }, f = v / max, left = e.duration == null ? '' : `${Math.max(0, Math.ceil(e.start + e.duration - day))} d left`;
   const go = () => e.passage != null ? select({ kind: 'passage', passage: e.passage }) : e.gateway != null ? select({ kind: 'port', port: e.gateway }) : useAtlas.setState({ drawer: true });
-  return (<div className={`dial ${locked ? 'locked' : ''}`} data-reopen={reopen} data-lon={lon} data-lat={lat} data-width={Math.max(120, 52 + e.label.length * 7.3)}><div className="ring" ref={ref} role="slider" tabIndex={locked ? -1 : 0} aria-disabled={locked} aria-label={`${e.label}: strength`} aria-valuemin={5} aria-valuemax={max * 100} aria-valuenow={Math.round(v * 100)} title={locked ? 'Recorded strength' : 'Turn to change the strength'}
+  return (<div className={`dial ${locked ? 'locked' : ''}`} data-reopen={reopen} data-lon={lon} data-lat={lat} data-width={Math.max(120, 52 + name.length * 7.3)}><div className="ring" ref={ref} role="slider" tabIndex={locked ? -1 : 0} aria-disabled={locked} aria-label={`${name}: strength`} aria-valuemin={5} aria-valuemax={max * 100} aria-valuenow={Math.round(v * 100)} title={locked ? 'Recorded strength' : 'Turn to change the strength'}
     onPointerDown={(x) => { if (locked) return; held.current = true; last.current = f; x.currentTarget.setPointerCapture(x.pointerId); setV(at(x)); }} onPointerCancel={() => { held.current = false; setV(e.severity); }} onPointerMove={(x) => !locked && held.current && setV(at(x))} onPointerUp={(x) => { if (held.current) { held.current = false; if (!locked) commit(at(x)); } }}
     onKeyDown={(x) => { if (locked) return; if (x.key === 'ArrowUp' || x.key === 'ArrowRight') { key(0.05); x.preventDefault(); } else if (x.key === 'ArrowDown' || x.key === 'ArrowLeft') { key(-0.05); x.preventDefault(); } else if (x.key === 'Delete') removeEvent(e.id); }}>
     <svg viewBox="0 0 68 68" aria-hidden><circle cx="34" cy="34" r={R} className="rail" /><circle cx="34" cy="34" r={R} className="val" strokeDasharray={`${C * f} ${C}`} transform="rotate(-90 34 34)" /><circle r="4.5" className="knob" cx={34 + R * Math.sin(f * 2 * Math.PI)} cy={34 - R * Math.cos(f * 2 * Math.PI)} /></svg><b>{Math.round(v * 100)}<small>%</small></b></div>
-    <div className="cap"><button onClick={go}>{e.label}</button>{left && <span>{left}</span>}</div>{!locked && <button className={reopen ? 'end reopen' : 'end'} onClick={() => removeEvent(e.id)} aria-label={reopen ? 'Reopen Suez' : `End ${e.label}`}>{reopen ? 'Reopen' : 'End'}</button>}</div>);
+    <div className="cap"><button onClick={go}>{name}</button>{left && <span>{left}</span>}</div>{!locked && <button className={reopen ? 'end reopen' : 'end'} onClick={() => removeEvent(e.id)} aria-label={reopen ? 'Reopen Suez' : `End ${name}`}>{reopen ? 'Reopen' : 'End'}</button>}</div>);
 }

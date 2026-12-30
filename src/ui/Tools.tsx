@@ -1,41 +1,150 @@
-import { useEffect, useRef, useState, type PointerEvent as PE } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react';
 import type { Target, Tool } from '../globe/Globe';
 import { SCENARIOS } from './scenarios';
 import { closeSuez } from './suez';
 import { playStory } from './story';
-import { addEvents, arm, dropAt, getGlobe, look, endStory, select, TOOLS, useAtlas, bare, SIGHTS } from './store';
+import { TOOLS, targets } from './interventions';
+import { ActionIcon, Icon } from './Symbols';
+import { addEvents, applyTarget, arm, dropAt, getGlobe, look, endStory, select, useAtlas, bare, SIGHTS } from './store';
 
-const ICON: Record<Tool, string> = { passage: 'M3 5c4 2 4 12 0 14M21 5c-4 2-4 12 0 14M12 4v16M8.5 8l7 8M15.5 8l-7 8', port: 'M12 4v15M8 8h8M4.5 13c.5 4 4 6 7.5 6s7-2 7.5-6M12 4a1.6 1.6 0 1 0 0-.01', blockade: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M5.8 5.8l12.4 12.4', lockdown: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', tariff: 'M5 19L19 5M7.5 5.2a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8M16.5 14a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8' };
-export const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden><path d={d} /></svg>;
-/** Tokens that are dragged onto the globe, or tapped and then placed. */
-export function Tools() {
-  const { tool, first, tray, world } = useAtlas(), ghost = useRef<HTMLDivElement>(null), [drag, setDrag] = useState<Tool | null>(null), [over, setOver] = useState<Target | null>(null), from = useRef<{ x: number; y: number; id: Tool; was: Tool | null } | null>(null), active = drag ?? tool;
-  const follow = (x: number, y: number, t: Tool | null) => { const g = getGlobe(); if (!g || !t) return; const el = document.elementFromPoint(x, y), h = el?.closest('canvas,.lb,.dial') ? g.hit(t, x, y) : null; setOver(h); g.aim(h, true); if (ghost.current) { ghost.current.style.transform = `translate(${x}px,${y}px)`; } };
-  useEffect(() => { if (!tool || drag) return; const m = (e: PointerEvent) => follow(e.clientX, e.clientY, tool); addEventListener('pointermove', m); return () => { removeEventListener('pointermove', m); setOver(null); }; }, [tool, drag]);
-  const down = (e: PE, id: Tool) => { from.current = { x: e.clientX, y: e.clientY, id, was: tool }; e.currentTarget.setPointerCapture(e.pointerId); };
-  const move = (e: PE) => { const f = from.current; if (!f) return; if (!drag && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 8) { arm(f.id); setDrag(f.id); } if (drag) follow(e.clientX, e.clientY, drag); };
-  const up = (e: PE) => { const f = from.current; from.current = null; if (!f || !drag) return; setDrag(null); setOver(null); if (document.elementFromPoint(e.clientX, e.clientY)?.closest('canvas,.lb,.dial')) { const ok = dropAt(e.clientX, e.clientY); if (!ok) arm(null); } else arm(null); suppress.current = true; setTimeout(() => (suppress.current = false), 50); };
-  const suppress = useRef(false), T = TOOLS.find((t) => t.id === active);
-  return (<>
-    <nav className="tools" aria-label="Events to place">{TOOLS.map((t) => <button key={t.id} aria-pressed={active === t.id} onPointerDown={(e) => down(e, t.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { from.current = null; setDrag(null); arm(null); }} onClick={() => { if (!suppress.current) arm(tool === t.id ? null : t.id); }}><Icon d={ICON[t.id]} /><span>{t.name}</span></button>)}
-      <button className="more" aria-pressed={tray} aria-expanded={tray} onClick={() => { arm(null); useAtlas.setState({ tray: !tray }); }}><Icon d="M4 6h16M4 12h16M4 18h10" /><span>Scenarios</span></button></nav>
-    {T && <><div className={`ghost ${drag ? 'on' : ''}`} ref={ghost}><Icon d={ICON[T.id]} /></div>{over && !(T.id === 'tariff' && first?.i === over.i) && <div className="snap" style={{ transform: `translate(${over.x}px,${over.y}px)` }}><i /><b>{T.id === 'tariff' ? (first ? `${first.name} taxes ${over.name}` : `${over.name} raises a tariff`) : `${T.name}: ${over.name}`}</b></div>}
-      <p className="prompt" role="status">{T.id === 'tariff' && first ? `Now pick the country ${first.name} puts the tariff on` : T.hint}<button className="text" onClick={() => arm(null)}>Cancel</button></p></>}
-    {tray && <Tray />}{void world}
-  </>);
+export function toggleScenarios() {
+  const opening = !useAtlas.getState().tray;
+  arm(null);
+  if (opening) {
+    select(null);
+    useAtlas.setState({ drawer: false, tray: true });
+  }
 }
+
+function SetTarget({ id }: { id: Tool }) {
+  const first = useAtlas(s => s.first), w = useAtlas(s => s.world)!;
+  const settings = useAtlas(s => s.settings);
+  const action = TOOLS.find(t => t.id === id)!;
+  const options = useMemo(() => targets(w, action.target), [w, action.target]);
+  const tariff = id === 'tariff';
+  const prompt = tariff ? (first ? `Who does ${first.name} tax?` : 'Who sets the tariff?')
+    : id === 'passage' ? 'Choose a strait or canal' : id === 'port' ? 'Choose a port' : 'Choose a country';
+  const prepare = (patch: Partial<typeof settings>) => useAtlas.setState({ settings: { ...settings, ...patch } });
+  const [picked, setPicked] = useState('');
+  const target = options.find(t => String(t.i) === picked);
+  const escape = () => {
+    arm(null);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.tools [data-tool="${id}"]`)?.focus({ preventScroll: true }));
+  };
+  return <section className="targeting" aria-label="Configure intervention"
+    onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); escape(); } }}>
+    <div className="tool-title">
+      <ActionIcon kind={id} /><h2>{action.name}</h2>
+      <button className="dismiss" aria-label="Cancel intervention" onClick={escape}><Icon name="close" /></button>
+    </div>
+    <p role="status">{tariff ? prompt : `${prompt} on the globe or from the list.`}</p>
+    <label className="strength">{action.input}<b>{Math.round(settings.severity * 100)}%</b>
+      <input type="range" min={.05} max={tariff ? 1.5 : 1} step={.05} value={settings.severity}
+        aria-label={action.input} aria-valuetext={`${Math.round(settings.severity * 100)}%`}
+        onChange={e => prepare({ severity: +e.target.value })} /></label>
+    <label className="duration">Duration
+      <select aria-label="Duration" value={settings.duration ?? 0} onChange={e => prepare({ duration: +e.target.value || null })}>
+        {[7, 21, 30, 45, 60, 90, 180, 0].map(d => <option value={d} key={d}>{d ? `${d} days` : 'Until lifted'}</option>)}
+      </select>
+    </label>
+    <div className="choose-target">
+      <select aria-label={prompt} value={picked} onChange={e => setPicked(e.target.value)}>
+        <option value="">{first ? 'Trade partner' : id === 'passage' ? 'Strait or canal' : id === 'port' ? 'Port' : tariff ? 'Importer' : 'Country'}</option>
+        {options.map(place => <option key={place.i} disabled={place.i === first?.i} value={place.i}>{place.name}</option>)}
+      </select>
+      <button className="solid" disabled={!target} onClick={() => target && applyTarget(target, true)}>{tariff && !first ? 'Next' : 'Apply'}</button>
+    </div>
+  </section>;
+}
+
+/** Drag directly for the default intervention, or choose the settings first. */
+export function Tools() {
+  const tool = useAtlas(s => s.tool), first = useAtlas(s => s.first), tray = useAtlas(s => s.tray);
+  const ghost = useRef<HTMLDivElement>(null), [drag, setDrag] = useState<Tool | null>(null);
+  const [over, setOver] = useState<Target | null>(null);
+  const from = useRef<{ x: number; y: number; id: Tool } | null>(null);
+  const suppress = useRef(false), active = drag ?? tool;
+  const follow = (x: number, y: number, id: Tool) => {
+    const g = getGlobe();
+    if (!g) return;
+    const el = document.elementFromPoint(x, y);
+    const hit = el?.closest('canvas,.lb,.dial') ? g.hit(id, x, y) : null;
+    setOver(hit);
+    g.aim(hit, true);
+    if (ghost.current) ghost.current.style.transform = `translate(${x}px,${y}px)`;
+  };
+  useEffect(() => {
+    if (!tool || drag) return;
+    const move = (e: PointerEvent) => follow(e.clientX, e.clientY, tool);
+    addEventListener('pointermove', move);
+    return () => { removeEventListener('pointermove', move); setOver(null); };
+  }, [tool, drag]);
+  const down = (e: PE, id: Tool) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    suppress.current = false;
+    from.current = { x: e.clientX, y: e.clientY, id };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e: PE) => {
+    const f = from.current;
+    if (!f || !e.isPrimary) return;
+    if (!drag && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 8) {
+      arm(f.id);
+      setDrag(f.id);
+    }
+    if (drag) follow(e.clientX, e.clientY, drag);
+  };
+  const up = (e: PE) => {
+    if (!e.isPrimary) return;
+    const f = from.current;
+    from.current = null;
+    if (!f || !drag) return;
+    setDrag(null); setOver(null);
+    if (!document.elementFromPoint(e.clientX, e.clientY)?.closest('canvas,.lb,.dial') || !dropAt(e.clientX, e.clientY)) arm(null);
+    suppress.current = true;
+  };
+  const action = TOOLS.find(t => t.id === active);
+  const choosing = tool && !drag;
+  return <>
+    <nav className="tools" aria-label="Interventions" hidden={!!choosing}>
+      {TOOLS.map((t, i) => <button key={t.id} data-tool={t.id} aria-label={t.name}
+        aria-pressed={active === t.id} aria-keyshortcuts={String(i + 1)}
+        onPointerDown={e => down(e, t.id)} onPointerMove={move} onPointerUp={up}
+        onPointerCancel={() => { from.current = null; setDrag(null); arm(null); }}
+        onClick={e => { if (!suppress.current || e.detail === 0) arm(tool === t.id ? null : t.id); }}>
+        <ActionIcon kind={t.id} />
+        <span><b>{t.name}</b><strong>{t.short}</strong><em>{t.duration ? `${t.duration} days` : '50% duty'}</em></span>
+        <kbd>{i + 1}</kbd>
+      </button>)}
+      <button className="more" aria-expanded={tray} aria-keyshortcuts="6" onClick={toggleScenarios}>
+        <ActionIcon kind="scenarios" /><span>Scenarios</span><Icon name="arrow" />
+      </button>
+    </nav>
+    {choosing && <SetTarget id={tool} key={tool + (first?.i ?? '')} />}
+    {action && <>
+      <div className={`ghost ${drag ? 'on' : ''}`} ref={ghost}><ActionIcon kind={action.id} /></div>
+      {over && !(action.id === 'tariff' && first?.i === over.i) &&
+        <div className={`snap ${over.x > innerWidth * .6 ? 'flip' : ''}`} style={{ transform: `translate(${over.x}px,${over.y}px)` }}>
+          <i /><b>{action.id === 'tariff' ? (first ? `${first.name} taxes ${over.name}` : `${over.name} raises a tariff`) : over.name}</b>
+        </div>}
+    </>}
+    {tray && <Tray />}
+  </>;
+}
+
 const THUMB: Record<string, string> = { suez: 'suez', evergiven: 'suez', redsea: 'mandeb', hormuz: 'hormuz', panama: 'panama', malacca: 'malacca', taiwan: 'taiwan', tariff: 'losangeles', lockdown: 'shanghai' };
 function Tray() {
-  const { world: w, snap, review, busy } = useAtlas(), live = new Set(snap!.events.map((e) => e.label)), base = import.meta.env.BASE_URL, ref = useRef<HTMLDivElement>(null); useEffect(() => { ref.current?.querySelector('button')?.focus({ preventScroll: true }); }, []);
-  return (<section className="tray" aria-label="Scenarios" ref={ref} onWheel={(e) => { if (e.deltaY && ref.current) ref.current.scrollLeft += e.deltaY; }}>
-    <button className="card story" onClick={() => void playStory()}><strong>Watch the story of Suez</strong><span>70 seconds, driven by the live model. Starts the run over.</span></button>
+  const { world: w, snap, review, busy } = useAtlas(), live = new Set(snap!.events.map((e) => e.label)), base = import.meta.env.BASE_URL, ref = useRef<HTMLDivElement>(null); useEffect(() => { ref.current?.querySelector<HTMLButtonElement>('.card')?.focus({ preventScroll: true }); }, []);
+  return (<section className="tray" aria-label="Scenarios" ref={ref}>
+    <div className="tray-heading"><h2>Scenarios</h2><button aria-label="Close scenarios" className="dismiss" onClick={toggleScenarios}><Icon name="close" /></button></div>
+    <div className="cases"><button className="card story" disabled={busy} onClick={() => void playStory()}><strong>Watch the story of Suez</strong><span>70 seconds, driven by the live model. Starts the run over.</span></button>
     {SCENARIOS.map((s) => { const ev = s.events(w!), on = ev.every((e) => live.has(e.label)) || (s.id === 'suez' && snap!.events.some(e => e.passage === ev[0].passage));
-      return <button key={s.id} className="card" disabled={on || busy} style={{ backgroundImage: `linear-gradient(transparent 30%, rgba(2,10,16,.92)), url(${base}textures/close/${THUMB[s.id]}.webp)` }} onClick={() => {
+      return <button key={s.id} className="card" data-id={s.id} disabled={on || busy} style={{ backgroundImage: `linear-gradient(transparent 30%, rgba(2,10,16,.92)), url(${base}textures/close/${THUMB[s.id]}.webp)` }} onClick={() => {
       if (s.id === 'suez' && review == null) { closeSuez(); return; }
       useAtlas.setState({ tray: false }); select(null); getGlobe()?.ctl.fly(s.view, 2.6); addEvents(ev); }}><strong>{s.name}</strong><span>{on ? 'In force' : s.note}</span></button>; })}
-  </section>);
+  </div></section>);
 }
 export function ViewMenu() {
   const { sound, clouds, sun } = useAtlas(), [open, setOpen] = useState(false);
-  return (<div className="view" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}><button className="text" aria-expanded={open} onClick={() => setOpen(!open)}>View</button>{open && <div className="menu"><label><input type="checkbox" checked={clouds} onChange={(e) => look.clouds(e.target.checked)} />Clouds</label><label><input type="checkbox" checked={sound} onChange={(e) => look.sound(e.target.checked)} />Sound</label><label className="sun"><span>Sunlight</span><input type="range" min={0} max={1} step={0.01} value={sun} onChange={(e) => look.sun(+e.target.value)} /></label><h2>Go to</h2><ul>{SIGHTS.map((s) => <li key={s.name}><button className="text" onClick={() => { setOpen(false); endStory(); select(null); s.go(); }}>{s.name}</button></li>)}</ul><button className="text hide" onClick={() => { setOpen(false); bare(true); }}>Hide the controls <kbd>H</kbd></button></div>}</div>);
+  return (<div className="view" onKeyDown={e => { if (open && e.key === 'Escape') { e.stopPropagation(); setOpen(false); e.currentTarget.querySelector('button')?.focus(); } }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}><button className="text" aria-label="View" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="view" /><span>View</span></button>{open && <div className="menu"><label><input type="checkbox" checked={clouds} onChange={(e) => look.clouds(e.target.checked)} />Clouds</label><label><input type="checkbox" checked={sound} onChange={(e) => look.sound(e.target.checked)} />Sound</label><label className="sun"><span>Sunlight</span><input type="range" min={0} max={1} step={0.01} value={sun} onChange={(e) => look.sun(+e.target.value)} /></label><h2>Go to</h2><ul>{SIGHTS.map((s) => <li key={s.name}><button className="text" onClick={() => { setOpen(false); endStory(); select(null); s.go(); }}>{s.name}</button></li>)}</ul><button className="text hide" onClick={() => { setOpen(false); bare(true); }}>Hide the controls <kbd>H</kbd></button></div>}</div>);
 }

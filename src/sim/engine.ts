@@ -5,7 +5,9 @@ import { Fleet, type Voyage } from './ships';
 import { Freight } from './freight';
 import { P } from './params';
 
-export interface NewsItem { day: number; tone: 'event' | 'bad' | 'good' | 'info'; text: string; area?: number; passage?: number }
+export interface NewsItem { day: number; tone: 'event' | 'bad' | 'good' | 'info'; text: string; area?: number; passage?: number; gateway?: number;
+  metric?: 'box' | 'energy';
+}
 export interface Snapshot {
   day: number; gdp: Float32Array; cpi: Float32Array; world: { equity: number; gdp: number; cpi: number; trade: number; arrivals: number; queue: number };
   rate: number[]; price: number[]; passMt: Float32Array; passLoad: Float32Array; severity: Float32Array; waiting: number; rerouted: number; events: SimEvent[];
@@ -38,12 +40,12 @@ export class Engine {
 
   add(e: NewEvent): SimEvent {
     const ev = { start: this.time, ...e, id: this.nextId++ } as SimEvent; this.events.push(ev);
-    this.news.push({ day: this.time, tone: 'event', text: ev.label, passage: ev.passage, area: ev.area }); this.apply(); return ev;
+    this.news.push({ day: this.time, tone: 'event', text: ev.label, passage: ev.passage, area: ev.area ?? ev.to?.[0], gateway: ev.gateway }); this.apply(); return ev;
   }
   edit(id: number, patch: Partial<Pick<SimEvent, 'severity' | 'duration'>>) { const e = this.events.find((x) => x.id === id); if (e) { Object.assign(e, patch); this.apply(); } }
   remove(id: number) {
     const e = this.events.find((x) => x.id === id); if (!e) return;
-    this.events = this.events.filter((x) => x.id !== id); this.news.push({ day: this.time, tone: 'good', text: `Ended: ${e.label}`, passage: e.passage, area: e.area }); this.apply();
+    this.events = this.events.filter((x) => x.id !== id); this.news.push({ day: this.time, tone: 'good', text: `Ended: ${e.label}`, passage: e.passage, area: e.area ?? e.to?.[0], gateway: e.gateway }); this.apply();
   }
   private apply() {
     const caught = this.freight.update(this.events, this.time); this.eco.onNetwork(caught); this.eco.onPolicy(this.events); this.fleet.reroute(this.time); this.lastNet = this.time; this.networkVersion++;
@@ -68,8 +70,8 @@ export class Engine {
   private report() {
     const { w, eco, freight: f } = this, pc = (v: number, k = 0) => (Math.abs(v - 1) * 100).toFixed(k);
     if (!this.events.length && !this.told.size) return;
-    for (let c = 0; c < 5; c++) this.say('rate' + c, eco.rate[c], [1.25, 1.6, 2.2, 3.5], 'bad', `${w.classes[c]} freight rates ${pc(eco.rate[c])}% above normal`);
-    for (const s of [0, 1, 4, 8]) this.say('price' + s, eco.worldPrice[s], [1.08, 1.2, 1.4, 2], 'bad', `World price of ${w.sectors[s].toLowerCase()} up ${pc(eco.worldPrice[s])}%`);
+    for (let c = 0; c < 5; c++) this.say('rate' + c, eco.rate[c], [1.25, 1.6, 2.2, 3.5], 'bad', `${w.classes[c]} freight rates ${pc(eco.rate[c])}% above normal`, { metric: c === 0 ? 'box' : undefined });
+    for (const s of [0, 1, 4, 8]) this.say('price' + s, eco.worldPrice[s], [1.08, 1.2, 1.4, 2], 'bad', `World price of ${w.sectors[s].toLowerCase()} up ${pc(eco.worldPrice[s])}%`, { metric: s === 1 ? 'energy' : undefined });
     f.passMt.forEach((v, p) => { if (f.passMt0[p] > 0.25) { const r = v / f.passMt0[p]; this.say('pass' + p, r, [1.3, 1.8], 'info', `Cargo past ${w.net.passages[p].name} up ${pc(r)}%`, { passage: p }); } });
     for (let d = 0; d < w.R - 1; d++) {
       if (eco.gdp0[d] * 365 < 6e4) continue; const n = w.areas[d].name;

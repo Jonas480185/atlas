@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { loadWorld } from '../src/sim/nodeWorld';
+import { deviation, extremes, milestones, nearest } from '../src/ui/impact';
+import { activeName, daysLeft, intervention, targets, TOOLS } from '../src/ui/interventions';
+import { pushSample, type Sample } from '../src/ui/store';
+
+const w = loadWorld();
+const china = targets(w, 'area').find(p => w.areas[p.i].id === 'CHN')!;
+const france = targets(w, 'area').find(p => w.areas[p.i].id === 'FRA')!;
+const canal = targets(w, 'passage').find(p => w.net.passages[p.i].id === 'suez')!;
+const settings = { duration: 30, severity: .4 };
+
+describe('interventions on the globe and in the target picker', () => {
+  it('uses the original indices after sorting and excludes the residual region', () => {
+    expect(targets(w, 'area')).toHaveLength(w.R - 1);
+    expect(targets(w, 'port').every(p => p.name === w.gateways[p.i].name)).toBe(true);
+    expect(intervention('blockade', canal, null, settings)).toBeNull();
+    expect(intervention('blockade', china, null, settings)).toMatchObject({ area: china.i, ...settings });
+    expect(intervention('lockdown', china, null, settings)).toMatchObject({ kind: 'output', area: china.i, ...settings });
+    const port = targets(w, 'port')[0];
+    expect(intervention('port', port, null, settings)).toMatchObject({ gateway: port.i, ...settings });
+  });
+
+  it('charges imports into the first country from the second', () => {
+    expect(intervention('tariff', china, null, settings)).toBeNull();
+    expect(intervention('tariff', china, china, settings)).toBeNull();
+    expect(intervention('tariff', china, france, settings)).toMatchObject({
+      kind: 'tariff', from: [china.i], to: [france.i], ...settings,
+    });
+  });
+
+  it('reflects edits to live capacity and remaining days without rewriting the opening headline', () => {
+    const defaults = TOOLS.find(t => t.id === 'passage')!;
+    const event = { ...intervention('passage', canal, null, defaults)!, id: 1, start: 5.25 };
+    expect(activeName(w, event)).toBe('Suez Canal closed');
+    expect(activeName(w, { ...event, severity: .6 })).toBe('Suez Canal at 40% capacity');
+    expect(event.label).toBe('Suez Canal closed');
+    expect(daysLeft(event, 6)).toBe(60);
+    expect(daysLeft(event, 65.25)).toBe(0);
+    expect(daysLeft({ ...event, duration: null }, 100)).toBeNull();
+  });
+});
+
+const point = (day: number, patch: Partial<Sample> = {}): Sample => ({
+  day, equity: 1, cpi: 1, gdp: 1, arrivals: 1, energy: 1, box: 1, tanker: 1, bulk: 1,
+  waiting: 0, rerouted: 0, ...patch,
+});
+
+describe('market history', () => {
+  it('reports the actual reading once when several thresholds are crossed at once', () => {
+    const run = [point(0), point(1, { equity: .943 }), point(2), point(3, { equity: .94 })];
+    expect(milestones(run)).toEqual([
+      { day: 1, tone: 'bad', text: 'Simulated stocks −5.70% vs normal', metric: 'equity' },
+    ]);
+    expect(milestones([...run, point(4, { cpi: 1.001, box: 1.1 })]).map(n => n.metric))
+      .toEqual(['cpi', 'box', 'equity']);
+    expect(milestones(run.slice(0, 1))).toEqual([]);
+  });
+
+  it('keeps the first observed low and uses the actual intervention time for the cursor', () => {
+    const run = [point(0), point(1.75, { equity: .9 }), point(2, { equity: .9 }), point(3)];
+    expect(extremes(run, 'equity')).toEqual({ low: run[1], high: run[0] });
+    expect(nearest(run, -.1)).toBe(0);
+    expect(nearest(run, 1.83)).toBe(1);
+    expect(nearest(run, 4)).toBe(3);
+  });
+
+  it('matches the direction and precision of the displayed value', () => {
+    expect(deviation('box', 1.002)).toBe('flat');
+    expect(deviation('cpi', 1.002)).toBe('adverse');
+    expect(deviation('equity', 1.002)).toBe('relief');
+    expect(deviation('equity', .999999)).toBe('flat');
+    expect(deviation('rerouted', 0)).toBe('flat');
+  });
+
+  it('retains the first crossing and the trough through repeated history thinning', () => {
+    let run: Sample[] = [];
+    for (let day = 0; day < 1700; day++) {
+      run = pushSample(run, point(day, { equity: day === 7 ? .988 : day === 21 ? .987 : 1 }));
+    }
+    expect(run.length).toBeLessThanOrEqual(900);
+    expect(milestones(run).map(n => n.day)).toEqual([7]);
+    expect(extremes(run, 'equity').low.day).toBe(21);
+    expect(run.at(-1)?.day).toBe(1699);
+  });
+});

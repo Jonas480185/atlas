@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { Layer } from '../globe/Globe';
+import { Icon } from './Symbols';
 import { fmt } from './charts';
-import { getGlobe, setFleet, setLayer, useAtlas } from './store';
+import { getGlobe, setFleet, setLayer, showOverlay, useAtlas } from './store';
 
 const LAYERS: [Layer, string, string, string][] = [['output', 'Output', '−', '+'], ['prices', 'Prices', '+', '−'], ['stocks', 'Inventories', 'run out', 'normal'], ['none', 'Off', '', '']];
 const FLEET: [number, string, string][] = [[0, 'Containers and cars', 'box'], [1, 'Oil and gas', 'tank'], [2, 'Dry bulk', 'bulk']];
 export function MapKey() {
-  const { layer, fleet, span } = useAtlas(), end = (s: string) => (layer === 'stocks' ? s : `${s}${span * 100}%`), L = LAYERS.find((l) => l[0] === layer)!, [open, setOpen] = useState(innerWidth >= 1200);
-  return (<div className={`key ${open ? '' : 'shut'}`}><button className="keybtn text" onClick={() => setOpen(!open)} aria-expanded={open}>Map key</button>{open && <>
+  const { layer, fleet, span } = useAtlas(), end = (s: string) => (layer === 'stocks' ? s : `${s}${span * 100}%`), L = LAYERS.find((l) => l[0] === layer)!, open = useAtlas(s => s.overlay === 'layers');
+  return (<div className={`key ${open ? '' : 'shut'}`}><button className="keybtn text" onClick={() => showOverlay(open ? null : 'layers')} aria-label="Map key" aria-expanded={open}><Icon name="layers" /><span>Map</span></button>{open && <div className="menu map-menu">
     <div role="group" aria-label="Ships shown">{FLEET.map(([i, n, c]) => <button key={i} aria-pressed={fleet === i} className={fleet >= 0 && fleet !== i ? 'dim' : ''} onClick={() => setFleet(fleet === i ? -1 : i)}><i className={`hull ${c}`} />{n}</button>)}<span><i className="hull hot" />Waiting or rerouted</span></div>
-    <div role="group" aria-label="Country colour"><em>Raise countries by</em>{LAYERS.map(([k, n]) => <button key={k} aria-pressed={layer === k} onClick={() => setLayer(k)}>{n}</button>)}{layer !== 'none' && <span className="ramp">{end(L[2])}<i className={layer} />{end(L[3])}</span>}</div></>}</div>);
+    <div role="group" aria-label="Country colour"><em>Country heights</em>{LAYERS.map(([k, n]) => <button key={k} aria-pressed={layer === k} onClick={() => setLayer(k)}>{n}</button>)}{layer !== 'none' && <span className="ramp">{end(L[2])}<i className={layer} />{end(L[3])}</span>}</div></div>}</div>);
 }
 /** Follows the pointer; updates the DOM directly to avoid rerenders on every move. */
 export function Hover() {

@@ -1,0 +1,351 @@
+/* Tablet and phone instruments. Retain the three core indicators during
+   the voyage. The full graph opens in place without moving the camera. */
+@media (max-width: 1250px) {
+  .links :is(.view,.key) > button span,.open-log span { display: none; }
+  .links > button,.links :is(.view,.key) > button { justify-content: center; min-width: 34px; }
+  .topline .links { gap: 7px; }
+  .key .map-menu { right: -54px; }
+  .operation { max-width: 33vw; padding: 0 15px; gap: 7px; }
+  .operation b { font-size: 15px; }
+  .operation span { font-size: 13px; }
+  .operation .symbol:last-of-type { display: none; }
+  .tools kbd { display: none; }
+  .ticker { font-size: 14px; grid-template-columns: minmax(0, 1fr) 42px 65px; }
+  .chrome > .topline { gap: 18px; }
+  .cmd { width: 168px; }
+  .cmd kbd { display: none; }
+  .cmd input { padding-right: 5px; }
+  .launch { left: 7vw; top: max(80px, 11.6vh); }
+  .jump { gap: 5px; }
+}
+@media (max-width: 1080px) {
+  .topline .about span { display: none; }
+  .operation { max-width: 35vw; }
+  .operation .symbol:first-child { display: none; }
+  .tools button { padding-left: 0; gap: 10px; }
+  .cmd { width: 136px; }
+  .cmd input { font-size: 13px; }
+  .topline h1 { font-size: 18px; gap: 8px; }
+  .chrome > .topline { gap: 12px; }
+}
+@media (min-width: 980px) and (max-height: 739px) {
+  .launch { left: calc(var(--edge) + var(--actions)); top: 78px; height: 45px; }
+}
+@media (max-width: 979px), (max-height: 640px) {
+  :root { --head: 56px; --dock: 84px; --edge: 16px; }
+  .operation { height: 45px; font-size: 14px; max-width: 36vw; gap: 7px; clip-path: none; }
+  .operation i { left: 0; right: 0; }
+  .operation .symbol { display: none; }
+  .markets:not(.expanded),main.comparing .markets:not(.expanded),main.riding .markets:not(.expanded) {
+    top: var(--head); right: var(--edge); left: var(--edge); width: auto; translate: none;
+    display: flex; flex-direction: row-reverse; gap: 10px; align-items: center;
+    justify-content: center;
+  }
+  .open .markets:not(.expanded) { visibility: hidden; }
+  .markets:not(.expanded) .chart-detail { display: none; }
+  .markets:not(.expanded) .quotes { display: flex; gap: clamp(12px, 4vw, 42px); }
+  .markets:not(.expanded) .ticker:nth-child(n+5) { display: none; }
+  .markets:not(.expanded) .ticker:nth-child(-n+4),.markets:not(.expanded) .ticker[aria-pressed=true]:nth-child(-n+4) {
+    display: grid; width: auto; gap: 0; min-height: 46px; border: 0; grid-template-columns: 1fr; line-height: 1.16;
+    align-content: center; white-space: nowrap; text-shadow: 0 1px 3px #010811;
+  }
+  .markets:not(.expanded) .ticker :is(.spark,span) { display: none; }
+  .markets:not(.expanded) .ticker b { text-align: left; font-weight: 600; font-size: 17px; }
+  .markets:not(.expanded) .ticker em { display: block; font-size: 12px; font-weight: 500; margin-bottom: 2px; }
+  .markets:not(.expanded) .world-link {
+    display: flex; width: 40px; margin: 0; gap: 0; font-size: 0; justify-content: center; border: 0;
+  }
+  .markets:not(.expanded) .world-link .symbol:last-child { display: none; }
+  .launch { top: 114px; left: var(--edge); height: 42px; padding: 0 10px; gap: 9px; font-size: 14px; }
+  .launch .action-art { width: 28px; }
+  .launch em { font-size: 12px; }
+  .launch .symbol { width: 15px; }
+  .chrome::before {
+    background:
+      linear-gradient(#020a12fa, #020a12ce 65%, transparent) top / 100% 160px no-repeat,
+      linear-gradient(90deg, #020a12e0, transparent) left / 220px 100% no-repeat;
+  }
+  .speed { margin-left: 0; }
+  .speed button { min-width: 33px; }
+  .transport { gap: 10px; }
+  .play { width: 52px; height: 52px; }
+  .time { gap: 22px; }
+  .jump button:first-child { padding: 0 8px; }
+  .jump .symbol { width: 17px; }
+  .tray { left: var(--edge); width: calc(100vw - var(--edge) * 2); }
+  .ticker { min-height: 42px; }
+  .market-chart { scroll-margin-block: 20px; }
+  .tools { top: 50%; }
+}
+@media (min-width: 860px) and (max-width: 979px) and (min-height: 641px) {
+  .tools { top: 48%; }
+  .tools button { height: clamp(46px, 7.6vh, 68px); }
+  .feed { width: 230px; }
+  .tools .more { height: 42px; }
+  .operation { max-width: 34vw; }
+  .chrome > .topline:has(.operation) .cmd:not(:focus-within) { width: 38px; }
+  .topline:has(.operation) .cmd:not(:focus-within) input::placeholder { opacity: 0; }
+}
+@media (max-width: 859px), (max-height: 640px) {
+  :root { --edge: 14px; }
+  .topline h1 { font-size: 17px; gap: 6px; }
+  .topline .links { gap: 4px; }
+  .cmd { width: 38px; }
+  .cmd .symbol { left: 10px; }
+  .cmd:not(:focus-within) input { padding: 0; background: transparent; border-color: transparent; cursor: pointer; color: transparent; }
+  .cmd:not(:focus-within) input::placeholder { color: transparent; }
+  .cmd:focus-within { width: 100%; }
+  .cmd .menu { width: 100%; }
+  .topline:has(.cmd:focus-within) :is(.links,h1,.operation) { display: none; }
+  .links > button,.links :is(.view,.key) > button { width: 38px; min-height: 42px; }
+  .links .symbol,.cmd .symbol { width: 19px; height: 19px; }
+  .links button:not(.menu button) > span { display: none; }
+  .view .menu,.key .map-menu { right: -35px; }
+  .key .map-menu { right: -75px; }
+  .feed { display: none; }
+  .tray { padding: 12px 14px 16px; max-height: calc(100dvh - var(--dock) - var(--head)); }
+  .tray-heading { margin: 0 0 10px; }
+  .tray-heading h2 { font-size: 19px; }
+  .cases { gap: 7px; }
+  .card { min-height: 116px; padding: 10px; }
+  .card strong { font-size: 15px; }
+  .card span { font-size: 12px; }
+  .card.story::before { border-width: 6px 6px 6px 10px; }
+  .markets.expanded,aside { max-height: calc(100dvh - var(--head) - var(--dock) - 5px); }
+  .markets.expanded,.tray { top: var(--head); translate: none; }
+  .markets.expanded { padding: 8px 16px; width: min(394px, 100vw - var(--edge) * 2); }
+  .toast { top: auto; bottom: calc(var(--dock) + 10px); text-align: center; width: max-content; }
+  .banner { margin: 0; padding: 10px 12px; gap: 10px; width: min(436px, calc(100vw - 24px)); white-space: normal; }
+  .banner:not(.voyage) { flex-wrap: wrap; }
+  .banner:not(.voyage) strong { flex-basis: 100%; text-align: center; }
+  .banner .solid { white-space: nowrap; }
+  .banner.voyage { justify-content: space-between; }
+  .banner.voyage span { font-size: 12px; }
+  .banner.voyage strong,.banner .text { font-size: 14px; }
+  .title p { max-width: 32ch; }
+  .model > div { padding: 0 15px 20px; }
+  .model header { height: 52px; }
+  .model h2 { font-size: 17px; }
+}
+
+
+/* Stacked mobile controls, leaving an uninterrupted region for dragging. */
+@media (max-width: 539px), (max-width: 859px) and (min-height: 641px) {
+  :root { --dock: 96px; --head: 52px; --edge: clamp(9px, 3.4vw, 22px); }
+  .chrome > .topline { gap: 6px; }
+  .operation {
+    top: 108px; height: 36px; width: max-content; max-width: calc(100vw - 24px);
+    border-radius: 4px; background: #251b1bfa; padding: 0 11px; gap: 10px;
+  }
+  .operation b { font-size: 14px; }
+  .operation .symbol:first-child { display: block; width: 16px; }
+  .operation span { font-size: 12px; }
+  .markets:not(.expanded) .ticker:nth-child(n+4) { display: none; }
+  .markets:not(.expanded) .quotes { flex: 1; justify-content: space-between; gap: 6px; }
+  .markets:not(.expanded) .world-link { width: 34px; }
+  .markets:not(.expanded) .ticker b { font-size: 18px; }
+  .markets:not(.expanded) .ticker em { font-size: 13px; }
+  .chrome::before {
+    background: linear-gradient(#020a12fa, #020a12dc 62%, transparent) top / 100% 155px no-repeat,
+      linear-gradient(0deg,#020a12ee, #020a12d9 61%, transparent) bottom / 100% 231px no-repeat;
+  }
+  .launch { top: 107px; height: 39px; }
+  .tools {
+    left: 0; width: 100%; padding: 0 5px;
+    display: grid; grid-template-columns: repeat(6,minmax(0,1fr));
+    top: auto; bottom: calc(var(--dock) + 1px); translate: none;
+  }
+  .tools button,.tools .more {
+    flex-direction: column; justify-content: center; gap: 4px; padding: 1px;
+    height: 68px; margin: 0;
+  }
+  .tools button strong,.tools button.more span { display: block; font-size: clamp(10px, 2.85vw, 13px); font-weight: 520; }
+  .tools button :is(kbd,b,em,.symbol),.tools button::after,.tools button::before { display: none; }
+  .tools .action-art { width: 35px; }
+  .targeting {
+    top: auto; bottom: var(--dock); width: calc(100vw - 2 * var(--edge)); padding: 10px 14px 14px;
+    translate: none; max-height: min(42dvh, 212px); display: grid; grid-template-columns: 1.15fr 1fr;
+    column-gap: 16px; row-gap: 6px; box-shadow: 0 -12px 24px #02070c66;
+  }
+  .targeting :is(.tool-title,p,.choose-target) { grid-column: span 2; }
+  .targeting .tool-title .action-art { width: 28px; }
+  .targeting p { margin: 0; font-size: 13px; }
+  .targeting label { font-size: 13px; }
+  .targeting .strength { margin: 0; }
+  .targeting .duration { flex-wrap: wrap; gap: 0; justify-content: flex-start; }
+  .targeting .duration select { height: 28px; }
+  .choose-target { padding: 0; margin: 2px 0 0; border-top: 0; }
+  .choose-target button { min-width: 80px; }
+  .time {
+    grid-template-columns: auto 1fr; grid-template-rows: 54px 38px; gap: 0 4px;
+    align-content: center; padding-inline: var(--edge); background: #050e16ed;
+  }
+  .transport { gap: 7px; grid-area: 1 / 1; }
+  .ctl strong { display: grid; gap: 1px; font-size: 12px; color: var(--ink2); }
+  .pace { display: none; }
+  .digits { font-size: 19px; color: var(--ink); }
+  .play { width: 44px; height: 44px; }
+  .speed { margin-left: 1vw; }
+  .speed button,.jump button { min-height: 38px; min-width: clamp(30px, 8.5vw, 44px); font-size: 14px; padding: 0 4px; }
+  .jump { justify-self: end; gap: 3px; }
+  .jump button:first-child { padding: 0 7px; }
+  .jump button:first-child .symbol { margin-right: 4px; }
+  .jump span { display: none; }
+  .track { grid-area: 2 / span 2; height: 38px; margin-inline: 5px; }
+  .track .strip { top: 1px; height: 12px; }
+  .track-label { display: none; }
+  .evbars { top: 13px; }
+  .needle { top: 0; bottom: 17px; }
+  .due { top: 3px; bottom: 23px; }
+  .due::after { top: 6px; }
+  .ticks { top: 17px; }
+  .ticks span { padding-top: 4px; font-size: 11px; }
+  .ticks span::before { height: 3px; }
+  .comparing .tools,.riding .tools,.open .tools,.show-market .tools,.choosing .tools,main:has(.banner) .tools { display: none; }
+  .tray { top: var(--head); }
+  .suez-stop { bottom: calc(var(--dock) + 11px); }
+  .suez .course {
+    top: auto; bottom: var(--dock); left: 0; right: 0; width: 100%; padding: 13px var(--edge) 14px;
+    background: linear-gradient(0deg,#06111bfa, #06111bef); border-top: 1px solid #6487976e;
+  }
+  .course::before,.course small { display: none; }
+  .course .dismiss { top: 7px; right: 5px; }
+  .course strong { padding-right: 26px; font-size: 17px; margin: 0; }
+  .course p { font-size: 14px; margin: 4px 0; }
+  .route-key { display: none; }
+  .voyage-actions { margin-top: 9px; gap: 18px; }
+  .course .board { padding: 10px 16px; }
+  .voyage-actions .visit { display: flex; align-items: center; gap: 8px; min-height: 39px; }
+  .visit span { margin-top: 0; font-size: 12px; }
+  .at-port .course { padding-block: 10px; }
+  .at-port dl { font-size: 14px; gap: 2px 5px; }
+  .at-port .explore { padding-top: 6px; font-size: 14px; }
+  .import-trend { margin: 3px 0 6px; font-size: 12px; }
+  aside { bottom: var(--dock); top: auto; left: 0; right: 0; padding: 14px 16px; width: 100%; height: 46dvh; }
+  .open .banner { bottom: calc(var(--dock) + 46dvh + 4px); }
+  .open .operation,.show-market .operation,.choosing .operation,.show-layers .operation { display: none; }
+  .show-layers .markets:not(.expanded),.topline:has(.view .menu) .operation { visibility: hidden; }
+  .dials .cap button { font-size: 13px; }
+  .hover { display: none; }
+  .menu { max-height: 54dvh; }
+}
+@media (max-width: 539px) {
+  .cases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { min-height: clamp(108px, 14vh, 135px); }
+  .markets:not(.expanded) .quotes .ticker:nth-child(n+4) { display: none; }
+}
+@media (max-width: 375px) {
+  .chrome > .topline { gap: 0; }
+  .topline .links { gap: 0; }
+  .topline h1 { font-size: 15px; }
+  .markets:not(.expanded) .ticker em { font-size: 12px; }
+  .markets:not(.expanded) .ticker b { font-size: 16px; }
+  .transport { gap: 5px; }
+  .speed { margin-left: 0; }
+  .jump button:first-child { padding: 0 3px; }
+  .jump button:first-child .symbol { display: none; }
+  .speed button,.jump button { font-size: 13px; }
+  .targeting label { font-size: 12px; }
+  .course .board { padding: 10px; }
+  .banner.voyage { gap: 5px; }
+  .banner.voyage span { font-size: 11px; }
+}
+
+
+/* Side controls on short, wide screens. */
+@media (min-width: 540px) and (max-height: 640px) {
+  :root { --head: 44px; --dock: 61px; --watch: 215px; --edge: 10px; }
+  .chrome > .topline { gap: 5px; }
+  .chrome::before {
+    background:
+      linear-gradient(#030a12fa, #020a12aa 46%, transparent) top / 100% 78px no-repeat,
+      linear-gradient(90deg, #020a12eb, #020a12b8 70%, transparent) left / 164px 100% no-repeat,
+      linear-gradient(-90deg, #020a12eb, #020a12c9 67%, transparent) right / 248px 100% no-repeat;
+  }
+  .operation { max-width: 40vw; padding: 0 7px; height: 36px; }
+  .operation b { font-size: 13px; }
+  .operation span { font-size: 12px; }
+  .operation em { font-size: 12px; }
+  .topline h1 { font-size: 15px; }
+  .topline .links { gap: 1px; }
+  .links > button,.links :is(.view,.key) > button { width: 35px; }
+  .view .menu,.key .map-menu { top: 40px; }
+  .markets:not(.expanded),main.comparing .markets:not(.expanded),main.riding .markets:not(.expanded) {
+    display: block; width: var(--watch); left: auto; right: var(--edge);
+    top: calc(var(--head) + 2px); padding: 0;
+  }
+  .markets:not(.expanded) .world-link { display: none; }
+  .markets:not(.expanded) .quotes { display: flex; flex-direction: column; gap: 0; align-items: stretch; }
+  .markets:not(.expanded) .quotes .ticker:nth-child(n+4) { display: none; }
+  .markets:not(.expanded) .quotes .ticker:nth-child(-n+3) {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    min-height: 25px; border-bottom: 1px solid #6f96a040;
+  }
+  .markets:not(.expanded) .ticker em { font-size: 12px; }
+  .markets:not(.expanded) .ticker b { font-size: 14px; }
+  .markets:not(.expanded) .ticker .spark { display: block; width: 38px; margin-left: auto; margin-right: 8px; }
+  .tools {
+    left: var(--edge); top: calc((100% - var(--dock) + var(--head) + 36px) / 2);
+    width: 124px; display: grid; grid-template-columns: repeat(2, 1fr);
+  }
+  .tools button,.tools .more {
+    flex-direction: column; align-items: center; justify-content: center;
+    height: clamp(47px, 16dvh, 68px); gap: 3px; margin: 0; padding: 0;
+  }
+  .tools button strong,.tools button.more span { display: block; font-size: 11px; }
+  .tools button :is(em,kbd,b,.symbol),.tools button::after { display: none; }
+  .tools .action-art { width: 32px; }
+  .targeting { width: 202px; top: var(--head); translate: none; padding: 8px 12px; max-height: calc(100dvh - var(--dock) - var(--head)); }
+  .targeting .tool-title .action-art { width: 26px; }
+  .targeting :is(label,p) { font-size: 12px; margin-block: 4px; }
+  .targeting .tool-title h2 { font-size: 14px; }
+  .targeting .choose-target { padding: 5px 0 0; margin-top: 5px; }
+  .targeting .duration select { height: 28px; }
+  .targeting .choose-target :is(select,button) { font-size: 13px; height: 32px; }
+  .time { gap: 15px; }
+  .transport { gap: 7px; }
+  .play { width: 43px; height: 43px; }
+  .ctl strong { display: grid; gap: 1px; font-size: 12px; }
+  .digits { font-size: 18px; }
+  .pace,.jump span,.track-label { display: none; }
+  .track { height: 49px; }
+  .track .strip { top: 0; height: 22px; }
+  .ticks { top: 27px; }
+  .evbars { top: 24px; }
+  .due { top: 10px; bottom: 24px; }
+  .due::after { top: 12px; }
+  .speed button,.jump button { min-width: 31px; padding: 0 4px; }
+  .suez .course { bottom: var(--dock); padding: 9px 0; }
+  .course strong { font-size: 15px; margin-top: 0; padding-right: 25px; }
+  .course small,.route-key { display: none; }
+  .course .dismiss { top: -1px; }
+  .course p { font-size: 13px; margin: 4px 0; }
+  .course .voyage-actions { margin-top: 8px; }
+  .course .board { padding: 9px; font-size: 13px; }
+  .course .visit { font-size: 13px; }
+  .at-port .course { padding: 6px 0; }
+  .at-port dl,.at-port .explore { font-size: 13px; gap: 2px; }
+  .at-port .explore { padding-top: 5px; }
+  .import-trend { margin: 2px 0; font-size: 12px; }
+  .launch { left: var(--edge); top: var(--head); height: 34px; padding: 0 8px; gap: 6px; font-size: 13px; }
+  .launch .action-art,.launch .symbol { display: none; }
+  .comparing .tools { display: none; }
+  .suez-stop { bottom: calc(var(--dock) + 6px); left: var(--edge); translate: none; }
+  .banner { bottom: calc(var(--dock) + 4px); padding: 6px 9px; }
+  .banner:not(.voyage) strong { flex-basis: auto; }
+}
+@media (min-width: 540px) and (max-height: 359px) {
+  .destination .markets:not(.expanded) { opacity: 0; pointer-events: none; }
+  .destination .course { bottom: calc(var(--dock) + 4px); }
+  .topline .links { gap: 0; }
+  .topline .links > button,.links :is(.view,.key) > button { width: 32px; min-width: 32px; }
+  .operation { max-width: 36vw; }
+}
+@media (orientation: landscape) {
+  .topline,.time { padding-left: max(var(--edge), env(safe-area-inset-left)); padding-right: max(var(--edge), env(safe-area-inset-right)); }
+  .tools,.targeting { left: max(var(--edge), env(safe-area-inset-left)); }
+  .markets,.suez .course { right: max(var(--edge), env(safe-area-inset-right)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chrome,.chrome *,.chrome *::before,.chrome *::after,.dials * { animation: none !important; transition: none !important; }
+}
