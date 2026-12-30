@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { fetchWorld } from './data';
 import { Engine, type AreaDetail, type Lane, type NewsItem, type Snapshot, type Voyage } from './engine';
-import type { NewEvent } from './events';
+import { nextExpiry, type NewEvent } from './events';
 
 export type ToWorker =
   | { type: 'init'; base: string; ships: number }
@@ -51,8 +51,12 @@ function branch(day: number) {
 function catchUp(day: number) {
   while (eng!.time < day - 1e-6) {
     const next = Math.floor(eng!.time + 1e-9) + 1;
-    eng!.advance(Math.min(day, next) - eng!.time);
-    flush();
+    // A closure can end between daily ticks. Record the change at the
+    // same instant as its news, route change and fleet rerouting.
+    const expiry = nextExpiry(eng!.events, eng!.time);
+    const target = Math.min(day, next, expiry);
+    eng!.advance(target - eng!.time);
+    flush(target === expiry);
   }
 }
 let timer: ReturnType<typeof setTimeout> | undefined;

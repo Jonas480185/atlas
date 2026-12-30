@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadWorld } from '../src/sim/nodeWorld';
-import { deviation, extremes, milestones, movement, nearest, nextMove } from '../src/ui/impact';
+import { deviation, extremes, milestones, movement, nearest, nextMove, timeAxis } from '../src/ui/impact';
 import { activeName, daysLeft, intervention, targets, TOOLS } from '../src/ui/interventions';
 import { pushSample, type Sample } from '../src/ui/store';
 
@@ -55,6 +55,12 @@ describe('market history', () => {
     expect(milestones([...run, point(4, { cpi: 1.001, box: 1.1 })]).map(n => n.metric))
       .toEqual(['cpi', 'box', 'equity']);
     expect(milestones(run.slice(0, 1))).toEqual([]);
+  });
+
+  it('keeps the time scale stable when rewinding past the start of a closure', () => {
+    const run = [point(0), point(8), point(10, { scheduledEnd: 100 }), point(20, { scheduledEnd: 100 })];
+    expect(timeAxis(run, run)).toMatchObject({ now: 20, next: 100, span: 120 });
+    expect(timeAxis(run, run.slice(0, 2))).toMatchObject({ now: 20, next: undefined, span: 120 });
   });
 
   it('shows a single dated move after skipping and keeps the worst actual value', () => {

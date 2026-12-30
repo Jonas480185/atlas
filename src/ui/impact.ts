@@ -82,6 +82,17 @@ export function nearest(series: Sample[], day: number) {
   return lo && day - series[lo - 1].day < series[lo].day - day ? lo - 1 : lo;
 }
 
+/** The axis stays fixed as the user drags across the start or end of
+ * an intervention. Only show scheduled ends known at the selected time. */
+export function timeAxis(history: Sample[], visible: Sample[]) {
+  const { day: now, scheduledEnd } = history[history.length - 1];
+  const next = visible[visible.length - 1].scheduledEnd;
+  const horizon = Math.max(30, now * 1.05, scheduledEnd && scheduledEnd <= now + 180 ? scheduledEnd : 0);
+  const step = horizon <= 60 ? 10 : horizon <= 180 ? 30 : horizon <= 540 ? 90 : Math.ceil(horizon / 6 / 100) * 100;
+  const count = Math.ceil(horizon / step);
+  return { now, count, step, span: step * count, next };
+}
+
 export type Bulletin = Omit<NewsItem, 'metric'> & { metric?: Indicator };
 
 /** Global changes can matter long before a country alert is triggered.

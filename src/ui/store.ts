@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { fetchWorld, type World } from '../sim/data';
 import type { AreaDetail, Lane, NewsItem, Snapshot } from '../sim/engine';
-import type { NewEvent } from '../sim/events';
+import { nextExpiry, type NewEvent } from '../sim/events';
 import type { FromWorker, ToWorker } from '../sim/worker';
 import { extremes, indicators, milestones } from './impact';
 import { intervention, TOOLS, type Place, type Settings } from './interventions';
@@ -9,7 +9,7 @@ import type { Globe, Layer, Pick, Tool } from '../globe/Globe';
 import type { Detour } from '../globe/detour';
 import { altitude, setSound, strike } from './sound';
 
-export interface Sample { day: number; equity: number; gdp: number; cpi: number; arrivals: number; energy: number; box: number; tanker: number; bulk: number; waiting: number; rerouted: number }
+export interface Sample { day: number; scheduledEnd?: number; equity: number; gdp: number; cpi: number; arrivals: number; energy: number; box: number; tanker: number; bulk: number; waiting: number; rerouted: number }
 export type Indicator = 'equity' | 'box' | 'cpi' | 'arrivals' | 'energy' | 'gdp' | 'rerouted';
 export type Overlay = 'market' | 'log' | 'layers';
 export interface Mark { id: number; label: string; start: number; end: number | null }
@@ -75,7 +75,15 @@ export function importTrace(area: number, since: number, until: number, records 
   return { points, low };
 }
 
-function sample(s: Snapshot): Sample { return { day: s.day, equity: s.world.equity, gdp: s.world.gdp, cpi: s.world.cpi, arrivals: s.world.arrivals, energy: s.price[1], box: s.rate[0], tanker: s.rate[1], bulk: s.rate[3], waiting: s.waiting, rerouted: s.rerouted }; }
+function sample(s: Snapshot): Sample {
+  const end = nextExpiry(s.events, s.day);
+  return {
+    day: s.day, scheduledEnd: Number.isFinite(end) ? end : undefined,
+    equity: s.world.equity, gdp: s.world.gdp, cpi: s.world.cpi, arrivals: s.world.arrivals,
+    energy: s.price[1], box: s.rate[0], tanker: s.rate[1], bulk: s.rate[3],
+    waiting: s.waiting, rerouted: s.rerouted,
+  };
+}
 /** Events come and go; the timeline keeps what happened. */
 export function mergeMarks(old: Mark[], s: Snapshot): Mark[] {
   const live = new Map(s.events.map((e) => [e.id, e])), out = old.map((m) => { const e = live.get(m.id); live.delete(m.id); return e ? { ...m, label: e.label, end: null } : m.end == null ? { ...m, end: s.day } : m; });
@@ -178,6 +186,7 @@ function receive(m: FromWorker) {
       snaps.push(snap);
       if (snaps.length > 1500) {
         const plotted = new Set(s.history.map(p => p.day));
+        for (const n of s.news) plotted.add(n.day);
         snaps = snaps.filter((p, i) => i > 700 || i % 2 === 0 || plotted.has(p.day));
       }
       // A worker message already in flight can arrive after the timeline

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Icon } from './Symbols';
-import { measures, nearest } from './impact';
+import { measures, nearest, timeAxis } from './impact';
 import { getGlobe, lookBack, reset, setPlaying, setSpeed, skip, SPEEDS, useAtlas, visibleHistory } from './store';
 
 function Clock() {
@@ -48,12 +48,9 @@ export function Timeline() {
   const { snap, history, review, marks, busy, indicator } = useAtlas();
   const data = useMemo(() => visibleHistory({ snap, history, review }), [snap, history, review]);
   const [probe, setProbe] = useState<number | null>(null);
-  const now = history[history.length - 1].day, day = review ?? snap!.day;
+  const day = review ?? snap!.day;
   const m = measures[indicator];
-  const next = snap!.events.flatMap(e => e.duration == null ? [] : [e.start + e.duration]).sort((a, b) => a - b)[0];
-  const horizon = Math.max(30, now * 1.05, next && next <= day + 180 ? next : 0);
-  const step = horizon <= 60 ? 10 : horizon <= 180 ? 30 : horizon <= 540 ? 90 : Math.ceil(horizon / 6 / 100) * 100;
-  const count = Math.ceil(horizon / step), span = step * count;
+  const { now, count, step, span, next } = timeAxis(history, data);
   const x = (n: number) => `${100 * n / span}%`;
   const date = (e: PointerEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
