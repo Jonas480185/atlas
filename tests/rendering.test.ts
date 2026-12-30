@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Raycaster, Sphere, Vector2, Vector3 } from 'three';
 import { initialScale } from '../src/globe/Globe';
+import { FrameBudget } from '../src/globe/frame-budget';
 import { Hulls } from '../src/globe/hulls';
 import { Tiles } from '../src/globe/tiles';
 import { Vessels } from '../src/globe/vessels';
@@ -17,6 +18,49 @@ describe('initial rendering scale', () => {
     expect(initialScale(390, 844, 3, false)).toBe(1.5);
     expect(initialScale(390, 844, 3, true)).toBe(2);
     expect(initialScale(800, 600, 0.5, false)).toBe(0.5);
+  });
+});
+
+describe('adaptive resolution', () => {
+  const hz30 = [33.3, 33.4, 33.3, 33.3, 33.4];
+  function run(budget: FrameBudget, frameMs: number, count: number, scale = 1.25) {
+    for (let n = 0; n < count; n++) scale = budget.next(frameMs, scale, 2);
+    return scale;
+  }
+
+  it('keeps the initial pixel budget when the browser already runs at 30 Hz before rendering', () => {
+    const budget = new FrameBudget();
+    budget.calibrate(hz30);
+    budget.reset(1.25);
+    expect(run(budget, 1000 / 30, 1800)).toBe(1.25);
+    expect(run(budget, 1000 / 15, 55)).toBeLessThan(1.25);
+  });
+
+  it('ignores a partial first interval when loading starts between frames', () => {
+    for (const first of [.04, 16.7]) {
+      const budget = new FrameBudget();
+      budget.reset(1.25);
+      budget.calibrate([first, 66.6, 33.4, 33.3, 33.4, 33.3]);
+      expect(run(budget, 1000 / 30, 200)).toBe(1.25);
+    }
+  });
+
+  it('still scales down for a 30 fps scene on a faster screen or without a reliable measurement', () => {
+    for (const data of [[], [33.3, 33.4], [...hz30, 16.7], [25, 30, 40, 60]]) {
+      const budget = new FrameBudget();
+      budget.calibrate(data);
+      expect(run(budget, 1000 / 30, 400)).toBe(.6);
+    }
+  });
+
+  it('recognises a faster display after loading and excludes isolated stalls', () => {
+    const budget = new FrameBudget();
+    budget.calibrate(hz30);
+    budget.reset(1.25);
+    expect(run(budget, 2500, 60)).toBe(1.25);
+    expect(run(budget, 1000 / 60, 120)).toBe(1.25);
+    expect(run(budget, 1000 / 30, 55)).toBeLessThan(1.25);
+    expect(run(budget, 1000 / 60, 650)).toBeGreaterThan(1.25);
   });
 });
 

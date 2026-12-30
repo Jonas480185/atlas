@@ -2,6 +2,7 @@ import { Color, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from
 import { toXYZ, type World } from '../sim/data';
 import type { AreaDetail, Snapshot, Voyage } from '../sim/engine';
 import { Controller } from './controller';
+import { FrameBudget, sampleCadence } from './frame-budget';
 import { Harbours } from './harbours';
 import { Heavens } from './heavens';
 import { Markers } from './markers';
@@ -29,7 +30,7 @@ export function initialScale(width: number, height: number, device: number, hi: 
 export class Globe {
   private gl: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(32, 1, 0.01, 20); ctl: Controller; planet: Planet; private solids: Solids; marks: Markers; ports: Harbours; private heavens: Heavens; private post: Post; private lanes: Lanes; private arcs: Arcs; private policy: Arcs; private route: Arcs; ships: Vessels;
   private res = new Vector2(); private camPos = new Vector3(); private last = performance.now(); private raf = 0; private labels: Label[] = []; private countries: Country[] = []; private dirty = true; private lastCam = new Vector3(); private labelClock = 0;
-  day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private slow = 0; private fast = 0; fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
+  day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private budget = new FrameBudget(); fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
   readonly overlays = new Set<() => void>();
   readonly dialBounds: [number, number, number, number][] = [];
   private marketBounds: [number, number, number, number] | null = null;
@@ -55,12 +56,27 @@ export class Globe {
     canvas.addEventListener('pointerleave', () => { this.setHover(255); this.onHover(null, 0, 0); });
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize(); this.makeLabels();
   }
-  async load(base: string) { await Promise.all([this.solids.load(base), this.ports.load(base), this.planet.load(base, this.hi && this.gl.capabilities.maxTextureSize >= 8192, this.gl, (iso) => this.w.areaOf[iso] ?? this.w.R - 1, (l) => { this.countries = l; this.landLabels(); })]); }
+  async load(base: string) {
+    const finish = sampleCadence();
+    try {
+      await Promise.all([
+        this.solids.load(base), this.ports.load(base),
+        this.planet.load(base, this.hi && this.gl.capabilities.maxTextureSize >= 8192, this.gl,
+          iso => this.w.areaOf[iso] ?? this.w.R - 1, l => { this.countries = l; this.landLabels(); }),
+      ]);
+    } finally { this.budget.calibrate(finish()); }
+  }
   start() {
     if (this.raf || document.hidden) return;
     this.last = performance.now();
-    const f = () => { this.raf = requestAnimationFrame(f); this.frame(); };
-    f();
+    let previous: number | undefined;
+    const tick = (time: number) => {
+      this.raf = requestAnimationFrame(tick);
+      this.frame(previous == null ? 0 : time - previous);
+      previous = time;
+    };
+    this.raf = requestAnimationFrame(tick);
+    this.frame(0);
   }
   suspend() { cancelAnimationFrame(this.raf); this.raf = 0; }
   dispose() { this.suspend(); this.gl.dispose(); }
@@ -90,7 +106,7 @@ export class Globe {
     if (changed) {
       this.nativeRatio = devicePixelRatio;
       this.dpr = initialScale(w, h, devicePixelRatio, this.hi);
-      this.fast = this.slow = 0;
+      this.budget.reset(this.dpr);
     }
     // Panel changes only move the camera. Reallocating the drawing buffers here
     // used to cause a hitch each time an inspector or a story caption changed.
@@ -278,17 +294,15 @@ export class Globe {
     }
   }
   // --- loop
-  private frame() {
+  private frame(frameMs: number) {
     const now = performance.now(), raw = (now - this.last) / 1000, dt = Math.min(0.1, raw); this.last = now; this.mean += (Math.min(raw, 2) - this.mean) * 0.08; this.fps = 1 / this.mean;
     // drop resolution when frames run long, restore it when there is headroom
     this.fitFrame(dt);
     const ceiling = Math.min(devicePixelRatio, this.hi ? 2 : 1.5);
-    if (raw > 0.024 && raw < 1.5) {
-      this.fast = 0;
-      if (++this.slow > 45 && this.dpr > 0.6) { this.dpr = Math.max(0.6, this.dpr * 0.85); this.slow = 0; this.resize(); }
-    } else {
-      this.slow = Math.max(0, this.slow - 2);
-      if (raw < 0.0175 && ++this.fast > 600 && this.dpr < ceiling) { this.dpr = Math.min(ceiling, this.dpr * 1.12); this.fast = 0; this.resize(); }
+    const scale = this.budget.next(frameMs, this.dpr, ceiling);
+    if (scale !== this.dpr) {
+      this.dpr = scale;
+      this.resize();
     }
     if (this.rate > 0) { this.day += this.rate * dt; this.target += this.rate * dt; const e = this.target - this.day; this.day += e * Math.min(1, dt * 3); }
     const S = this.ships, ride = !!this.ctl.ride || this.ctl.pullingAway;
