@@ -61,6 +61,8 @@ describe('interventions on the globe and in the target picker', () => {
 });
 
 const point = (day: number, patch: Partial<Sample> = {}): Sample => ({
+  us500: 1, de40: 1, eurUsd: 1, usdCny: 1, usdJpy: 1, gbpUsd: 1,
+  factors: { us500: [], de40: [], prices: { EUR: 1, USD: 1, JPY: 1, CNY: 1, GBP: 1 } },
   day, equity: 1, cpi: 1, gdp: 1, arrivals: 1, energy: 1, box: 1, tanker: 1, bulk: 1,
   waiting: 0, rerouted: 0, ...patch,
 });

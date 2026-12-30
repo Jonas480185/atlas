@@ -1,7 +1,7 @@
 import { Diverge, fmt, Line } from './charts';
 import { select, useAtlas, visibleHistory, type Sample } from './store';
 
-type Key = Exclude<keyof Sample, 'day' | 'scheduledEnd'>;
+type Key = Exclude<keyof Sample, 'day' | 'scheduledEnd' | 'factors'>;
 const HEAD: { k: Key; name: string; note: string; f: (v: number) => string; base: number; pad: number; bad: 1 | -1 }[] = [
   { k: 'equity', name: 'Simulated stock index', note: 'modelled producer earnings, normal = 100', f: v => (v * 100).toFixed(2), base: 1, pad: .01, bad: -1 },
   { k: 'gdp', name: 'World output', note: 'GDP against normal', f: (v) => fmt.pct(v, 2), base: 1, pad: 0.003, bad: -1 }, { k: 'cpi', name: 'Consumer prices', note: 'against normal', f: (v) => fmt.pct(v, 2), base: 1, pad: 0.003, bad: 1 },

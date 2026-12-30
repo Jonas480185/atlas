@@ -3,6 +3,10 @@ import type { SimEvent } from './events';
 import type { Freight } from './freight';
 import { P } from './params';
 
+export function producerValue(output: number, cost: number) {
+  return output * Math.max(0, 1 - (cost - 1) / P.equityMargin);
+}
+
 /**
  * A hypothetical equity basket with fixed selling prices and a constant
  * earnings multiple. Each economy × industry is one constituent. At a normal
@@ -14,7 +18,7 @@ export function producerIndex(normal: Float64Array, output: Float64Array, cost: 
   let base = 0, value = 0;
   for (let i = 0; i < normal.length; i++) {
     base += normal[i];
-    value += output[i] * Math.max(0, 1 - (cost[i] - 1) / P.equityMargin);
+    value += producerValue(output[i], cost[i]);
   }
   return base ? value / base : 1;
 }

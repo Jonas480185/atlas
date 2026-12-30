@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { fetchWorld, type World } from '../sim/data';
 import type { AreaDetail, Lane, NewsItem, Snapshot } from '../sim/engine';
 import { nextExpiry, type NewEvent } from '../sim/events';
+import type { MarketValues } from '../sim/markets';
 import type { FromWorker, ToWorker } from '../sim/worker';
 import { extremes, indicators, milestones } from './impact';
 import { intervention, TOOLS, type Place, type Settings } from './interventions';
@@ -9,7 +10,7 @@ import type { Globe, Layer, Pick, Tool } from '../globe/Globe';
 import type { Detour } from '../globe/detour';
 import { altitude, setSound, strike } from './sound';
 
-export interface Sample { day: number; scheduledEnd?: number; equity: number; gdp: number; cpi: number; arrivals: number; energy: number; box: number; tanker: number; bulk: number; waiting: number; rerouted: number }
+export interface Sample extends MarketValues { day: number; scheduledEnd?: number; equity: number; gdp: number; cpi: number; arrivals: number; energy: number; box: number; tanker: number; bulk: number; waiting: number; rerouted: number }
 export type Indicator = 'equity' | 'box' | 'cpi' | 'arrivals' | 'energy' | 'gdp' | 'rerouted';
 export type Overlay = 'market' | 'log' | 'layers';
 export interface Mark { id: number; label: string; start: number; end: number | null }
@@ -79,7 +80,7 @@ function sample(s: Snapshot): Sample {
   const end = nextExpiry(s.events, s.day);
   return {
     day: s.day, scheduledEnd: Number.isFinite(end) ? end : undefined,
-    equity: s.world.equity, gdp: s.world.gdp, cpi: s.world.cpi, arrivals: s.world.arrivals,
+    ...s.markets, equity: s.world.equity, gdp: s.world.gdp, cpi: s.world.cpi, arrivals: s.world.arrivals,
     energy: s.price[1], box: s.rate[0], tanker: s.rate[1], bulk: s.rate[3],
     waiting: s.waiting, rerouted: s.rerouted,
   };

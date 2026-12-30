@@ -85,7 +85,7 @@ This is an adaptive input-output model in the tradition of Hallegatte's ARIO, wi
 
 The container rate is the modelled price of shipping containers relative to its baseline. Consumer prices measure the cost of the household basket. The world figure weights each area by its baseline value added. A reading of +0.50% means that the basket costs 0.50% more than usual on that day. It gives no annual rate of inflation.
 
-The **simulated stock index** is a separate experiment. Give each area and industry one hypothetical producer. Let `x₀` be its normal output, `x` its current output and `c` its unit cost index, with a normal value of 1. Assume fixed selling prices, a starting margin `m = 0.10` and a constant price-to-earnings multiple. Each unit of additional cost reduces this margin one for one.
+The **simulated world stock index** is a separate experiment. Give each area and industry one hypothetical producer. Let `x₀` be its normal output, `x` its current output and `c` its unit cost index, with a normal value of 1. Assume fixed selling prices, a starting margin `m = 0.10` and a constant price-to-earnings multiple. Each unit of additional cost reduces this margin one for one.
 
 ```text
 index = 100 × Σ [x × max(0, 1 − (c − 1) / m)] / Σ x₀
@@ -93,7 +93,7 @@ index = 100 × Σ [x × max(0, 1 − (c − 1) / m)] / Σ x₀
 
 At unchanged output, a producer whose unit cost rises from 1.00 to 1.01 loses a tenth of its contribution. The floor applies to each producer separately. Freight and tariffs already enter through input prices. Adding them again would count their effects twice.
 
-The [calculation](../src/sim/economy.ts) reads the economy at each snapshot and has no effect on orders, prices or routes. The margin is an illustrative assumption. Atlas uses no market quotes, expectations or trading data. The [tests](../tests/equities.test.ts) cover the normal level, output changes, costs, the loss floor and review of an earlier day.
+The [calculation](../src/sim/economy.ts) reads the economy at each snapshot and has no effect on orders, prices or routes. The margin is an illustrative assumption. There are no live quotes, expectations or trading data. The [S&P 500 and DAX simulations and the four currency pairs](MARKETS.md) use the same economy with historical fund allocations or ECB reference rates. The [tests](../tests/equities.test.ts) cover the normal level, output changes, costs, the loss floor and review of an earlier day.
 
 ## 5. Historical comparisons
 
