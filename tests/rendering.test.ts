@@ -1,12 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Raycaster, Sphere, Vector2, Vector3 } from 'three';
-import { initialScale } from '../src/globe/Globe';
+import { initialScale, reserveArea } from '../src/globe/Globe';
 import { FrameBudget } from '../src/globe/frame-budget';
 import { Hulls } from '../src/globe/hulls';
 import { Tiles } from '../src/globe/tiles';
 import { Vessels } from '../src/globe/vessels';
 import { toXYZ, type World } from '../src/sim/data';
 import type { Voyage } from '../src/sim/ships';
+
+describe('map controls below the market panel', () => {
+  it('lets the blockade action flip to the left on a 980px laptop', () => {
+    const used: Parameters<typeof reserveArea>[0] = [[519, 73, 965, 550]];
+    // The ring fits. Its action to the right would be covered by the chart.
+    expect(reserveArea(used, 416, 190, 620, 266)).toBe(false);
+    expect(reserveArea(used, 284, 190, 488, 266)).toBe(true);
+    expect(reserveArea(used, 300, 225, 385, 247)).toBe(false);
+    expect(used).toHaveLength(2);
+  });
+
+  it('lets map labels use the space beneath a compact quote strip', () => {
+    const used: Parameters<typeof reserveArea>[0] = [[8, 52, 382, 130]];
+    expect(reserveArea(used, 156, 100, 228, 172)).toBe(false);
+    expect(reserveArea(used, 156, 130, 228, 152)).toBe(true);
+  });
+});
 
 describe('initial rendering scale', () => {
   it('budgets the first frames on large Retina displays', () => {

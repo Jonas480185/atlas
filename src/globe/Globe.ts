@@ -27,19 +27,34 @@ export function initialScale(width: number, height: number, device: number, hi: 
   return Math.min(device, hi ? 2 : 1.5, Math.max(0.6, Math.sqrt(budget / (width * height))));
 }
 
+type Bounds = [left: number, top: number, right: number, bottom: number];
+
+/** Only claim a free rectangle. A rejected candidate can still flip to the
+ * other side of its anchor, sharing the same space around the anchor. */
+export function reserveArea(used: Bounds[], l: number, t: number, r: number, b: number) {
+  if (used.some(q => l < q[2] && r > q[0] && t < q[3] && b > q[1])) return false;
+  used.push([l, t, r, b]);
+  return true;
+}
+
 export class Globe {
   private gl: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(32, 1, 0.01, 20); ctl: Controller; planet: Planet; private solids: Solids; marks: Markers; ports: Harbours; private heavens: Heavens; private post: Post; private lanes: Lanes; private arcs: Arcs; private policy: Arcs; private route: Arcs; ships: Vessels;
   private res = new Vector2(); private camPos = new Vector3(); private last = performance.now(); private raf = 0; private labels: Label[] = []; private countries: Country[] = []; private dirty = true; private lastCam = new Vector3(); private labelClock = 0;
   day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private budget = new FrameBudget(); fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
   readonly overlays = new Set<() => void>();
-  readonly dialBounds: [number, number, number, number][] = [];
-  private marketBounds: [number, number, number, number] | null = null;
+  private readonly overlayBounds: Bounds[] = [];
+  private marketBounds: Bounds | null = null;
   /** A small screen can have a floating quote strip instead of a side
    * rail. Reserve exactly that area without shrinking the whole globe. */
   setMarketBounds(rect: DOMRect | null) {
     this.marketBounds = rect?.width && rect.height
       ? [rect.left - 7, rect.top - 4, rect.right + 7, rect.bottom + 4] : null;
     this.dirty = true;
+  }
+  /** Place the market panel first, then the intervention dials and finally
+   * the map labels. All three share the same screen-space exclusions. */
+  reserveDial(l: number, t: number, r: number, b: number) {
+    return l >= this.desiredInset.l + 4 && reserveArea(this.overlayBounds, l, t, r, b);
   }
   private courses: Courses;
   labelsOn = true; private replayDay: number | null = null; private routeOf: unknown = null; private armed = false; private leaning = 0;
@@ -264,8 +279,7 @@ export class Globe {
   }
   private landLabels() { for (const [, n, lon, lat, rank] of this.countries) if (rank <= 5) this.add(n, lon, lat, 'land', 30 - rank * 2, rank <= 2 ? 3.6 : rank <= 3 ? 2.1 : 1.6); this.dirty = true; }
   private placeLabels() {
-    const { x: w, y: h } = this.res, v = new Vector3(), dist = this.ctl.cur.dist, used = this.dialBounds.slice(), { l, r, t, b } = this.inset;
-    if (this.marketBounds) used.push(this.marketBounds);
+    const { x: w, y: h } = this.res, v = new Vector3(), dist = this.ctl.cur.dist, used = this.overlayBounds.slice(), { l, r, t, b } = this.inset;
     if (this.dirty) this.labels.sort((a, c) => Number(c.hot) - Number(a.hot) || c.prio - a.prio);
     for (const L of this.labels) {
       const focus = this.courses.mesh.visible;
@@ -280,12 +294,10 @@ export class Globe {
           for (let side = 0; side < (L.kind === 'land' ? 1 : 2); side++) {
             const start = x - (L.kind === 'land' ? L.w / 2 : side * L.w);
             const end = start + L.w;
-            if (start <= l + 4 || end >= w - r || used.some(q =>
-              start < q[2] && end > q[0] && y - 11 < q[3] && y + 11 > q[1])) continue;
+            if (start <= l + 4 || end >= w - r || !reserveArea(used, start, y - 11, end, y + 11)) continue;
             on = true;
             L.el.classList.toggle('flip', side === 1);
             L.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
-            used.push([start, y - 11, end, y + 11]);
             break;
           }
         }
@@ -334,10 +346,11 @@ export class Globe {
     if (this.courses.mesh.visible) this.courses.update(dt, this.ctl.calm);
     const m = S.mat.uniforms; m.uAlt.value = alt; m.uPx.value = px; m.uModel.value = S.model; m.uLen.value = S.len; this.lanes.mat.uniforms.uDim.value += ((ride ? 0.25 : this.courses.mesh.visible ? 0.13 : this.selArcs() ? 0.45 : 1) - this.lanes.mat.uniforms.uDim.value) * Math.min(1, dt * 4);
     this.info = this.post.render(this.scene, this.cam, now / 1000); this.labelClock += dt;
-    const previousDials = this.dialBounds.length;
-    this.dialBounds.length = 0;
+    const previousCount = this.overlayBounds.length;
+    this.overlayBounds.length = 0;
+    if (this.marketBounds) this.overlayBounds.push(this.marketBounds);
     for (const draw of this.overlays) draw();
-    if (previousDials !== this.dialBounds.length) this.dirty = true;
+    if (previousCount !== this.overlayBounds.length) this.dirty = true;
     if (this.dirty || (this.lastCam.distanceToSquared(this.camPos) > 1e-9 && this.labelClock > 0)) { this.placeLabels(); this.lastCam.copy(this.camPos); this.dirty = false; this.labelClock = 0; }
   }
   sun = 0.5; private sunTo = new Vector3(); private info = { calls: 0, tris: 0 };

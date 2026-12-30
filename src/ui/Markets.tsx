@@ -31,12 +31,16 @@ export function Markets({ items }: { items: Bulletin[] }) {
     const globe = getGlobe(), node = panel.current;
     if (!globe || !node || obscured) return;
     const measure = () => globe.setMarketBounds(node.getBoundingClientRect());
+    // The entrance animation moves the panel without changing its size.
+    const settled = (event: AnimationEvent) => { if (event.target === node) measure(); };
     const observer = new ResizeObserver(measure);
     observer.observe(node);
+    node.addEventListener('animationend', settled);
     addEventListener('resize', measure);
     measure();
     return () => {
       observer.disconnect();
+      node.removeEventListener('animationend', settled);
       removeEventListener('resize', measure);
       globe.setMarketBounds(null);
     };

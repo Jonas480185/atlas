@@ -43,11 +43,11 @@ export function Dials() {
           continue;
         }
         // On a short screen put the Suez dial west of the African coast.
-        const side = short && p.x >= 140 && p.y >= 82 && p.y < innerHeight - 176 && el.dataset.reopen === 'true';
+        const x = Math.max(74, p.x - innerHeight * .52);
+        const side = short && p.x >= 140 && p.y >= 82 && p.y < innerHeight - 176 && el.dataset.reopen === 'true'
+          && g.reserveDial(x - 70, p.y - 36, x + 70, p.y + 105);
         el.classList.toggle('side', side);
         if (side) {
-          const x = Math.max(74, p.x - innerHeight * .52);
-          g.dialBounds.push([x - 70, p.y - 36, x + 70, p.y + 105]);
           el.classList.add('on');
           el.classList.remove('left', 'below');
           el.style.transform = `translate(${x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
@@ -63,9 +63,7 @@ export function Dials() {
           const west = !!s.suez && offset > 0;
           for (const flip of [west, !west]) {
             const l = p.x - (flip ? width : 36), r = p.x + (flip ? 36 : width);
-            if (l < left || r > right || g.dialBounds.some(q =>
-              l < q[2] && r > q[0] && y - 38 < q[3] && y + 38 > q[1])) continue;
-            g.dialBounds.push([l, y - 36, r, y + 36]);
+            if (l < left || r > right || !g.reserveDial(l, y - 38, r, y + 38)) continue;
             el.style.transform = `translate(${p.x.toFixed(1)}px,${y.toFixed(1)}px)`;
             el.style.setProperty('--stem', `${-offset}px`);
             el.classList.toggle('below', offset > 0);
