@@ -54,7 +54,8 @@ export function SuezCallout() {
   const root = useRef<HTMLDivElement>(null), link = useRef<SVGPathElement>(null), target = useRef<SVGGElement>(null);
   const vessel = suez?.detour?.track.v;
   const panel = useAtlas(s => s.overlay);
-  const invite = !panel && !suez && !intro && !tray && !tool && !drawer && !riding && !bare && !caption && !model && !marks.length && review == null && fleet < 0;
+  const suezSelected = useAtlas(s => s.observed === 'Suez Canal' || s.marketSource === 'scenario');
+  const invite = suezSelected && !panel && !suez && !intro && !tray && !tool && !drawer && !riding && !bare && !caption && !model && !marks.length && review == null && fleet < 0;
   const gate = world!.net.passages.findIndex(p => p.id === 'suez');
   useEffect(() => {
     const g = getGlobe(), el = root.current, line = link.current, pin = target.current;
@@ -99,7 +100,7 @@ export function SuezCallout() {
       </svg>
       {invite ? <button className="callout launch" onClick={closeSuez}>
         <ActionIcon kind="passage" />
-        <span>Close Suez</span><em>90 days</em><Icon name="arrow" />
+        <span>Model Suez closure</span><em>90 days</em><Icon name="arrow" />
       </button> : <div className="callout course">
         <button className="dismiss" onClick={endStory} aria-label="Hide route comparison"><Icon name="close" /></button>
         {vessel && suez?.detour ? <>

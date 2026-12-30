@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Traffic } from './Traffic';
+import { ordered, ratio } from './terminal';
 import { fmt } from './charts';
-import { deviation, economyKeys, isPair, isStock, measures, movement, nearest, nextMove, pairs, stockKeys, type Bulletin, type Move } from './impact';
+import { deviation, isPair, isStock, measures, movement, nearest, nextMove, type Bulletin, type Move } from './impact';
 import { Chart, inspectMarket } from './MarketChart';
 import { groupOf, marketTitle, trace } from './market-analysis';
 import { Icon } from './Symbols';
-import { getGlobe, openWorld, useAtlas, visibleHistory, type Indicator, type Sample } from './store';
+import { getGlobe, openWorld, showOverlay, useAtlas, visibleHistory, type Indicator, type Sample } from './store';
 
 export { inspectMarket, reviewDay } from './MarketChart';
 
@@ -15,7 +17,7 @@ function Spark({ data, metric }: { data: Sample[]; metric: Indicator }) {
   const end = data[data.length - 1];
   return <svg className="spark" viewBox="-1 0 64 22" aria-hidden="true">
     <path d={`M0 ${base}H60`} strokeDasharray="2 3" opacity=".35" />
-    <path d={line} /><circle cx={x(end)} cy={y(end[metric])} r="1.9" fill="currentColor" />
+    {Math.floor(end.day) !== Math.floor(data[0].day) && <path d={line} />}<circle cx={x(end)} cy={y(end[metric])} r="1.9" fill="currentColor" />
   </svg>;
 }
 
@@ -24,6 +26,9 @@ export function Markets({ items }: { items: Bulletin[] }) {
   const chosen = useAtlas(s => s.indicator), expanded = useAtlas(s => s.overlay === 'market');
   const data = useMemo(() => visibleHistory({ history, review, snap }), [history, review, snap]);
   const panel = useRef<HTMLElement>(null);
+  const source = useAtlas(s => s.marketSource);
+  const untouched = useAtlas(s => !s.marks.length);
+  const [hover, setHover] = useState<number | null>(null);
   const position = useAtlas(s => s.suez?.shot);
   const travelling = useAtlas(s => !!s.riding || !!s.suez);
   const obscured = useAtlas(s => s.drawer || s.tray || s.overlay === 'log' || s.bare || !!s.caption);
@@ -46,6 +51,7 @@ export function Markets({ items }: { items: Bulletin[] }) {
     };
   }, [expanded, position, obscured, travelling, review != null]);
   const [small, setSmall] = useState(() => matchMedia(compactWatch).matches);
+  const traffic = (!travelling || expanded) && (source === 'traffic' || source === 'auto' && untouched);
   const group = groupOf(chosen);
   const remembered = useRef<Record<string, Indicator>>({ Stocks: 'us500', FX: 'eurUsd', Economy: 'cpi' });
   const primary = useRef<Indicator>('us500');
@@ -58,8 +64,13 @@ export function Markets({ items }: { items: Bulletin[] }) {
   useEffect(() => {
     remembered.current[group] = chosen;
     if (group !== 'Economy') primary.current = chosen;
+    setHover(null);
+    const list = panel.current?.querySelector('.quote-table .quotes');
+    const chart = panel.current?.querySelector('.chart-detail');
+    if (chart) chart.scrollTop = 0;
+    if (list) list.scrollTop = 0;
     if (panel.current) panel.current.scrollTop = 0;
-  }, [chosen, expanded, group]);
+  }, [chosen, expanded, group, traffic]);
 
   // While comparing past quotes, keep the whole watchlist on the pinned day.
   const pinned = useAtlas(s => s.marketDay);
@@ -68,45 +79,63 @@ export function Markets({ items }: { items: Bulletin[] }) {
   useEffect(() => {
     if (compact && pinned != null) useAtlas.setState({ marketDay: null });
   }, [compact, pinned]);
-  const index = selected == null || !data.length ? data.length - 1 : nearest(data, selected);
+  const reference = selected ?? (!traffic && !compact ? hover : null);
+  const index = reference == null || !data.length ? data.length - 1 : nearest(data, reference);
   const short = useMemo(() => data.slice(Math.max(0, index - 89), index + 1), [data, index]);
   const latest = data[index];
   const signal = (key: Indicator) => review == null && selected == null ? items.find(n => n.metric === key)?.day : undefined;
   if (!latest) return null;
   const focus = group === 'Economy' ? primary.current : chosen;
-  const rows: Indicator[] = compact || (travelling && !expanded) ? [focus, 'cpi', 'box', 'arrivals']
-    : group === 'Economy' ? [...economyKeys, focus]
-    : [...(group === 'Stocks' ? stockKeys : pairs), 'cpi', 'box'];
-
+  const mini = compact || (travelling && !expanded);
+  const rows: Indicator[] = mini ? [focus, 'cpi', 'box', 'arrivals']
+    : [...ordered.filter(k => groupOf(k) === group), ...ordered.filter(k => groupOf(k) !== group)];
+  const prev = data[nearest(data, Math.floor(latest.day) - 1)];
+  const yesterday = Math.abs(prev.day - Math.floor(latest.day) + 1) < 1e-6 ? prev : null;
+  const close = () => {
+    showOverlay(null);
+    requestAnimationFrame(() => panel.current?.querySelector<HTMLButtonElement>('.chart-name button,.desk-expand,.ticker')?.focus({ preventScroll: true }));
+  };
   function choose(key: Indicator, keyboard: boolean) {
     if (expanded || small) inspectMarket(key, selected);
-    else useAtlas.setState({ indicator: key });
-    if (keyboard) requestAnimationFrame(() => panel.current?.querySelector<HTMLButtonElement>('.chart-name button')?.focus({ preventScroll: true }));
+    else useAtlas.setState({ indicator: key, marketSource: 'scenario' });
+    if (keyboard) requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('.market-chart')?.focus({ preventScroll: true }));
   }
 
-  return <section ref={panel} className={`markets${expanded ? ' expanded' : ''}`} aria-label="World markets">
+  return <section ref={panel} className={`markets${expanded ? ' expanded' : ''}${mini ? ' mini' : ' terminal'}${traffic ? ' archive' : ''}`} aria-label="World markets">
     <button className="world-link" onClick={openWorld} aria-label="World figures"><Icon name="world" />World figures<Icon name="arrow" /></button>
     {!compact && <>
       <div className="market-switch" role="group" aria-label="Market view">
+        <button className="historical" aria-pressed={traffic} onClick={() => useAtlas.setState({ marketSource: 'traffic', marketDay: null })} title="Historical vessel traffic from IMF PortWatch">History</button>
         {(['Stocks', 'FX', 'Economy'] as const).map(name =>
-          <button key={name} onClick={() => choose(remembered.current[name], false)} aria-pressed={group === name}
+          <button key={name} onClick={e => choose(remembered.current[name], e.detail === 0)} aria-pressed={!traffic && group === name}
             title={name === 'FX' ? 'Currencies' : name}>{name}</button>)}
       </div>
-      <Chart metric={chosen} data={data} expanded={expanded} signal={signal(chosen)} />
+      {traffic ? <Traffic expanded={expanded} close={close} /> :
+        <Chart metric={chosen} data={data} expanded={expanded} signal={signal(chosen)} hover={hover} setHover={setHover} close={close} />}
     </>}
-    <div className="quotes">
+    {(!traffic || compact) && <div className="quote-table">
+      {!mini && <div className="list-head">
+        <b>Model · D{Math.floor(latest.day)}</b><span title="Up to 90 readings ending on the displayed day">Trend</span><span>Value</span><span title="Change since the previous daily reading">1D</span><span>From start</span>
+      </div>}
+      <div className="quotes">
       {rows.map(key => {
         const m = measures[key], v = latest[key], tone = deviation(key, v);
         const day = signal(key), isMarket = isPair(key) || isStock(key);
+        const delta = yesterday ? ratio(v, yesterday[key]) : null;
         return <button key={key} className={`ticker ${tone}${isMarket ? ' instrument' : ''}`} data-metric={key} aria-pressed={key === chosen}
           aria-label={`${m.name} ${m.format(v)}. Inspect history`}
           onClick={e => choose(key, e.detail === 0)}>
           {day != null && <i key={day} className="quote-pulse" aria-hidden="true" />}
-          <span>{isMarket && group === 'Economy' ? m.short : marketTitle(key)}</span><em>{m.short}{compact && isMarket && <Icon name="down" />}</em><Spark metric={key} data={short} />
-          <b>{m.format(v)}{isMarket && (!compact || tone !== 'flat') && <small>{fmt.pct(v, 2)}</small>}</b>
+          <span>{mini && isMarket && group === 'Economy' ? m.short : marketTitle(key)}</span><em>{m.short}{compact && isMarket && <Icon name="down" />}</em><Spark metric={key} data={short} />
+          <b>{m.format(v)}{isMarket && mini && (!compact || tone !== 'flat') && <small>{fmt.pct(v, 2)}</small>}</b>
+          {!mini && <>
+            <small className={`daily ${delta == null ? 'flat' : deviation(key, delta)}`}>{delta == null || key === 'rerouted' ? '—' : fmt.pct(delta, 2)}</small>
+            <small>{key === 'rerouted' ? '—' : fmt.pct(v, 2)}</small>
+          </>}
         </button>;
       })}
-    </div>
+      </div>
+    </div>}
   </section>;
 }
 

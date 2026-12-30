@@ -31,10 +31,12 @@ export function Dials() {
       if (!nodes?.length) return;
       const s = useAtlas.getState();
       const short = shortView(), phone = innerWidth < 860 && !short, wide = innerWidth >= 980 && !short;
-      const left = phone || s.suez && short ? 6 : short ? 135 : 170;
-      const right = innerWidth - (phone ? 6 : s.drawer || s.overlay === 'log' ? 390
-        : short ? 225 : wide || s.suez ? Math.max(250, Math.min(360, innerWidth * .217)) : 8);
-      const top = short ? 44 : phone ? 152 : wide ? 70 : 104;
+      const rails = wide && !s.suez;
+      const left = phone || s.suez && short ? 6 : short ? 135 : rails ? Math.max(196, Math.min(260, innerWidth * .163)) + 14 : 170;
+      const right = innerWidth - (phone ? 6 : s.drawer || s.overlay === 'log' ? 390 : short ? 225
+        : rails ? Math.max(330, Math.min(508, innerWidth * .295))
+        : s.suez ? Math.max(250, Math.min(360, innerWidth * .217)) : 8);
+      const top = short ? 44 : phone ? 152 : wide ? 96 : 104;
       const bottom = innerHeight - (short ? 64 : phone ? s.suez ? 228 : 171 : 102);
       for (let i = nodes.length - 1; i >= 0; i--) {
         const el = nodes[i] as HTMLElement, p = g.screen(+el.dataset.lon!, +el.dataset.lat!);

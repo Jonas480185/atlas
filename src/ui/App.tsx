@@ -7,7 +7,7 @@ import { Inspector } from './Inspector';
 import { Model } from './Model';
 import { Hover, MapKey } from './MapKey';
 import { Markets, MarketMove } from './Markets';
-import { arm, bare, boot, endStory, getGlobe, live, select, setPlaying, showOverlay, useAtlas } from './store';
+import { arm, bare, boot, openTraffic, endStory, getGlobe, live, select, setPlaying, showOverlay, useAtlas } from './store';
 import { TOOLS } from './interventions';
 import { Timeline } from './Timeline';
 import { Tools, ViewMenu, toggleScenarios } from './Tools';
@@ -15,6 +15,8 @@ import { WorldPanel } from './WorldPanel';
 import { Compass, Icon } from './Symbols';
 import { stepOff } from './suez';
 import { SuezCallout } from './SuezCallout';
+import { Tape, Exposure, Legend } from './Workspace';
+import { inspectMarket } from './MarketChart';
 import { shortView } from './layout';
 
 function keys(e: KeyboardEvent) {
@@ -30,11 +32,16 @@ function keys(e: KeyboardEvent) {
     else if (s.riding) stepOff();
     else if (s.review != null) live();
     else { select(null); useAtlas.setState({ drawer: false }); }
-  } else if (key === ' ' && t.tagName !== 'BUTTON') {
+  } else if (key === ' ' && !t.closest('button, summary, a, [role=slider]')) {
     e.preventDefault(); setPlaying(!s.playing);
   } else if (key === 'h' && !s.caption) bare(!s.bare);
   else if (!s.bare && !s.caption && s.status === 'ready') {
     if (key === '/') { e.preventDefault(); document.querySelector<HTMLInputElement>('.cmd input')?.focus(); }
+    else if (key === 'm') {
+      if (s.overlay === 'market') showOverlay(null);
+      else if (s.marketSource === 'traffic' || (s.marketSource === 'auto' && !s.marks.length)) openTraffic();
+      else inspectMarket(s.indicator, s.marketDay);
+    }
     else if (key === '6') toggleScenarios();
     else if (key === 'l') showOverlay(s.overlay === 'log' ? null : 'log');
     else if (/^[1-5]$/.test(key)) {
@@ -57,15 +64,20 @@ function Instruments() {
       <h1><Compass />Atlas</h1>
       <CommandBar />
       <Status />
+      <span className="origin-tag">Trade model <b>2023 baseline</b></span>
       <div className="links">
         <button className="open-log text" aria-label="Event log" aria-keyshortcuts="L" aria-expanded={log}
           onClick={() => showOverlay(log ? null : 'log')}><Icon name="log" /><span>Log</span></button>
+        <button className="text traffic-shortcut" aria-label="Historical traffic" onClick={openTraffic}><Icon name="chart"/></button>
         <MapKey /><ViewMenu />
         <button className="text about" aria-label="How it works" onClick={() => { showOverlay(null); useAtlas.setState({ model: true }); }}>
-          <Icon name="about" /><span>How it works</span>
+          <Icon name="about" /><span>Data &amp; methods</span>
         </button>
       </div>
     </header>
+    <Tape />
+    <Exposure />
+    <Legend />
     <Tools />
     <SuezCallout />
     <div className="inspection">
@@ -105,18 +117,25 @@ export function App() {
         getGlobe()?.setInset(0, 0, 100, bottom);
       } else {
         const wide = innerWidth >= 980 && innerHeight > 640;
-        const edge = Math.min(46, Math.max(16, innerWidth * .022));
+        const edge = wide ? 14 : Math.min(46, Math.max(16, innerWidth * .022));
         const actions = document.querySelector<HTMLElement>('.tools');
-        const watch = Math.min(314, Math.max(238, innerWidth * .193));
+        const watch = wide && !comparing && !riding
+          ? Math.min(508, Math.max(330, innerWidth * .295)) : Math.min(314, Math.max(238, innerWidth * .193));
+        const desk = wide && overlay === 'market' && innerWidth >= 1220;
+        if (desk && !riding && !comparing) {
+          const columns = document.querySelector<HTMLElement>('.markets.expanded');
+          getGlobe()?.setInset(0, columns?.offsetWidth ?? watch, 94, 96);
+          return;
+        }
         const left = riding ? 0 : (tool ? 245 : actions?.offsetWidth ?? 168) + edge;
         const right = panel ? 372 + edge : comparing || wide ? watch + edge + 6 : 0;
-        getGlobe()?.setInset(left, right, wide ? 66 : 102, 96);
+        getGlobe()?.setInset(left, right, wide ? 94 : 102, 96);
       }
     };
     fit();
     addEventListener('resize', fit);
     return () => removeEventListener('resize', fit);
-  }, [ready, drawer, caption, comparing, atPort, riding, tool, hidden, intro]);
+  }, [ready, drawer, caption, comparing, atPort, riding, tool, hidden, intro, overlay]);
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       const el = e.target as Element;
@@ -141,7 +160,7 @@ export function App() {
       <Dials />
       <div className="chrome" inert={dim}><Instruments /></div>
       {!dim && <Hover />}<Caption />
-      {intro && <div className="title"><h1>Atlas</h1><p>35,000 trade flows in motion. Close a strait and watch the ships change course.</p></div>}
+      {intro && <div className="title"><h1>Atlas</h1><p>Global trade and supply chains · 2023 baseline</p></div>}
       {hidden && <button className="back solid" onClick={() => bare(false)}>Show controls</button>}
       <div className={`toast ${toast ? 'on' : ''}`} role="status">{toast}</div>
     </>}

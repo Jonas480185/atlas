@@ -6,7 +6,7 @@ import { formatGap, importGap } from './imports';
 import './imports.css';
 import { portClosure, portTitle } from './interventions';
 import { closePassage } from './scenarios';
-import { addEvents, getGlobe, leave, ride, select, setPlaying, useAtlas } from './store';
+import { addEvents, getGlobe, leave, observePassage, openTraffic, ride, select, setPlaying, useAtlas } from './store';
 
 const Head = ({ t, sub }: { t: string; sub: string }) => <div className="ihead"><button className="text" onClick={() => { select(null); useAtlas.setState({ drawer: true }); }}>World figures</button><h2>{t}</h2><p>{sub}</p></div>;
 const usd = (b: number) => (b >= 1000 ? `$${(b / 1000).toFixed(1)}tn` : b >= 10 ? `$${Math.round(b)}bn` : `$${b.toFixed(1)}bn`);
@@ -48,6 +48,7 @@ function PassageView({ i }: { i: number }) {
       <Line x={obs.x.map((_, k) => k)} y={obs.y} min={0} h={84} area format={(v) => `${fmt.n(v)} a day`} xLabel={(k) => ym(obs.x[Math.round(k)])} label={`Observed daily transits at ${p.pw}`} />
       <div className="axis"><span>{ym(obs.x[0])}</span><span>{ym(obs.x[obs.x.length - 1])}</span></div>
       <p className="hint">IMF PortWatch · Monthly average of daily ship transits across all vessel sizes.</p>
+      <button className="link passage-link" onClick={() => { observePassage(p.pw); openTraffic(); }}>Compare passage history</button>
     </section>}
   </>);
 }

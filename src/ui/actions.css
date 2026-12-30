@@ -1,24 +1,15 @@
-/* Each key has a steel face, a recessed lever and a number engraved on the rim.
-   Leave a clear edge towards the globe for dragging the lever off its seat. */
+/* Intervention controls support click, keyboard and drag placement. */
 .tools,.targeting {
   position: absolute; z-index: 4; left: var(--edge);
   top: calc((100% + var(--head) - var(--dock)) / 2 - 20px);
   translate: 0 -50%; width: var(--actions);
 }
 .tools button {
-  --rim: linear-gradient(130deg,#8bafc6ba,#4d667a55 58%,#526a795e);
-  --face: linear-gradient(108deg, #1d3445 1%, #101f2cef 46%, #0c1823c7 98%);
-  --shape: polygon(8px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 8px);
   position: relative; display: flex; align-items: center; gap: clamp(8px, .75vw, 14px); width: 100%;
   height: clamp(56px, 8.3vh, 85px); padding: 3px 9px 3px 6px; isolation: isolate;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   transition: color .16s, transform .2s var(--ease);
 }
-.tools button::before,.tools button::after {
-  content: ''; position: absolute; clip-path: var(--shape); pointer-events: none;
-}
-.tools button::before { inset: 3px 0; z-index: -2; background: var(--rim); }
-.tools button::after { inset: 4px 1px; z-index: -1; background: var(--face); box-shadow: inset 0 1px #ffffff08, inset 0 -2px #080f1ab0; }
 .tools button:not(.more) { cursor: grab; }
 .tools button[aria-pressed=true] { cursor: grabbing; }
 .tools button span { display: grid; gap: 2px; min-width: 0; }
@@ -33,8 +24,6 @@
   box-shadow: inset 0 1px 2px #01070abf, 0 1px #819aaf4a; border-radius: 3px;
 }
 .tools .more {
-  --rim: linear-gradient(120deg, #fadd94bd, #90643477 52%, #ffdb8594);
-  --face: linear-gradient(109deg, #413321, #241f19ed 67%, #181611ed);
   height: clamp(54px, 6.85vh, 72px); margin-top: clamp(7px, 1.4vh, 18px); color: var(--gold);
 }
 .tools .more .symbol { width: 16px; margin-left: auto; transition: transform .24s var(--ease); }
@@ -45,8 +34,6 @@
 }
 .tools .more[aria-expanded=true] .symbol { transform: rotate(180deg); }
 .tools button:is(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true]) {
-  --rim: linear-gradient(102deg,#ffdf94,#cb9054 55%,#a67f53);
-  --face: linear-gradient(108deg,#523c21 4%,#302719ed 54%,#181910f2 100%);
   color: var(--bright);
 }
 .tools button:is(:hover,:focus-visible,[aria-pressed=true]) :is(em,kbd) { color: #ffda92; }
@@ -82,17 +69,10 @@
   }
 }
 .action-art {
-  color: #d3e2e9; width: clamp(35px, 3.15vw, 47px); flex-shrink: 0; display: block;
+  width: clamp(35px, 3.15vw, 47px); flex-shrink: 0; display: block;
   filter: drop-shadow(0 2px 2px #010407ae); transition: transform .24s var(--ease);
 }
-.action-art .moving { transform-box: fill-box; transform-origin: center; transition: transform .36s var(--ease); }
 button:is(:hover,:focus-visible) .action-art { transform: scale(1.09); }
-button:is(:hover,:focus-visible) .art-passage .moving { transform: scaleX(.78); }
-button:is(:hover,:focus-visible) .art-port .moving { transform: translateY(-4px); }
-button:is(:hover,:focus-visible) .art-scenarios .moving { transform: translateY(-3px) rotate(10deg); }
-button:is(:hover,:focus-visible) .art-blockade .moving { transform: translateX(2px) rotate(-5deg); }
-button:is(:hover,:focus-visible) .art-lockdown .moving { transform: translateY(-3px); }
-button:is(:hover,:focus-visible) .art-tariff .moving { transform: rotate(-24deg); }
 .tools button[aria-pressed=true] .action-art { opacity: .46; transform: scale(.86); }
 
 .targeting,.tray {
@@ -231,11 +211,9 @@ button:is(:hover,:focus-visible) .art-tariff .moving { transform: rotate(-24deg)
   .placement small { font-size: 12px; }
   .tool-title .tool-piece { width: 28px; box-shadow: none; background: transparent; }
   .tools .tool-piece sup { right: -4px; top: -1px; min-width: 14px; font-size: 10px; line-height: 14px; }
-  .tools button,.tools .more { --shape: none; }
   .tools button::before,.tools button::after { display: none; }
   .tools button:not(:last-child) { box-shadow: inset -1px 0 #91c2dc2b; }
   .tools .more { background: linear-gradient(150deg,#493520b3,#251a10b3); }
-  .tools button:is(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true]) { background: var(--face); }
   .tools button:focus-visible { outline-offset: -2px; }
   .targeting p { line-height: 1.28; }
   .tools .more .tool-piece,.tools button:is(:hover,:focus-visible,[aria-pressed=true]) .tool-piece { box-shadow: none; background: transparent; }

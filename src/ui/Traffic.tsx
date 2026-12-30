@@ -1,0 +1,146 @@
+import { memo, useMemo, useState, type PointerEvent } from 'react';
+import { fmt } from './charts';
+import { monthLabel, monthly, ratio } from './terminal';
+import { getGlobe, observePassage, showOverlay, useAtlas } from './store';
+import { Icon } from './Symbols';
+
+function change(v: number | null) {
+  return <span className={v == null || v === 1 ? 'flat' : v > 1 ? 'relief' : 'adverse'}>{v == null ? '—' : fmt.pct(v)}</span>;
+}
+
+export const Traffic = memo(function Traffic({ expanded, close }: { expanded: boolean; close: () => void }) {
+  const w = useAtlas(s => s.world)!;
+  const { dates, locations } = useMemo(() => monthly(w.portwatch), [w]);
+  const name = useAtlas(s => s.observed), other = useAtlas(s => s.comparison);
+  const canLocate = useAtlas(s => !s.riding && !s.suez);
+  const [length, setLength] = useState(0);
+  const [pin, setPin] = useState<number | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const first = length ? Math.max(dates.length - length, 0) : 0, last = dates.length - 1;
+  const i = pin ?? hover ?? last;
+  const label = monthLabel(dates[i]);
+  const gate = w.net.passages.find(p => p.pw === name && p.id !== 'horn' && p.id !== 'danish');
+  const lookup = (s: string) => locations.find(row => row.name === s)?.values;
+  const data = lookup(name)!, peer = lookup(other);
+  const selected = data[i], annual = ratio(selected, data[i - 12]);
+  const max = Math.max(1, ...data.slice(first), ...(peer?.slice(first) ?? []));
+  const step = max > 160 ? 10 : max > 50 ? 5 : 1;
+  const top = 4 * step * Math.ceil(max / (step * 4));
+  const X = (idx: number) => 100 * (idx - first) / (last - first);
+  const Y = (v: number) => 100 - 100 * v / top;
+  const line = (values: number[]) => values.slice(first).map((v, j) => `${j ? 'L' : 'M'}${X(j + first).toFixed(2)} ${Y(v).toFixed(2)}`).join('');
+  const position = (e: PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return Math.max(first, Math.min(last, first + Math.round((last - first) * (e.clientX - rect.left) / rect.width)));
+  };
+  const sorted = useMemo(() => pin == null ? locations
+    : [...locations].sort((a, b) => b.values[pin] - a.values[pin]), [locations, pin]);
+  const options = locations.map(row => <option key={row.name}>{row.name}</option>);
+  return <>
+    <div className="traffic-chart">
+      <div className="archive-heading">
+        <label><b>{name}</b><Icon name="down" />
+          <select aria-label="Observed passage" value={name} onChange={e => observePassage(e.target.value)}>{options}</select>
+        </label>
+        <button className="desk-expand" aria-label={expanded ? 'Collapse traffic' : 'Expand traffic'} onClick={expanded ? close : () => {
+          showOverlay('market'); useAtlas.setState({ marketSource: 'traffic' });
+        }}><Icon name={expanded ? 'close' : 'external'} /></button>
+      </div>
+      <div className="transit-reading"><strong>{selected.toFixed(1)}</strong> <span>transits/day</span>{change(annual)}<small>YoY</small></div>
+      <div className="periods">
+        <b>{pin == null ? label : `Pinned · ${label}`}</b>
+        {[12, 36, 0].map(n => <button key={n} aria-pressed={length === n} onClick={() => {
+          setLength(n); setPin(null); setHover(null);
+        }}>{n ? n / 12 + 'Y' : 'All'}</button>)}
+      </div>
+      <figure aria-label={`Monthly average daily transits at ${name}${peer ? ' and ' + other : ''}`}>
+        <div className="traffic-plot" role="slider" aria-label="Monthly vessel transits" tabIndex={0} aria-valuemin={first}
+          aria-valuemax={last} aria-valuenow={i} aria-valuetext={`${label}, ${name} ${selected} a day${peer ? ', ' + other + ' ' + peer[i] : ''}`}
+          onPointerDown={e => { if (!e.isPrimary || e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); setPin(position(e)); setHover(null); }}
+          onPointerMove={e => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) setPin(position(e));
+            else if (e.pointerType === 'mouse') setHover(position(e));
+          }} onPointerLeave={() => setHover(null)}
+          onKeyDown={e => {
+            if (e.key === 'Escape' && pin != null) { e.stopPropagation(); setPin(null); setHover(null); return; }
+            const by = e.shiftKey ? 12 : 1;
+            const key = e.key;
+            const j = key === 'Home' ? first : key === 'End' ? last : key === 'ArrowLeft' || key === 'ArrowDown' ? i - by
+              : key === 'ArrowRight' || key === 'ArrowUp' ? i + by : null;
+            if (j != null) { e.preventDefault(); setHover(null); setPin(Math.max(first, Math.min(last, j))); }
+          }}>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <defs><linearGradient id="transit-wash" x1="0" x2="0" y1="0" y2="1">
+              <stop stopColor="currentColor" stopOpacity=".32"/><stop offset="1" stopColor="currentColor" stopOpacity=".015"/>
+            </linearGradient></defs>
+            <path className="guides" d="M0 0H100M0 25H100M0 50H100M0 75H100M0 100H100M25 0V100M50 0V100M75 0V100" />
+            <path fill="url(#transit-wash)" d={line(data) + 'V100H0Z'} />
+            {peer && <path className="peer" d={line(peer)} />}
+            <path className="curve" d={line(data)} />
+            <path className="probe" d={`M${X(i)} 0V100M0 ${Y(selected)}H100`} />
+          </svg>
+          <i className="cursor" style={{ left: X(i) + '%', top: Y(selected) + '%' }} />
+          {peer && <i className="cursor peer" style={{ left: X(i) + '%', top: Y(peer[i]) + '%' }} />}
+          <div className="plot-scale" aria-hidden="true">{[4,3,2,1,0].map(n => <span key={n}>{top * n / 4}</span>)}</div>
+        </div>
+        <figcaption className="archive-axis"><span>{monthLabel(dates[first])}</span>
+          {pin == null ? <span>{monthLabel(dates[Math.round((first + last) / 2)])}</span> : <button onClick={() => {setPin(null); setHover(null);}}>Latest</button>}
+          <span>{monthLabel(dates[last])}</span>
+        </figcaption>
+      </figure>
+      <div className="archive-key">
+        <span><i />{name}</span>
+        <label><i />{other || 'Compare'} {peer && <b>{peer[i].toFixed(1)}</b>}<Icon name="down" />
+          <select aria-label="Compare passage" value={other} onChange={e => useAtlas.setState({ comparison: e.target.value })}>
+            <option value="">No comparison</option>{options.filter(o => o.key !== name)}
+          </select>
+        </label>
+      </div>
+      <div className="archive-source">
+        <a href="https://portwatch.imf.org/" target="_blank" rel="noreferrer">IMF PortWatch <Icon name="external" /></a>
+        <span>Monthly mean</span>
+        {gate && canLocate && <button onClick={() => {
+          const g = getGlobe();
+          if (!g) return;
+          close();
+          g.ctl.drift = false;
+          g.ctl.fly({ lon: gate.lon, lat: gate.lat, dist: 1.65 }, 1.6);
+        }}><Icon name="cross"/>Locate</button>}
+      </div>
+      {expanded && <>
+        <div className="observed-range" aria-label="Monthly extremes in the selected window">
+          {(['Low', 'High'] as const).map(label => {
+            const value = (label === 'Low' ? Math.min : Math.max)(...data.slice(first));
+            const j = data.indexOf(value, first);
+            return <button key={label} aria-pressed={pin === j} onClick={() => { setPin(j); setHover(null); }}>
+              {label} <b>{value.toFixed(1)}</b><span>{monthLabel(dates[j])}</span><Icon name="history" />
+            </button>;
+          })}
+        </div>
+        <p className="measure-info">IMF PortWatch estimates daily vessel transits from ship tracking signals. Each point is a monthly average. YoY compares the same month one year earlier.</p>
+        <p className="measure-info">Select a month to rank all {locations.length} passages by traffic. The globe follows simulation time.</p>
+      </>}
+    </div>
+    <div className="archive-list">
+      <div className="list-head"><b>Passages</b><span>{label}</span><span>Per day</span><span>YoY</span></div>
+      <div className="quotes">
+        {sorted.map(row => {
+          const values = row.values.slice(first, i + 1);
+          const hi = Math.max(...values), lo = Math.min(...values);
+          return <button key={row.name} className="archive-row" aria-pressed={name === row.name} onClick={e => {
+            observePassage(row.name);
+            const panel = e.currentTarget.closest('.markets')!;
+            panel.scrollTop = 0;
+            if (e.detail === 0) panel.querySelector<HTMLElement>('.traffic-plot')?.focus({ preventScroll: true });
+          }}>
+            <span>{row.name}</span>
+            <svg viewBox="0 0 80 22" preserveAspectRatio="none" aria-hidden="true">
+              <path d={values.map((v, j) => `${j ? 'L' : 'M'}${(80 * j / Math.max(1, values.length - 1)).toFixed(1)} ${(2 + 18 * (hi-v) / (hi-lo || 1)).toFixed(1)}`).join('')} />
+            </svg>
+            <b>{row.values[i].toFixed(1)}</b>{change(ratio(row.values[i], row.values[i - 12]))}
+          </button>;
+        })}
+      </div>
+    </div>
+  </>;
+});

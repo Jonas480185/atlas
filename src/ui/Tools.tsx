@@ -175,6 +175,7 @@ export function Tools() {
   const aim = action && over && !(action.id === 'tariff' && first?.i === over.i) ? over : null;
   return <>
     <nav className="tools" aria-label="Interventions" hidden={!!choosing}>
+      <h2 className="input-heading">Scenario inputs</h2>
       {TOOLS.map((t, i) => <button key={t.id} data-tool={t.id} aria-label={t.name}
         aria-pressed={active === t.id} aria-keyshortcuts={String(i + 1)} aria-describedby={`tool-hint-${t.id}`}
         onPointerDown={e => down(e, t.id)} onPointerMove={move} onPointerUp={up}
@@ -232,7 +233,7 @@ function Tray() {
       <button className="card story" disabled={busy} onClick={() => { endStory(); void playStory(); }}>
         <i className="case-map" style={images.story} />
         <i className="story-play" aria-hidden="true" />
-        <strong>Watch the Suez detour</strong><span>70 seconds · Starts a new run</span>
+        <strong>Guided Suez analysis</strong><span>70 seconds · Starts a new run</span>
       </button>
       {SCENARIOS.map(s => {
         const { status, missing } = planScenario(s.events(w), events);

@@ -11,7 +11,7 @@ import { ActionIcon, Icon } from './Symbols';
 export function Caption() { const c = useAtlas((s) => s.caption); if (!c) return null; return <div className="film"><p key={c.i} role="status">{c.text}</p><div><span aria-hidden>{Array.from({ length: c.n }, (_, i) => <i key={i} className={i <= c.i ? 'done' : ''} />)}</span><button className="text" onClick={endStory}>Leave the story</button></div></div>; }
 export function Banner() {
   const { review, riding, rideDetour, sel, caption, world: w } = useAtlas(); if (caption) return null;
-  if (review != null) return <div className="banner"><strong>Review · Day {Math.floor(review)}</strong><button className="solid" onClick={branch}>Change history from here</button><button className="text" onClick={live}>Back to now</button></div>;
+  if (review != null) return <div className="banner"><strong>Review · Day {Math.floor(review)}</strong><button className="text" onClick={branch} title="Discard later days and continue from here">Replace later days</button><button className="solid" onClick={live}>Back to now</button></div>;
   if (riding && sel?.kind === 'ship') {
     const track = getGlobe()?.ships.tracks[sel.id], v = track?.v;
     const detour = rideDetour && rideDetour.track === track ? rideDetour : null;

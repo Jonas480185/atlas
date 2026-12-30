@@ -11,6 +11,9 @@ export function Model() {
     <dialog ref={ref} className="model" onClose={close} onClick={(e) => e.target === ref.current && ref.current?.close()} aria-labelledby="mt"><div>
       <header><h2 id="mt">How Atlas works</h2><button className="text" onClick={() => ref.current?.close()}>Close</button></header>
       <p className="lead">Atlas starts from trade data for 2023. The simulation shows how a disruption could travel through supply chains. It cannot predict the size of a real crisis.</p>
+      <h3>Reading the charts</h3>
+      <p>History uses monthly vessel counts from IMF PortWatch. Select a passage and pin a month to compare traffic across locations. Stocks, FX and Economy use model days. Press M to expand the current chart. Select a point to inspect all indicators together. The CSV includes all 13 model series in the selected time window. Long runs retain fewer samples from early days.</p>
+      <p>The daily import gap compares goods cleared today with an average day in 2023 at baseline prices, across all modes of transport. A backlog can clear later. The global total includes regional groups, while the ranking lists individual economies.</p>
       <h3>From a closed strait to a dearer car</h3>
       <ol><li><b>Ships.</b> Every cargo flow takes its cheapest sea route. When a passage shuts, the captain compares waiting with going round, and ships already at sea turn off where the new route leaves the old one.</li><li><b>Freight.</b> Longer routes use up ships. Rates climb steeply once the fleet is short.</li><li><b>Inventories.</b> Firms use their reserves when deliveries run late, then ration supplies.</li><li><b>Output.</b> A factory short of an essential input slows down, which leaves its own customers short.</li><li><b>Prices.</b> Scarcity and freight costs pass through to buyers, who spend less or buy elsewhere.</li></ol>
       <h3>Following a ship around the Cape</h3>

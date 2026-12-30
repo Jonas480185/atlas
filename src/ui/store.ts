@@ -21,11 +21,13 @@ export interface State {
     | { shot: 'arrival' | 'impact'; port: number; since: number; detour: null } | null;
   status: 'loading' | 'ready' | 'error'; step: string; error: string; world: World | null; snap: Snapshot | null; lanes: Lane[]; news: NewsItem[]; history: Sample[]; marks: Mark[];
   speed: number; playing: boolean; layer: Layer; fleet: number; sel: Pick; detail: AreaDetail | null; pass0: Float32Array; perMarker: number; span: number; model: boolean; toast: string; busy: boolean;
+  marketSource: 'auto' | 'traffic' | 'scenario';
+  observed: string; comparison: string;
   indicator: Indicator; marketDay: number | null; overlay: Overlay | null; settings: Settings;
   /** armed event tool, and the first country of a tariff */ tool: Tool | null; first: Place | null; tray: boolean; drawer: boolean; review: number | null; caption: { text: string; i: number; n: number } | null; riding: boolean; intro: boolean; bare: boolean; sound: boolean; clouds: boolean; sun: number;
 }
 export const SPEEDS = [0.25, 1, 3, 8];
-const blank = { overlay: null, marketDay: null, review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
+const blank = { observed: 'Suez Canal', comparison: 'Cape of Good Hope', marketSource: 'auto' as const, overlay: null, marketDay: null, review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
 export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, indicator: 'us500', settings: { severity: 1, duration: 60 }, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
 const set = useAtlas.setState, get = useAtlas.getState;
 let worker: Worker | null = null; let globe: Globe | null = null;
@@ -77,7 +79,7 @@ export function importTrace(area: number, since: number, until: number, records 
   return { points, low };
 }
 
-function sample(s: Snapshot): Sample {
+export function sample(s: Snapshot): Sample {
   const end = nextExpiry(s.events, s.day);
   return {
     day: s.day, scheduledEnd: Number.isFinite(end) ? end : undefined,
@@ -149,12 +151,12 @@ function tryStart() {
   syncSpeed();
   if (firstVisit && !globe.ctl.calm) opening();
 }
-const HOME = { lon: 52, lat: 14, dist: 3.7, tilt: 0.1 };
+const HOME = { lon: 52, lat: 14, dist: 4.5, tilt: 0 };
 /** Opening shot: from the night side out to the whole globe while the sun comes up. Any input ends it. */
 function opening() {
   const g = globe!, t0 = viewTime(), quiet = () => { removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true); removeEventListener('wheel', stop, true); clearInterval(timer); g.sun = get().sun; set({ intro: false }); setTimeout(() => { g.ctl.drift = !get().sel && !get().caption && !get().suez && g.ctl.idle > 3; }, 3000); };
-  const stop = (e: Event) => { if (e.type === 'pointerdown') e.stopPropagation(); quiet(); g.ctl.fly(HOME, 1.4); }, timer = setInterval(() => { const t = (viewTime() - t0) / 7600; if (t >= 1) return quiet(); g.sun = 0.13 + (get().sun - 0.13) * Math.max(0, Math.min(1, (t - 0.12) / 0.6)) ** 1.6; }, 40);
-  g.sun = 0.13; Object.assign(g.ctl.cur, { lon: 113, lat: 14, dist: 1.42, tilt: 0.98, heading: 24 }); g.ctl.fly(HOME, 7.4); set({ intro: true }); addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true); addEventListener('wheel', stop, { capture: true, passive: true });
+  const stop = (e: Event) => { if (e.type === 'pointerdown') e.stopPropagation(); quiet(); g.ctl.fly(HOME, 1.4); }, timer = setInterval(() => { const t = (viewTime() - t0) / 2800; if (t >= 1) return quiet(); g.sun = 0.13 + (get().sun - 0.13) * Math.max(0, Math.min(1, (t - 0.12) / 0.6)) ** 1.6; }, 40);
+  g.sun = 0.13; Object.assign(g.ctl.cur, { lon: 113, lat: 14, dist: 1.42, tilt: 0.98, heading: 24 }); g.ctl.fly(HOME, 2.7); set({ intro: true }); addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true); addEventListener('wheel', stop, { capture: true, passive: true });
 }
 function receive(m: FromWorker) {
   switch (m.type) {
@@ -224,6 +226,7 @@ export function setSpeed(speed: number) { if (get().review != null) live(); set(
 export function lookBack(day: number) {
   const last = snaps[snaps.length - 1];
   if (!last || !globe || get().busy) return;
+  if (get().marketSource === 'traffic') set({ marketSource: 'scenario' });
   // Scrubbing the main timeline takes precedence over a pinned chart.
   if (get().marketDay != null) set({ marketDay: null });
   if (day >= last.day - 1e-6) { if (get().review != null) live(); return; }
@@ -266,7 +269,9 @@ export function branch() {
 }
 const place = (e: NewEvent, w: World) => e.passage != null ? w.net.passages[e.passage] : e.gateway != null ? w.gateways[e.gateway] : e.area != null ? w.areas[e.area] : e.to ? w.areas[e.to[0]] : null;
 export function addEvents(e: NewEvent[]) {
-  if (get().review != null) branch(); const w = get().world!; e.forEach((x, i) => { const p = place(x, w); if (p) setTimeout(() => globe?.shock(p.lon, p.lat), i * 350); }); strike(); change({ type: 'add', events: e }); if (!get().playing) setPlaying(true); }
+  if (get().review != null) branch();
+  set({ marketSource: 'scenario' });
+  const w = get().world!; e.forEach((x, i) => { const p = place(x, w); if (p) setTimeout(() => globe?.shock(p.lon, p.lat), i * 350); }); strike(); change({ type: 'add', events: e }); if (!get().playing) setPlaying(true); }
 export const editEvent = (id: number, p: { severity?: number; duration?: number | null }) => { if (get().review != null) return; change({ type: 'edit', id, ...p }); };
 export const removeEvent = (id: number) => { if (get().review != null) return; change({ type: 'remove', id }); };
 export const skip = (days: number) => { if (get().review != null) return; change({ type: 'skip', days }); };
@@ -301,6 +306,16 @@ export function showOverlay(overlay: Overlay | null) {
     set({ drawer: false });
   }
   set({ overlay, tray: false, ...(overlay !== 'market' && { marketDay: null }) });
+}
+
+export function observePassage(observed: string) {
+  const { comparison, observed: previous } = get();
+  set({ observed, comparison: comparison === observed ? previous : comparison });
+}
+
+export function openTraffic() {
+  showOverlay('market');
+  set({ marketSource: 'traffic', marketDay: null });
 }
 
 export function openWorld() {
@@ -355,6 +370,7 @@ export function leave() {
 export const look = { sound: (sound: boolean) => { set({ sound }); setSound(sound); }, clouds: (clouds: boolean) => { set({ clouds }); if (globe) globe.planet.cloudOn = clouds ? 1 : 0; }, sun: (sun: number) => { set({ sun }); if (globe) globe.sun = sun; } };
 /** places worth a visit, each with the light that suits it */
 export const SIGHTS: { name: string; go: () => void }[] = [
+  { name: 'Global overview', go: () => { look.sun(.5); globe?.ctl.fly(HOME, 1.5); } },
   { name: 'Port of Rotterdam', go: () => visit('Rotterdam', 0.6) }, { name: 'Singapore at dusk', go: () => visit('Singapore', 0.64) }, { name: 'New York by night', go: () => visit('New York', 0.08) },
   { name: 'Northern lights', go: () => { look.sun(0.1); globe?.ctl.fly({ lon: -60, lat: 48, dist: 1.75, tilt: 0.85 }, 3); } }, { name: 'Himalaya', go: () => { look.sun(0.42); globe?.ctl.fly({ lon: 85, lat: 27.3, dist: 1.05, tilt: 1.14, heading: 8 }, 3); } },
   { name: 'On board a ship', go: () => { const g = globe; if (!g) return; look.sun(0.5); const i = g.ships.tracks.findIndex((t) => t && t.v.cls === 0 && t.v.laden && t.v.stop < 0 && t.cum[t.cum.length - 1] - (g.day - t.v.t0) * t.v.speed > 6000 && g.day > t.v.t0); if (i >= 0) ride(i); } }];

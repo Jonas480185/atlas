@@ -8,6 +8,8 @@ import './ui/dials.css';
 import './ui/markets.css';
 import './ui/time.css';
 import './ui/compact.css';
+import './ui/terminal.css';
+import './ui/workspace.css';
 import * as store from './ui/store';
 
 createRoot(document.getElementById('root')!).render(<App />);
