@@ -40,7 +40,7 @@ function Spark({ data, metric }: { data: Sample[]; metric: Indicator }) {
   </svg>;
 }
 
-function Chart({ metric, data, expanded }: { metric: Indicator; data: Sample[]; expanded: boolean }) {
+function Chart({ metric, data, expanded, signal }: { metric: Indicator; data: Sample[]; expanded: boolean; signal?: number }) {
   const m = measures[metric], gradient = useId();
   const picked = useAtlas(s => s.marketDay);
   const setPicked = (marketDay: number | null) => useAtlas.setState({ marketDay });
@@ -75,6 +75,7 @@ function Chart({ metric, data, expanded }: { metric: Indicator; data: Sample[]; 
     </div>
     <div className="quote">
       <strong>{m.format(value)}</strong>
+      {signal != null && <i key={signal} className="quote-pulse" aria-hidden="true" />}
       <span>{cursor != null ? `Day ${Math.floor(point.day)}` : metric === 'equity' ? fmt.pct(value, 2) : metric === 'rerouted' ? 'at sea' : 'vs normal'}</span>
     </div>
     <div className="market-chart" role="slider" tabIndex={0} aria-label={`${m.name} history. Use arrows to inspect, Enter to view a day.`}
@@ -120,27 +121,30 @@ function Chart({ metric, data, expanded }: { metric: Indicator; data: Sample[]; 
   </div>;
 }
 
-export function Markets() {
+export function Markets({ items }: { items: Bulletin[] }) {
   const history = useAtlas(s => s.history), review = useAtlas(s => s.review), snap = useAtlas(s => s.snap);
   const chosen = useAtlas(s => s.indicator), expanded = useAtlas(s => s.overlay === 'market');
   const data = useMemo(() => visibleHistory({ history, review, snap }), [history, review, snap]);
   const short = useMemo(() => data.slice(-90), [data]);
   const latest = data[data.length - 1];
+  const signal = (key: Indicator) => review == null ? items.find(n => n.metric === key)?.day : undefined;
   if (!latest) return null;
   return <section className={`markets${expanded ? ' expanded' : ''}`} aria-label="World markets">
     <button className="world-link" onClick={openWorld}><Icon name="world" />World figures<Icon name="arrow" /></button>
-    <Chart key={chosen} metric={chosen} data={data} expanded={expanded} />
+    <Chart key={chosen} metric={chosen} data={data} expanded={expanded} signal={signal(chosen)} />
     <div className="quotes">
       {indicators.map(key => {
         const m = measures[key], v = latest[key], tone = deviation(key, v);
+        const day = signal(key);
         return <button key={key} className={`ticker ${tone}`} data-metric={key} aria-pressed={key === chosen}
           aria-label={`${m.name} ${m.format(v)}. Inspect history`}
           onClick={() => {
             if (expanded || matchMedia('(max-width: 979px), (max-height: 640px)').matches) inspectMarket(key);
             else useAtlas.setState({ indicator: key, marketDay: null });
           }}>
+          {day != null && <i key={day} className="quote-pulse" aria-hidden="true" />}
           <span>{m.name}</span><em>{m.short}</em><Spark metric={key} data={short} />
-          <b>{m.format(v)}</b>
+          <b>{m.format(v)}{key === 'equity' && tone !== 'flat' && <small>{fmt.pct(v, 1)}</small>}</b>
         </button>;
       })}
     </div>
@@ -187,6 +191,7 @@ export function MarketMove({ items }: { items: Bulletin[] }) {
     onFocus={() => setHold(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setHold(false); }}
     onPointerEnter={e => { if (e.pointerType === 'mouse') setHold(true); }}
     onPointerLeave={e => { if (!e.currentTarget.contains(document.activeElement)) setHold(false); }}>
+    <span className="market-announcement" role="status">{items.find(n => n.metric === metric && n.day === move.day)?.text}</span>
     <button className="read-move" onClick={() => inspectMarket(metric, day)}>
       <svg viewBox="-2 -2 106 46" aria-hidden="true">
         <path d={`M0 ${base}H100`} className="normal" />
@@ -194,7 +199,7 @@ export function MarketMove({ items }: { items: Bulletin[] }) {
         <path d={line} className="sweep" pathLength="1" />
         <circle cx={x(p)} cy={y(p[metric])} r="3" fill="currentColor" />
       </svg>
-      <span role="status"><em>Day {Math.floor(day)}</em> {m.name}
+      <span><em>Day {Math.floor(day)}</em> {m.name}
         <span><strong>{value}</strong>{metric === 'box' ? 'normal' : 'vs normal'}<Icon name="external" /></span>
       </span>
     </button>

@@ -42,8 +42,12 @@
 .jump button:disabled,.chart-jump button:disabled,.extreme:disabled { opacity: .55; }
 
 .track { position: relative; height: 74px; user-select: none; touch-action: none; cursor: ew-resize; }
-.track-label { position: absolute; right: 0; top: -1px; color: var(--ink2); font-size: 12px; }
-.track .strip { position: absolute; top: 10px; width: 100%; height: 30px; overflow: visible; }
+.track-label {
+  position: absolute; inset: -2px 0 auto; display: flex; justify-content: flex-end;
+  color: var(--ink2); font-size: 12px; line-height: 1;
+}
+.track-label span { margin-right: auto; padding-left: 9px; color: #ffaf96; }
+.track .strip { position: absolute; top: 13px; width: 100%; height: 26px; overflow: visible; }
 .strip path { stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; fill: none; }
 .strip .guide { stroke: #496775; stroke-dasharray: 2 4; stroke-width: 1; }
 .strip .observed { stroke: var(--chart); }
@@ -54,7 +58,7 @@
   content: ''; position: absolute; height: 7px; width: 7px; background: var(--alarm); top: -2px; left: -3px;
   transform: rotate(45deg);
 }
-.needle,.due { position: absolute; top: 4px; bottom: 21px; width: 2px; background: var(--gold); }
+.needle,.due { position: absolute; top: 11px; bottom: 21px; width: 2px; background: var(--gold); }
 .needle::before,.needle::after,.due::after {
   content: ''; position: absolute; left: -4px; top: 0; height: 7px; width: 10px; background: var(--gold);
   clip-path: polygon(0 0,100% 0,50% 100%);

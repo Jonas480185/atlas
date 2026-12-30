@@ -15,7 +15,13 @@
 .chart-name button { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 15px; color: var(--ink2); }
 .chart-name .symbol { margin-left: auto; width: 17px; color: var(--ink3); }
 .chart-name button:hover,.chart-name button:hover .symbol { color: var(--gold); }
-.quote { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; margin: 3px 0 11px; }
+.market-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.quote-pulse {
+  pointer-events: none; position: absolute; inset: -2px -5px; background: linear-gradient(90deg, var(--signal), transparent);
+  opacity: 0; animation: indicate 1.15s var(--ease);
+}
+@keyframes indicate { from { opacity: .42; transform: scaleX(.42); transform-origin: left; } to { opacity: 0; transform-origin: left; } }
+.quote { position: relative; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; margin: 3px 0 11px; }
 .quote strong { font-size: clamp(29px, 2.45vw, 42px); font-weight: 580; line-height: 1.1; color: var(--ink); letter-spacing: -.025em; }
 .quote span { font-size: 15px; font-weight: 550; color: var(--signal); }
 .market-chart { position: relative; cursor: crosshair; touch-action: pan-y; color: var(--signal); }
@@ -56,6 +62,7 @@
 .ticker[aria-pressed=true],.ticker em { display: none; }
 .ticker b { text-align: right; color: var(--signal); font-weight: 610; font-size: clamp(15px, 1.13vw, 18px); white-space: nowrap; }
 .ticker.flat b { color: var(--ink); }
+.ticker b small { display: none; }
 .spark { width: 100%; height: 24px; color: var(--signal); }
 .spark path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .flat .spark { opacity: .48; }
@@ -87,7 +94,7 @@ main.comparing .markets:not(.expanded),main.riding .markets:not(.expanded) { top
   bottom: calc(var(--dock) + clamp(13px, 3.8vh, 60px));
   display: flex; align-items: center; padding: 0 7px 0 0;
   background: linear-gradient(110deg, #281b1cf7, #101822fa 58%, #0b151ffa);
-  border-left: 3px solid var(--alarm); border-radius: 0 6px 6px 0;
+  border-radius: 5px;
   box-shadow: 0 6px 27px #03070e7d; animation: signal-in .44s var(--ease);
 }
 .market-move::after {

@@ -6,7 +6,7 @@ import { reviewDay } from './Markets';
 
 import { stepOff } from './suez';
 import { branch, endStory, getGlobe, live, useAtlas } from './store';
-import { Icon } from './Symbols';
+import { ActionIcon, Icon } from './Symbols';
 
 export function Caption() { const c = useAtlas((s) => s.caption); if (!c) return null; return <div className="film"><p key={c.i} role="status">{c.text}</p><div><span aria-hidden>{Array.from({ length: c.n }, (_, i) => <i key={i} className={i <= c.i ? 'done' : ''} />)}</span><button className="text" onClick={endStory}>Leave the story</button></div></div>; }
 export function Banner() {
@@ -33,11 +33,14 @@ export function Status() {
   const current = snap.events.at(-1);
   if (!current) return null;
   const left = daysLeft(current, review ?? snap.day);
-  return <button aria-expanded={open} className={`operation ${review != null || busy ? '' : 'confirmed'}`}
+  const action = current.kind === 'output' ? 'lockdown' : current.kind === 'embargo' ? 'blockade' : current.kind;
+  const name = activeName(w, current);
+  const title = `${name}, ${Math.round(current.severity * 100)}%${left == null ? '' : `, ${left} days left`}. Open event log`;
+  return <button title={title} aria-label={title} aria-expanded={open} className={`operation ${review != null || busy ? '' : 'confirmed'}`}
     key={current.id} onClick={() => showOverlay(open ? null : 'log')}>
-    <Icon name="cross" />
-    <b>{activeName(w, current)}</b>
-    <span>{Math.round(current.severity * 100)}%{left == null ? '' : ` · ${left}d left`}</span>
+    <ActionIcon kind={action} />
+    <b>{name}</b>
+    <span>{left == null ? `${Math.round(current.severity * 100)}%` : `${left} ${left === 1 ? 'day' : 'days'} left`}</span>
     {snap.events.length > 1 && <em>+{snap.events.length - 1}</em>}
     <Icon name="down" />
     {left != null && <i style={{ transform: `scaleX(${Math.max(0, 1 - (snap.day - current.start) / current.duration!)})` }} />}

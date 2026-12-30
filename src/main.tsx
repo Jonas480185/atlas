@@ -4,6 +4,7 @@ import '@fontsource-variable/archivo/wdth-italic.css';
 import './ui/styles.css';
 import { App } from './ui/App';
 import './ui/actions.css';
+import './ui/dials.css';
 import './ui/markets.css';
 import './ui/time.css';
 import './ui/compact.css';

@@ -9,10 +9,6 @@
 .suez button, .suez-stop { pointer-events: auto; }
 .callout, .suez-stop { position: absolute; }
 .suez-stop { left: 50%; bottom: 116px; translate: -50% 0; z-index: 4; color: white; padding: 10px 16px; background: var(--glass); border-radius: 5px; }
-.dial.side::before { top: -1px; left: 33px; width: calc(var(--stem) - 33px); height: 2px; background: linear-gradient(90deg, var(--mag), #ff3d8644); }
-.dial.side .cap { left: -48px; top: 38px; width: 96px; padding: 0; margin: 0; text-align: center; white-space: normal; gap: 2px; text-shadow: 0 1px 3px #000, 0 0 5px #000, 0 0 10px #000; }
-.dial.side .cap button { text-align: center; }
-.dial.side .end { top: 95px; left: 0; translate: -50% 0; }
 .import-trend span { text-wrap: balance; }
 
 .launch {
@@ -62,20 +58,3 @@
 .import-trend { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; font-size: 13px; color: var(--ink2); }
 .import-trend svg { width: 35%; max-width: 98px; }
 .import-trend span { text-wrap: balance; }
-.dial .end { opacity: 1; background: #2b171cee; border-radius: 4px; padding: 4px 11px; color: #ffb093; }
-.dial .end:hover { background: #843e34; color: #fff; }
-.dial .cap { text-shadow: 0 1px 3px #000; }
-.dial .cap::before {
-  content: ''; position: absolute; z-index: -1; inset: -6px -9px -5px -9px;
-  background: #06121cd9; border-radius: 4px; pointer-events: none;
-}
-.dial .rail,.dial .val { stroke-width: 3.5; }
-.dial .val { stroke: var(--alarm); }
-.dial .knob { fill: var(--bright); }
-.dial .ring { background: #081724f7; }
-.dial.on .ring { animation: lock .48s var(--ease); }
-.dial.on:not(.locked) .ring::after {
-  content: ''; position: absolute; inset: -2px; pointer-events: none; opacity: 0;
-  border: 2px solid var(--alarm); border-radius: 50%; animation: ripple .75s .2s ease-out;
-}
-@keyframes ripple { from { opacity: .8; } to { transform: scale(1.7); opacity: 0; } }

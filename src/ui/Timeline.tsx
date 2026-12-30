@@ -7,14 +7,26 @@ function Clock() {
   const running = useAtlas(s => s.playing), speed = useAtlas(s => s.speed);
   const review = useAtlas(s => s.review), busy = useAtlas(s => s.busy);
   const time = useAtlas(s => s.snap!.day), day = Math.floor(review ?? time);
-  const hand = useRef<SVGGElement>(null);
+  const hand = useRef<SVGGElement>(null), counter = useRef<HTMLSpanElement>(null);
+  const lastDay = useRef(day);
+  useEffect(() => {
+    if (busy) return;
+    if (review == null && day - lastDay.current >= 7 && !getGlobe()?.ctl.calm) {
+      counter.current?.animate([
+        { color: '#ffeaad', transform: 'translateY(-3px)' },
+        { color: '#f1f5f4', transform: 'translateY(0)' },
+      ], { duration: 650, easing: 'ease-out' });
+    }
+    lastDay.current = day;
+  }, [busy, day, review]);
   useEffect(() => {
     const globe = getGlobe(), node = hand.current;
     if (!globe || !node || globe.ctl.calm) return;
     let previous = -1;
     const update = () => {
       // Read the same interpolated clock as the ships, with no React frame loop.
-      const angle = Math.round(((globe.day % 1) * 360));
+      const pace = useAtlas.getState().speed;
+      const angle = Math.round(((globe.day / Math.max(1, pace)) % 1) * 360);
       if (previous !== angle) node.setAttribute('transform', `rotate(${angle} 32 32)`);
       previous = angle;
     };
@@ -32,7 +44,7 @@ function Clock() {
       </svg>
     </button>
     <div className="ctl">
-      <strong>Day <span className="digits">{String(day).padStart(3, '0').split('').map((d, i) =>
+      <strong>Day <span className="digits" ref={counter}>{String(day).padStart(3, '0').split('').map((d, i) =>
         <i key={i}><b className={!busy && running && speed <= 3 ? 'advance' : ''} key={d}>{d}</b></i>)}</span>
       </strong>
       <span className="pace">{review != null ? 'Review' : busy ? 'Updating' : running ? (speed === .03 ? 'On board' : 'Running') : 'Paused'}</span>
@@ -54,7 +66,8 @@ export function Timeline() {
   const x = (n: number) => `${100 * n / span}%`;
   const date = (e: PointerEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    return Math.max(0, Math.min(now, ((e.clientX - rect.left) / rect.width) * span));
+    const day = ((e.clientX - rect.left) / rect.width) * span;
+    return Math.max(0, Math.min(now, Math.round(day * 1000) / 1000));
   };
   const path = useMemo(() => {
     const lo = Math.min(m.normal - m.range, ...data.map(p => p[indicator]));
@@ -83,7 +96,10 @@ export function Timeline() {
           lookBack(e.key === 'Home' ? 0 : e.key === 'End' ? now : Math.max(0, day + d * (e.shiftKey ? 10 : 1)));
         }
       }}>
-      <div className="track-label">{m.name}</div>
+      <div className="track-label">
+        {next != null && next <= span && next > day && <span>{snap!.events.length > 1 ? 'First expiry' : 'Ends'} on day {Math.floor(next)}</span>}
+        {m.name}
+      </div>
       <svg className="strip" viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true">
         <path d={`M0 ${path.base}H1000`} className="guide" />
         <path d={path.line} className="observed" />

@@ -68,7 +68,7 @@ function Instruments() {
     </header>
     <Tools />
     <SuezCallout />
-    <Markets />
+    <Markets items={items} />
     <MarketMove items={items} />
     <Feed items={items} />
     {(drawer || log) && <aside key={log ? 'log' : sel?.kind ?? 'world'} aria-label={log ? 'Activity' : sel ? 'Selection' : 'World'}>

@@ -352,7 +352,11 @@ export const SIGHTS: { name: string; go: () => void }[] = [
   { name: 'Northern lights', go: () => { look.sun(0.1); globe?.ctl.fly({ lon: -60, lat: 48, dist: 1.75, tilt: 0.85 }, 3); } }, { name: 'Himalaya', go: () => { look.sun(0.42); globe?.ctl.fly({ lon: 85, lat: 27.3, dist: 1.05, tilt: 1.14, heading: 8 }, 3); } },
   { name: 'On board a ship', go: () => { const g = globe; if (!g) return; look.sun(0.5); const i = g.ships.tracks.findIndex((t) => t && t.v.cls === 0 && t.v.laden && t.v.stop < 0 && t.cum[t.cum.length - 1] - (g.day - t.v.t0) * t.v.speed > 6000 && g.day > t.v.t0); if (i >= 0) ride(i); } }];
 function visit(name: string, sun: number) { const w = get().world, i = w ? w.gateways.findIndex((p) => p.name.startsWith(name)) : -1; if (i < 0 || !globe) return; look.sun(sun); select(null); globe.ctl.fly(globe.ports.view(i), 3.4); }
-export function bare(on: boolean) { arm(null); set({ bare: on }); if (on) say('Press H or Escape to bring the controls back'); }
+export function bare(on: boolean) {
+  arm(null);
+  set({ bare: on, toast: '' });
+  if (on) say('Press H or Escape to bring the controls back');
+}
 export function setFleet(fleet: number) { set({ fleet }); globe?.setFilter(fleet); }
 export function select(sel: Pick, fly = true) {
   const { world: w, riding, sel: old } = get();

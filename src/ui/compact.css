@@ -21,7 +21,7 @@
 @media (max-width: 1080px) {
   .topline .about span { display: none; }
   .operation { max-width: 35vw; }
-  .operation .symbol:first-child { display: none; }
+  .operation .action-art { display: none; }
   .tools button { padding-left: 0; gap: 10px; }
   .cmd { width: 136px; }
   .cmd input { font-size: 13px; }
@@ -35,7 +35,7 @@
   :root { --head: 56px; --dock: 84px; --edge: 16px; }
   .operation { height: 45px; font-size: 14px; max-width: 36vw; gap: 7px; clip-path: none; }
   .operation i { left: 0; right: 0; }
-  .operation .symbol { display: none; }
+  .operation .symbol,.operation .action-art { display: none; }
   .markets:not(.expanded),main.comparing .markets:not(.expanded),main.riding .markets:not(.expanded) {
     top: var(--head); right: var(--edge); left: var(--edge); width: auto; translate: none;
     display: flex; flex-direction: row-reverse; gap: 10px; align-items: center;
@@ -50,6 +50,7 @@
     align-content: center; white-space: nowrap; text-shadow: 0 1px 3px #010811;
   }
   .markets:not(.expanded) .ticker :is(.spark,span) { display: none; }
+  .markets:not(.expanded) .ticker b small { display: inline; font-size: 12px; margin-left: 5px; font-weight: 500; }
   .markets:not(.expanded) .ticker b { text-align: left; font-weight: 600; font-size: 17px; }
   .markets:not(.expanded) .ticker em { display: block; font-size: 12px; font-weight: 500; margin-bottom: 2px; }
   .markets:not(.expanded) .world-link {
@@ -111,7 +112,7 @@
   .card { min-height: 116px; padding: 10px; }
   .card strong { font-size: 15px; }
   .card span { font-size: 12px; }
-  .card.story::before { border-width: 6px 6px 6px 10px; }
+  .card.story::before { width: 10px; height: 12px; }
   .markets.expanded,aside { max-height: calc(100dvh - var(--head) - var(--dock) - 5px); }
   .markets.expanded,.tray { top: var(--head); translate: none; }
   .markets.expanded { padding: 8px 16px; width: min(394px, 100vw - var(--edge) * 2); }
@@ -134,12 +135,13 @@
 @media (max-width: 539px), (max-width: 859px) and (min-height: 641px) {
   :root { --dock: 96px; --head: 52px; --edge: clamp(9px, 3.4vw, 22px); }
   .chrome > .topline { gap: 6px; }
+  .cmd:focus-within input { font-size: 16px; }
   .operation {
     top: 108px; height: 36px; width: max-content; max-width: calc(100vw - 24px);
     border-radius: 4px; background: #251b1bfa; padding: 0 11px; gap: 10px;
   }
   .operation b { font-size: 14px; }
-  .operation .symbol:first-child { display: block; width: 16px; }
+  .operation .action-art { display: block; width: 22px; }
   .operation span { font-size: 12px; }
   .markets:not(.expanded) .ticker:nth-child(n+4) { display: none; }
   .markets:not(.expanded) .quotes { flex: 1; justify-content: space-between; gap: 6px; }
@@ -178,7 +180,8 @@
   .targeting label { font-size: 13px; }
   .targeting .strength { margin: 0; }
   .targeting .duration { flex-wrap: wrap; gap: 0; justify-content: flex-start; }
-  .targeting .duration select { height: 28px; }
+  .placing .toast { top: calc(var(--head) + 60px); bottom: auto; }
+  .targeting .duration select { height: 34px; }
   .choose-target { padding: 0; margin: 2px 0 0; border-top: 0; }
   .choose-target button { min-width: 80px; }
   .time {
@@ -245,6 +248,7 @@
   .topline h1 { font-size: 15px; }
   .markets:not(.expanded) .ticker em { font-size: 12px; }
   .markets:not(.expanded) .ticker b { font-size: 16px; }
+  .markets:not(.expanded) .ticker b small { display: none; }
   .transport { gap: 5px; }
   .speed { margin-left: 0; }
   .jump button:first-child { padding: 0 3px; }
@@ -291,6 +295,7 @@
   }
   .markets:not(.expanded) .ticker em { font-size: 12px; }
   .markets:not(.expanded) .ticker b { font-size: 14px; }
+  .markets:not(.expanded) .ticker b small { display: none; }
   .markets:not(.expanded) .ticker .spark { display: block; width: 38px; margin-left: auto; margin-right: 8px; }
   .tools {
     left: var(--edge); top: calc((100% - var(--dock) + var(--head) + 36px) / 2);
@@ -317,6 +322,7 @@
   .digits { font-size: 18px; }
   .pace,.jump span,.track-label { display: none; }
   .track { height: 49px; }
+  .needle { top: 0; }
   .track .strip { top: 0; height: 22px; }
   .ticks { top: 27px; }
   .evbars { top: 24px; }
@@ -347,11 +353,38 @@
   .banner:not(.voyage) strong { flex-basis: auto; }
 }
 @media (min-width: 540px) and (max-height: 359px) {
-  .destination .markets:not(.expanded) { opacity: 0; pointer-events: none; }
+  main.destination .markets:not(.expanded) {
+    left: max(var(--edge), env(safe-area-inset-left)); right: auto; width: min(320px, 51vw);
+  }
+  main.destination .markets:not(.expanded)::before {
+    content: ''; position: absolute; z-index: -1; inset: -10px -20px;
+    background: linear-gradient(90deg, #010910c4 85%, transparent);
+    mask-image: linear-gradient(transparent, black 15%, black 85%, transparent);
+  }
+  .destination .markets:not(.expanded) .quotes { flex-direction: row; gap: 8px; justify-content: space-between; }
+  .destination .markets:not(.expanded) .quotes .ticker:nth-child(-n+3) {
+    display: grid; width: auto; min-height: 38px; border-bottom: 0;
+  }
+  .destination .markets:not(.expanded) .ticker .spark { display: none; }
+  .destination .markets:not(.expanded) .ticker em { font-size: 11px; }
+  .destination .operation { max-width: 39vw; }
   .destination .course { bottom: calc(var(--dock) + 4px); }
   .topline .links { gap: 0; }
   .topline .links > button,.links :is(.view,.key) > button { width: 32px; min-width: 32px; }
   .operation { max-width: 36vw; }
+}
+@media (orientation: portrait) and (max-width: 539px),
+  (orientation: portrait) and (max-width: 859px) and (min-height: 641px) {
+  :root { --dock: calc(96px + env(safe-area-inset-bottom)); --head: calc(52px + env(safe-area-inset-top)); }
+  .chrome > .topline { padding-top: env(safe-area-inset-top); }
+  .time { padding-bottom: env(safe-area-inset-bottom); }
+  .operation,.launch { top: calc(var(--head) + 56px); }
+}
+@media (orientation: landscape) and (min-width: 540px) and (max-height: 640px) {
+  :root { --dock: calc(61px + env(safe-area-inset-bottom)); }
+  .time { padding-bottom: env(safe-area-inset-bottom); }
+  main .launch { left: max(var(--edge), env(safe-area-inset-left)); }
+  main .markets:not(.expanded) { right: max(var(--edge), env(safe-area-inset-right)); }
 }
 @media (orientation: landscape) {
   .topline,.time { padding-left: max(var(--edge), env(safe-area-inset-left)); padding-right: max(var(--edge), env(safe-area-inset-right)); }
