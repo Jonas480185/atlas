@@ -98,17 +98,17 @@ export function Markets({ items }: { items: Bulletin[] }) {
   function choose(key: Indicator, keyboard: boolean) {
     if (expanded || small) inspectMarket(key, selected);
     else useAtlas.setState({ indicator: key, marketSource: 'scenario' });
-    if (keyboard) requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('.market-chart')?.focus({ preventScroll: true }));
+    if (keyboard) requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('.market-chart,.sector-map button')?.focus({ preventScroll: true }));
   }
 
   return <section ref={panel} className={`markets${expanded ? ' expanded' : ''}${mini ? ' mini' : ' terminal'}${traffic ? ' archive' : ''}`} aria-label="World markets">
     <button className="world-link" onClick={openWorld} aria-label="World figures"><Icon name="world" />World figures<Icon name="arrow" /></button>
     {!compact && <>
       <div className="market-switch" role="group" aria-label="Market view">
-        <button className="historical" aria-pressed={traffic} onClick={() => useAtlas.setState({ marketSource: 'traffic', marketDay: null })} title="Historical vessel traffic from IMF PortWatch">History</button>
+        <button className="historical" aria-pressed={traffic} onClick={() => useAtlas.setState({ marketSource: 'traffic', marketDay: null })} title="Historical vessel traffic from IMF PortWatch"><Icon name="ship"/>History</button>
         {(['Stocks', 'FX', 'Economy'] as const).map(name =>
           <button key={name} onClick={e => choose(remembered.current[name], e.detail === 0)} aria-pressed={!traffic && group === name}
-            title={name === 'FX' ? 'Currencies' : name}>{name}</button>)}
+            title={name === 'FX' ? 'Currencies' : name}><Icon name={name === 'FX' ? 'currency' : name === 'Stocks' ? 'chart' : 'economy'}/>{name}</button>)}
       </div>
       {traffic ? <Traffic expanded={expanded} close={close} /> :
         <Chart metric={chosen} data={data} expanded={expanded} signal={signal(chosen)} hover={hover} setHover={setHover} close={close} />}
@@ -118,11 +118,12 @@ export function Markets({ items }: { items: Bulletin[] }) {
         <b>Model · D{Math.floor(latest.day)}</b><span title="Up to 90 readings ending on the displayed day">Trend</span><span>Value</span><span title="Change since the previous daily reading">1D</span><span>From start</span>
       </div>}
       <div className="quotes">
-      {rows.map(key => {
+      {rows.map((key, index) => {
         const m = measures[key], v = latest[key], tone = deviation(key, v);
         const day = signal(key), isMarket = isPair(key) || isStock(key);
         const delta = yesterday ? ratio(v, yesterday[key]) : null;
-        return <button key={key} className={`ticker ${tone}${isMarket ? ' instrument' : ''}`} data-metric={key} aria-pressed={key === chosen}
+        return <button key={key} className={`ticker ${tone}${isMarket ? ' instrument' : ''}`} data-metric={key}
+          data-group-start={index > 0 && groupOf(key) !== groupOf(rows[index - 1]) || undefined} aria-pressed={key === chosen}
           aria-label={`${m.name} ${m.format(v)}. Inspect history`}
           onClick={e => choose(key, e.detail === 0)}>
           {day != null && <i key={day} className="quote-pulse" aria-hidden="true" />}

@@ -5,6 +5,7 @@ import { deviation, economyKeys, isBasket, isPair, measures, nearest, pairs, sto
 import { dailyRatio, groupOf, marketTitle, trace, turningPoint } from './market-analysis';
 import { periods, windowStart, axisLabels, exportWindow } from './terminal';
 import { toggleScenarios } from './Tools';
+import { SectorMap } from './SectorMap';
 import { MarketDetails } from './MarketDetails';
 import { Icon } from './Symbols';
 import { getGlobe, lookBack, setPlaying, showOverlay, useAtlas, type Indicator, type Sample } from './store';
@@ -57,6 +58,10 @@ export function Chart({ metric, data: history, expanded, signal, hover, setHover
   const setPicked = (marketDay: number | null) => useAtlas.setState({ marketDay });
   const [windowDays, setWindow] = useState(0);
   const marks = useAtlas(s => s.marks);
+  const [map, setMap] = useState<boolean | null>(null);
+  const travelling = useAtlas(s => !!s.suez || s.riding);
+  const weights = isBasket(metric) && (expanded || !travelling) && (map ?? (!marks.length && picked == null));
+  useEffect(() => { setMap(null); }, [metric, marks.length, picked]);
   const start = windowStart(history, windowDays);
   // A pinned observation must remain visible as the simulation advances.
   const range = picked != null && picked < history[start].day ? 0 : windowDays;
@@ -100,28 +105,36 @@ export function Chart({ metric, data: history, expanded, signal, hover, setHover
         {financial && <span>Simulated{!isPair(metric) && <small> · base 100</small>}</span>}
         <button onClick={close} aria-label="Collapse chart" aria-expanded="true"><Icon name="close" /></button>
       </> : <button onClick={() => inspectMarket(metric, selected)} aria-label={`Inspect ${m.name}`} aria-expanded="false">
-        <b>{title}</b>{financial && <span>Simulated{isBasket(metric) && ' · base 100'}</span>}<Icon name="external" />
+        <b>{title}</b>{financial && <span>Simulated{isBasket(metric) && ' · base 100'}</span>}<Icon name="expand" />
       </button>}
     </div>
     <div className="quote" id={figure}>
       <Reading point={point} metric={metric} watching={cursor == null && !busy} />
       {signal != null && <i key={signal} className="quote-pulse" aria-hidden="true" />}
       <span title={financial ? 'Change since the start' : undefined}>{financial ? fmt.pct(value, 2) : metric === 'rerouted' ? 'at sea' : 'vs normal'}</span>
-      {expanded && isBasket(metric) && <button className="compare" aria-pressed={comparison}
-        onClick={() => setComparison(!comparison)} aria-label={`Compare with ${metric === 'us500' ? 'DAX' : 'S&P 500'}`}>
-        <svg viewBox="0 0 23 16" aria-hidden="true"><path d="M1 14 7 8 12 11 22 2M1 3 6 6 10 2 15 7 22 12" /></svg>
-        Compare
-      </button>}
+      {isBasket(metric) && (expanded || !travelling) && <div className="plot-actions">
+        <button className="map-toggle" aria-pressed={weights} aria-label="Industry weights"
+          title={weights ? 'Show index history' : 'Show industry weights'}
+          onClick={() => { setHover(null); setMap(!weights); }}>
+          <Icon name="sectors"/>Weights
+        </button>
+        {expanded && !weights && <button className="compare" aria-pressed={comparison}
+          onClick={() => setComparison(!comparison)} aria-label={`Compare with ${metric === 'us500' ? 'DAX' : 'S&P 500'}`}>
+          <svg viewBox="0 0 23 16" aria-hidden="true"><path d="M1 14 7 8 12 11 22 2M1 3 6 6 10 2 15 7 22 12" /></svg>
+          Compare
+        </button>}
+      </div>}
     </div>
     <div className="periods">
       <b>{selected != null ? 'Pinned' : cursor != null ? 'Inspecting' : 'Model'} · D{deadline(point.day)}</b>
-      {periods.map(n => <button key={n} aria-pressed={range === n} onClick={() => {
+      {!weights && periods.map(n => <button key={n} aria-pressed={range === n} onClick={() => {
         setWindow(n); setHover(null);
         if (picked != null && picked < history[windowStart(history, n)].day) setPicked(null);
       }}>{n ? n + 'D' : 'All'}</button>)}
       {expanded && <button className="extract" onClick={() => exportWindow(data)}
         title="Download all model values in this window" aria-label="Export model series to CSV">CSV</button>}
     </div>
+    {weights ? <SectorMap metric={metric} point={point} key={metric} /> :
     <figure data-picture="" aria-describedby={figure} aria-label={`${m.name} from day ${Math.floor(data[0].day)} to day ${Math.floor(now.day)}`}
       className={peerVisible ? 'financial-plot paired' : 'financial-plot'}>
     <div className="market-chart" role="slider" tabIndex={0} aria-label={`${m.name} history. Use arrows to inspect, Enter to view a day.`}
@@ -160,8 +173,9 @@ export function Chart({ metric, data: history, expanded, signal, hover, setHover
         {!baseline && peerVisible && second && <path className="peer" d={second} />}
         {!baseline && <path className="curve" d={line} />}
         {highlight && <path className="record" d={`M${x(peak)} ${y(peak[metric])} V${base}`} />}
-        {!baseline && <path className="probe" d={`M${x(point)} 0V82M0 ${y(value)}H260`} />}
+        {!baseline && cursor != null && <path className="probe" d={`M${x(point)} 0V82M0 ${y(value)}H260`} />}
       </svg>
+      {selected != null && <div className="beyond" style={{ left: `${x(point) / 2.6}%` }} />}
       <div className="plot-scale" aria-hidden="true">{levels.map((text, i) => <span key={i}>{text}</span>)}</div>
       {highlight && <i className="turn" style={{ left: `${x(peak) / 2.6}%`, top: `${y(peak[metric]) / .82}%` }} />}
       {peerVisible && <i className="peer cursor" style={{ left: `${x(point) / 2.6}%`, top: `${secondaryY}%` }} />}
@@ -178,7 +192,7 @@ export function Chart({ metric, data: history, expanded, signal, hover, setHover
         : daily != null && <em className={deviation(metric, daily)} title="Change since the previous daily reading">1d {fmt.pct(daily, 2)}</em>}
       <span>Day {Math.floor(now.day)}</span>
     </figcaption>
-    </figure>
+    </figure>}
     {!marks.length && selected == null && <button className="model-start" onClick={toggleScenarios}>
       <span>Baseline · No interventions</span>Set scenario <Icon name="arrow" />
     </button>}

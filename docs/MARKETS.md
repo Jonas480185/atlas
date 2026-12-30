@@ -15,6 +15,8 @@ group contribution in points = 100 × weight × (group earnings ratio − 1)
 
 All point contributions add up to the change from 100, before display rounding. With unchanged output, a 1% unit cost increase across US electronics alone cuts its assumed earnings by 10%. At a 28.9% weight this subtracts 2.89 points from the US basket. A worldwide electronics shock can also affect the other groups through their own suppliers.
 
+In **Weights**, each rectangle occupies its share of the simulated basket. Before a disruption, the labels show weights. When contributions reach 0.005 points, the labels switch to index points. Red indicates a negative contribution and green a positive one. Colour intensity scales to the largest absolute contribution on the displayed day. Select a rectangle to see both figures, including for groups too small to label. Pin a day on the chart before switching to Weights to inspect that day.
+
 ### S&P 500 proxy
 
 The [Vanguard 500 Index Fund's annual report](https://www.sec.gov/Archives/edgar/data/36405/000110465924029337/tm242570d1_ncsr.htm) gives its allocation on 31 December 2023. Atlas maps the reported sectors to its US industries. Within a group, baseline output determines the split.
