@@ -104,7 +104,7 @@ export function DayClock() {
     <Chronometer running={running} period={clockPeriod(speed)} />
     <div className="ctl">
       <Register day={day} review={review != null} busy={busy} speed={speed} />
-      <span className="pace">{review != null ? 'Review' : busy ? 'Updating' : running ? (speed === .03 ? 'On board' : 'Running') : 'Paused'}</span>
+      <span className="pace">{review != null ? 'Review' : busy ? 'Updating' : running ? (speed === .03 ? 'On board' : `${speed === .25 ? '¼' : speed} d/s`) : 'Paused'}</span>
     </div>
     <div className="speed" role="group" aria-label="Days per second">
       {SPEEDS.map((s, i) => <button key={s} aria-label={speedLabel(s)} aria-pressed={speed === s}

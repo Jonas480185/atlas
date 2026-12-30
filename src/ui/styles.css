@@ -111,10 +111,24 @@ button:focus-visible, select:focus-visible, [role=slider]:focus-visible { outlin
   font-size: clamp(20px, 1.65vw, 31px); text-transform: uppercase; color: #fff8e9; margin-right: -.16em;
 }
 .compass { width: 1.74em; height: 1.74em; color: var(--gold); flex: none; }
-.topline .links { display: flex; margin-left: auto; align-items: center; gap: clamp(12px, 1.65vw, 34px); }
+.topline .links {
+  display: flex; margin-left: auto; align-items: center; gap: 1px; border-radius: 5px;
+  background: #05111c; box-shadow: 0 0 0 1px #385468b0, 0 5px 15px #01081154;
+}
 .links > button,.links :is(.view,.key) > button {
   display: flex; align-items: center; gap: 7px; color: #d3dfe4; font-weight: 510;
-  font-size: 14px; white-space: nowrap; min-height: 40px; text-decoration: none;
+  font-size: 14px; white-space: nowrap; min-height: 38px; text-decoration: none;
+  background: linear-gradient(#192e3c, #0b1924); box-shadow: inset 0 1px #8db4c429, inset 0 -2px #030b1299;
+  transition: box-shadow .22s var(--ease), color .22s var(--ease);
+}
+.links > :first-child { border-radius: 5px 0 0 5px; }
+.links > :last-child { border-radius: 0 5px 5px 0; }
+.links > button:is(:hover,[aria-expanded=true]),.links :is(.view,.key) > button:is(:hover,[aria-expanded=true]) {
+  box-shadow: inset 0 1px #f7d18475, inset 0 -2px #c7904d; background: linear-gradient(#2b3940, #12212b);
+}
+.links > button:active,.links :is(.view,.key) > button:active { box-shadow: inset 0 2px 7px #0009; }
+@media (min-width: 1251px) {
+  .links > button,.links :is(.view,.key) > button { padding-inline: clamp(8px, .75vw, 14px); }
 }
 .links .symbol { color: #a7bdc9; }
 .links :is(button:hover,button[aria-expanded=true]),.links button:is(:hover,[aria-expanded=true]) .symbol { color: var(--gold); }
