@@ -81,6 +81,20 @@ This is an adaptive input-output model in the tradition of Hallegatte's ARIO, wi
 - Households cut spending by `incomeMultiplier` of lost income. Only `priceLoss` of a price rise counts as lost income, since the rest is earned by shippers and producers.
 - Tariffs shift sourcing with a constant elasticity (`tariffElasticity`) over `tariffDays`.
 
+### Reading the market panel
+
+The container rate is the modelled price of shipping containers relative to its baseline. Consumer prices measure the cost of the household basket. The world figure weights each area by its baseline value added. A reading of +0.50% means that the basket costs 0.50% more than usual on that day. It gives no annual rate of inflation.
+
+The **simulated stock index** is a separate experiment. Give each area and industry one hypothetical producer. Let `x₀` be its normal output, `x` its current output and `c` its unit cost index, with a normal value of 1. Assume fixed selling prices, a starting margin `m = 0.10` and a constant price-to-earnings multiple. Each unit of additional cost reduces this margin one for one.
+
+```text
+index = 100 × Σ [x × max(0, 1 − (c − 1) / m)] / Σ x₀
+```
+
+At unchanged output, a producer whose unit cost rises from 1.00 to 1.01 loses a tenth of its contribution. The floor applies to each producer separately. Freight and tariffs already enter through input prices. Adding them again would count their effects twice.
+
+The [calculation](../src/sim/economy.ts) reads the economy at each snapshot and has no effect on orders, prices or routes. The margin is an illustrative assumption. Atlas uses no market quotes, expectations or trading data. The [tests](../tests/equities.test.ts) cover the normal level, output changes, costs, the loss floor and review of an earlier day.
+
 ## 5. Historical comparisons
 
 [The comparison script](../scripts/backtest.ts) checks three historical disruptions. `npm run backtest -- --check` compares the results with the [table in the app](../src/ui/validation.json). `npm run backtest` updates it. These are retrospective checks. The model also uses traffic observations and prices to set some of its inputs.

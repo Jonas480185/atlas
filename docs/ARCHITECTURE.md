@@ -26,7 +26,15 @@ flowchart LR
 - **Fleet.** 4,200 markers (2,200 at low quality) sail modelled cargo flows, each standing for several ships. The worker announces departures, course changes and arrivals. The renderer computes positions from the clock.
 - **Rendering.** Land and sea are a cube-sphere quadtree that refines towards the camera and is displaced by real height and depth data. Thirteen straits and harbours load a sharper patch on approach. Output goes through HDR bloom and tone mapping. An initial pixel budget limits the cost on high-density screens. Resolution adapts to the frame interval. Moving the view for a panel updates the projection without reallocating the drawing buffers.
 - **Harbours and cities.** Close to the ground, 209 ports and 994 cities are built from three instanced shapes. Only what is near the camera is generated, and always the same way. On first approach, Atlas fetches a compressed set of local coastlines. Each 96 km window uses the finer land polygons that locate the quays. One 192 × 192 single-channel tile is on the GPU at a time. If the optional file is unavailable, the global coast still works.
-- **Time travel.** The worker takes snapshots at day boundaries even when a fast frame crosses several days. Network changes carry a version counter so a route returns to normal even when the closure ends within one frame. Review reads recorded snapshots. Branching rebuilds the day by replaying the action log on a fixed quarter-day grid. A hidden tab suspends both clocks.
+- **Time travel.** The worker takes snapshots at day boundaries and whenever an intervention starts, changes or ends, including closures that expire between days at high speed. Network changes carry a version counter so a route returns to normal even when the closure ends within one frame. Review reads recorded snapshots. Branching rebuilds the day by replaying the action log on a fixed quarter-day grid. A hidden tab suspends both clocks.
+
+## From the map to a recorded day
+
+Dragging a tool onto the globe and choosing a target by name both call the same [intervention builder](../src/ui/interventions.ts). In a two-way tariff scenario, reapplying a missing direction leaves the existing rate alone.
+
+The [market panel](../src/ui/Markets.tsx) and [time controls](../src/ui/Timeline.tsx) read the same recorded observations. A threshold crossing creates a dated entry in the log. During a fast run the HUD can show one movement while the log keeps the others. The [history store](../src/ui/store.ts) thins older chart samples while keeping their extremes and first crossings. Rewinding hides future values and messages. The time scale stays fixed while dragging across the start of an intervention.
+
+The clock hand follows the interpolated ship clock. React updates the charts on simulation snapshots. Moving the pointer over a price chart previews a reading without advancing the simulation.
 
 ## Following a diversion
 
