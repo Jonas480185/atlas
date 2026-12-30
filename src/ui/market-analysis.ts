@@ -33,14 +33,14 @@ export function trace(data: Sample[], key: Indicator, width: number, height: num
   const { high, low } = extremes(data, key);
   const peer = compare ? comparison(key) : null;
   const other = peer && extremes(data, peer);
-  const bottom = Math.min(normal - range, low[key], peer && other ? other.low[peer] : normal);
+  const bottom = key === 'rerouted' ? 0 : Math.min(normal - range, low[key], peer && other ? other.low[peer] : normal);
   const top = Math.max(normal + range, high[key], peer && other ? other.high[peer] : normal);
   const first = data[0].day;
   const span = data[data.length - 1].day - first || 1;
   const x = (p: Sample) => ((p.day - first) / span) * width;
   const y = (v: number) => 4 + (top - v) / (top - bottom) * (height - 8);
   const path = (k: Indicator) => data.map((p, i) => `${i ? 'L' : 'M'}${x(p).toFixed(2)} ${y(p[k]).toFixed(2)}`).join('');
-  return { line: path(key), x, y, base: y(normal), high, low, peer, second: peer && path(peer) };
+  return { line: path(key), x, y, top, bottom, base: y(normal), high, low, peer, second: peer && path(peer) };
 }
 
 // Earnings and household prices step once per whole day. A partial-day

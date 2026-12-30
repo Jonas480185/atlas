@@ -32,7 +32,7 @@ function stock(title: string, description: string): Measure {
 function fx(key: Pair): Measure {
   const title = FX[key].join('/');
   return {
-    name: `${title} simulation`, short: `Sim. ${title}`, normal: 1, range: .0001, adverse: -1,
+    name: `${title} simulation`, short: `Sim. ${title}`, normal: 1, range: .0002, adverse: -1,
     description: 'The exchange rate follows relative household prices instantly. Interest rates and trading are outside this model.',
     format: value => (value * referenceRate(key)).toFixed(key === 'usdJpy' ? 2 : 4),
     levels: [.0005, .001, .0025, .005, .01, .02, .05],
