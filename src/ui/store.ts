@@ -8,6 +8,7 @@ import { extremes, indicators, milestones } from './impact';
 import { intervention, TOOLS, type Place, type Settings } from './interventions';
 import type { Globe, Layer, Pick, Tool } from '../globe/Globe';
 import type { Detour } from '../globe/detour';
+import { sampleCadence } from '../globe/frame-budget';
 import { altitude, setSound, strike } from './sound';
 
 export interface Sample extends MarketValues { day: number; scheduledEnd?: number; equity: number; gdp: number; cpi: number; arrivals: number; energy: number; box: number; tanker: number; bulk: number; waiting: number; rerouted: number }
@@ -126,10 +127,12 @@ export async function boot(canvas: HTMLCanvasElement, labels: HTMLElement) {
   const base = new URL(import.meta.env.BASE_URL, document.baseURI).href, q = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const small = Math.min(innerWidth, innerHeight) < 600 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 4, low = q.get('q') === 'low' || (small && q.get('q') !== 'high');
   try {
+    // Measure while the world and renderer load, before creating any 3D frames.
+    const finishCadence = sampleCadence();
     const ships = low ? 2200 : 4200; worker = new Worker(new URL('../sim/worker.ts', import.meta.url), { type: 'module' });
     worker.onerror = (e) => set({ status: 'error', error: e.message || 'The simulation stopped' }); worker.onmessage = (e: MessageEvent<FromWorker>) => receive(e.data); send({ type: 'init', base, ships });
     const [world, { Globe }] = await Promise.all([fetchWorld(base), import('../globe/Globe')]); if (get().status === 'error') return; set({ world, step: 'Drawing coasts and depths' });
-    globe = new Globe(canvas, labels, world, ships, calm, !low); globe.onPick = (p) => { if (get().tool || dropped) { dropped = false; return; } select(p, false); }; const g0 = globe, tap = g0.ctl.onTap; g0.ctl.onTap = (x, y) => (get().tool ? dropAt(x, y) : tap(x, y)); g0.ctl.onTouch = () => stopStory?.(); setInterval(() => altitude(g0.stats().alt), 250); await globe.load(base); globe.start(); if (calm) globe.ctl.fly(HOME, 0);
+    globe = new Globe(canvas, labels, world, ships, calm, !low); globe.onPick = (p) => { if (get().tool || dropped) { dropped = false; return; } select(p, false); }; const g0 = globe, tap = g0.ctl.onTap; g0.ctl.onTap = (x, y) => (get().tool ? dropAt(x, y) : tap(x, y)); g0.ctl.onTouch = () => stopStory?.(); setInterval(() => altitude(g0.stats().alt), 250); await globe.load(base); globe.start(finishCadence()); if (calm) globe.ctl.fly(HOME, 0);
     set({ step: 'Balancing the world economy' }); globeReady = true; tryStart();
   } catch (e) { const m = e instanceof Error ? e.message : String(e); set({ status: 'error', error: /webgl/i.test(m) ? 'This browser could not start WebGL 2, which the globe needs. Turn on hardware acceleration or try another browser.' : m }); }
 }

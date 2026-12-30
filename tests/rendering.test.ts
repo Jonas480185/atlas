@@ -53,6 +53,13 @@ describe('adaptive resolution', () => {
     expect(run(budget, 1000 / 15, 55)).toBeLessThan(1.25);
   });
 
+  it('uses four complete intervals even on a short cached load', () => {
+    const budget = new FrameBudget();
+    budget.calibrate([33.3, 33.4, 33.3, 33.3]);
+    budget.reset(1.25);
+    expect(run(budget, 1000 / 30, 240)).toBe(1.25);
+  });
+
   it('ignores a partial first interval when loading starts between frames', () => {
     for (const first of [.04, 16.7]) {
       const budget = new FrameBudget();
@@ -63,7 +70,7 @@ describe('adaptive resolution', () => {
   });
 
   it('still scales down for a 30 fps scene on a faster screen or without a reliable measurement', () => {
-    for (const data of [[], [33.3, 33.4], [...hz30, 16.7], [25, 30, 40, 60]]) {
+    for (const data of [[], [33.3, 33.4], [16.7, 33.3, 33.4, 33.3], [...hz30, 16.7], [25, 30, 40, 60]]) {
       const budget = new FrameBudget();
       budget.calibrate(data);
       expect(run(budget, 1000 / 30, 400)).toBe(.6);

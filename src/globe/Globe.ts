@@ -2,7 +2,7 @@ import { Color, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from
 import { toXYZ, type World } from '../sim/data';
 import type { AreaDetail, Snapshot, Voyage } from '../sim/engine';
 import { Controller } from './controller';
-import { FrameBudget, sampleCadence } from './frame-budget';
+import { FrameBudget } from './frame-budget';
 import { Harbours } from './harbours';
 import { Heavens } from './heavens';
 import { Markers } from './markers';
@@ -72,16 +72,14 @@ export class Globe {
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize(); this.makeLabels();
   }
   async load(base: string) {
-    const finish = sampleCadence();
-    try {
-      await Promise.all([
-        this.solids.load(base), this.ports.load(base),
-        this.planet.load(base, this.hi && this.gl.capabilities.maxTextureSize >= 8192, this.gl,
-          iso => this.w.areaOf[iso] ?? this.w.R - 1, l => { this.countries = l; this.landLabels(); }),
-      ]);
-    } finally { this.budget.calibrate(finish()); }
+    await Promise.all([
+      this.solids.load(base), this.ports.load(base),
+      this.planet.load(base, this.hi && this.gl.capabilities.maxTextureSize >= 8192, this.gl,
+        iso => this.w.areaOf[iso] ?? this.w.R - 1, l => { this.countries = l; this.landLabels(); }),
+    ]);
   }
-  start() {
+  start(cadence?: number[]) {
+    if (cadence) this.budget.calibrate(cadence);
     if (this.raf || document.hidden) return;
     this.last = performance.now();
     let previous: number | undefined;
