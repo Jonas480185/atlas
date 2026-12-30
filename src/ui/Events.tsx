@@ -35,7 +35,7 @@ export function useBulletins() {
 
 export function inspectItem(n: Bulletin) {
   const w = useAtlas.getState().world!;
-  if (n.metric) inspectMarket(n.metric);
+  if (n.metric) inspectMarket(n.metric, n.day);
   else if (n.passage != null) select({ kind: 'passage', passage: n.passage });
   else if (n.gateway != null) select({ kind: 'port', port: n.gateway });
   else if (n.area != null) select({ kind: 'area', area: n.area, iso: w.areas[n.area].id, name: w.areas[n.area].name });

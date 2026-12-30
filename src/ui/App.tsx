@@ -6,7 +6,7 @@ import { Banner, Caption, Feed, Status } from './Hud';
 import { Inspector } from './Inspector';
 import { Model } from './Model';
 import { Hover, MapKey } from './MapKey';
-import { Markets } from './Markets';
+import { Markets, MarketMove } from './Markets';
 import { arm, bare, boot, endStory, getGlobe, live, select, setPlaying, showOverlay, useAtlas } from './store';
 import { TOOLS } from './interventions';
 import { Timeline } from './Timeline';
@@ -69,6 +69,7 @@ function Instruments() {
     <Tools />
     <SuezCallout />
     <Markets />
+    <MarketMove items={items} />
     <Feed items={items} />
     {(drawer || log) && <aside key={log ? 'log' : sel?.kind ?? 'world'} aria-label={log ? 'Activity' : sel ? 'Selection' : 'World'}>
       <button className="close dismiss" aria-label="Close panel" onClick={close}><Icon name="close" /></button>
@@ -112,7 +113,7 @@ export function App() {
     fit();
     addEventListener('resize', fit);
     return () => removeEventListener('resize', fit);
-  }, [ready, drawer, caption, comparing, atPort, riding, tool, hidden]);
+  }, [ready, drawer, caption, comparing, atPort, riding, tool, hidden, intro]);
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       const el = e.target as Element;

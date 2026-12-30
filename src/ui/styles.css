@@ -160,11 +160,23 @@ aside .solid { background: #244252; }
 .operation b { font-size: 16px; font-weight: 610; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .operation span,.operation .symbol { color: #ffa08a; white-space: nowrap; }
 .operation em { font-weight: 680; color: var(--ink); }
-.operation.confirmed { animation: confirm .65s var(--ease); }
+.operation.confirmed { animation: confirm .52s var(--ease); }
+.operation.confirmed::before,.operation.confirmed::after {
+  content: ''; position: absolute; pointer-events: none; width: 50%; height: 100%; top: 0;
+  background: linear-gradient(90deg, transparent, #ffae7077 97%, var(--bright)); opacity: 0;
+  animation: seal .75s var(--ease);
+}
+.operation.confirmed::before { left: 0; }
+.operation.confirmed::after { right: 0; scale: -1 1; }
+@keyframes seal {
+  from { opacity: .8; transform: translateX(-100%); }
+  36% { opacity: .6; transform: translateX(0); }
+  to { opacity: 0; }
+}
 .operation:hover { background: #4b2b26; }
 @keyframes confirm {
   0% { transform: translateY(-18px) scaleX(.8); }
-  45% { background-color: #a14c35; }
+  45% { transform: translateY(2px); }
 }
 .feed {
   position: absolute; z-index: 4; left: var(--edge); bottom: calc(var(--dock) + 18px);

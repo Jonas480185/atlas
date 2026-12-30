@@ -17,8 +17,8 @@ const pct = (n: number) => fmt.pct(n, 2);
 const points = (v: number) => (v * 100).toFixed(2);
 export const measures: Record<Indicator, Measure> = {
   equity: {
-    name: 'Simulated stocks', short: 'Sim. stocks', normal: 1, range: .001, adverse: -1,
-    description: 'An earnings-based index of producers. Sales follow output. Higher input costs eat into a 10% margin at fixed selling prices. Normal is 100.',
+    name: 'Simulated stock index', short: 'Sim. index', normal: 1, range: .001, adverse: -1,
+    description: 'This simulated stock index tracks producers’ earnings. Output sets sales volume. Higher input costs reduce a 10% margin at fixed selling prices. Normal is 100. No live quotes.',
     format: points, levels: [.005, .01, .02, .05, .1, .2, .3, .5],
   },
   cpi: {
@@ -107,4 +107,27 @@ export function milestones(series: Sample[]): Bulletin[] {
     }
   }
   return items.sort((a, b) => b.day - a.day);
+}
+
+const headlineMarkets = ['equity', 'cpi', 'box'] as const;
+export type Move = { metric: typeof headlineMarkets[number]; day: number };
+
+/** A skip or fast clock may cross several thresholds. Show a single
+ * reading, preserving all the others in the event log. */
+export function nextMove(items: Bulletin[], after: number): Move | null {
+  for (const metric of headlineMarkets) {
+    const report = items.find(n => n.day > after && n.metric === metric);
+    if (report) return { metric, day: report.day };
+  }
+  return null;
+}
+
+/** Keep updating a worsening shock, stopping at its actual peak if it
+ * recovers. A 30-day jump can end long after the first threshold. */
+export function movement(history: Sample[], { metric, day }: Move) {
+  let peak = nearest(history, day);
+  for (let i = peak + 1; i < history.length; i++) {
+    if ((history[i][metric] - history[peak][metric]) * measures[metric].adverse > 0) peak = i;
+  }
+  return history.slice(Math.max(0, peak - 30), peak + 1);
 }

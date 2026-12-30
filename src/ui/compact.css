@@ -76,6 +76,7 @@
   .ticker { min-height: 42px; }
   .market-chart { scroll-margin-block: 20px; }
   .tools { top: 50%; }
+  .market-move { left: 59%; }
 }
 @media (min-width: 860px) and (max-width: 979px) and (min-height: 641px) {
   .tools { top: 48%; }
@@ -150,6 +151,10 @@
       linear-gradient(0deg,#020a12ee, #020a12d9 61%, transparent) bottom / 100% 231px no-repeat;
   }
   .launch { top: 107px; height: 39px; }
+  .market-move { bottom: calc(var(--dock) + 77px); left: 50%; }
+  .read-move { gap: 8px; padding: 9px 10px; }
+  .read-move > svg { width: clamp(42px, 18vw, 75px); }
+  .read-move em { margin-right: 3px; }
   .tools {
     left: 0; width: 100%; padding: 0 5px;
     display: grid; grid-template-columns: repeat(6,minmax(0,1fr));
@@ -249,6 +254,9 @@
   .course .board { padding: 10px; }
   .banner.voyage { gap: 5px; }
   .banner.voyage span { font-size: 11px; }
+  .read-move > span { font-size: 13px; }
+  .read-move > svg { width: 45px; }
+  .market-move .dismiss { width: 30px; }
 }
 
 
@@ -330,6 +338,10 @@
   .launch { left: var(--edge); top: var(--head); height: 34px; padding: 0 8px; gap: 6px; font-size: 13px; }
   .launch .action-art,.launch .symbol { display: none; }
   .comparing .tools { display: none; }
+  .market-move { bottom: calc(var(--dock) + 5px); left: 55%; }
+  .read-move { padding: 6px 9px; gap: 7px; }
+  .read-move > span { font-size: 13px; }
+  .read-move strong { font-size: 18px; }
   .suez-stop { bottom: calc(var(--dock) + 6px); left: var(--edge); translate: none; }
   .banner { bottom: calc(var(--dock) + 4px); padding: 6px 9px; }
   .banner:not(.voyage) strong { flex-basis: auto; }
@@ -347,5 +359,5 @@
   .markets,.suez .course { right: max(var(--edge), env(safe-area-inset-right)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .chrome,.chrome *,.chrome *::before,.chrome *::after,.dials * { animation: none !important; transition: none !important; }
+  .chrome,.chrome *,.chrome *::before,.chrome *::after,.dials *,.dials *::after { animation: none !important; transition: none !important; }
 }

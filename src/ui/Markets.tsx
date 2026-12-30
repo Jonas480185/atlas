@@ -1,6 +1,6 @@
-import { useEffect, useId, useMemo, useState, type PointerEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { fmt } from './charts';
-import { deviation, extremes, indicators, measures, nearest } from './impact';
+import { deviation, extremes, indicators, measures, movement, nearest, nextMove, type Bulletin, type Move } from './impact';
 import { Icon } from './Symbols';
 import { lookBack, openWorld, setPlaying, showOverlay, useAtlas, visibleHistory, type Indicator, type Sample } from './store';
 
@@ -11,8 +11,8 @@ export function reviewDay(day: number) {
   lookBack(day);
 }
 
-export function inspectMarket(indicator: Indicator) {
-  useAtlas.setState({ indicator });
+export function inspectMarket(indicator: Indicator, marketDay: number | null = null) {
+  useAtlas.setState({ indicator, marketDay });
   showOverlay('market');
 }
 
@@ -42,7 +42,8 @@ function Spark({ data, metric }: { data: Sample[]; metric: Indicator }) {
 
 function Chart({ metric, data, expanded }: { metric: Indicator; data: Sample[]; expanded: boolean }) {
   const m = measures[metric], gradient = useId();
-  const [picked, setPicked] = useState<number | null>(null);
+  const picked = useAtlas(s => s.marketDay);
+  const setPicked = (marketDay: number | null) => useAtlas.setState({ marketDay });
   const [hover, setHover] = useState<number | null>(null);
   const busy = useAtlas(s => s.busy);
   const plot = useMemo(() => trace(data, metric, 260, 74), [data, metric]);
@@ -74,7 +75,7 @@ function Chart({ metric, data, expanded }: { metric: Indicator; data: Sample[]; 
     </div>
     <div className="quote">
       <strong>{m.format(value)}</strong>
-      <span>{metric === 'equity' ? fmt.pct(value, 2) : cursor != null ? `Day ${Math.floor(point.day)}` : metric === 'rerouted' ? 'at sea' : 'vs normal'}</span>
+      <span>{cursor != null ? `Day ${Math.floor(point.day)}` : metric === 'equity' ? fmt.pct(value, 2) : metric === 'rerouted' ? 'at sea' : 'vs normal'}</span>
     </div>
     <div className="market-chart" role="slider" tabIndex={0} aria-label={`${m.name} history. Use arrows to inspect, Enter to view a day.`}
       aria-valuemin={0} aria-valuemax={data.length - 1} aria-valuenow={index}
@@ -136,12 +137,69 @@ export function Markets() {
           aria-label={`${m.name} ${m.format(v)}. Inspect history`}
           onClick={() => {
             if (expanded || matchMedia('(max-width: 979px), (max-height: 640px)').matches) inspectMarket(key);
-            else useAtlas.setState({ indicator: key });
+            else useAtlas.setState({ indicator: key, marketDay: null });
           }}>
           <span>{m.name}</span><em>{m.short}</em><Spark metric={key} data={short} />
           <b>{m.format(v)}</b>
         </button>;
       })}
     </div>
+  </section>;
+}
+
+/** A short, dated reading rather than a stream of flashing prices. The
+ * chart and log remain available after the banner leaves the map. */
+export function MarketMove({ items }: { items: Bulletin[] }) {
+  const history = useAtlas(s => s.history), busy = useAtlas(s => s.busy);
+  const hidden = useAtlas(s => !!(s.bare || s.caption || s.intro || s.overlay || s.riding || s.tool || s.tray ||
+    s.drawer || s.model || s.review != null || s.suez));
+  const [move, setMove] = useState<Move | null>(null);
+  const [hold, setHold] = useState(false);
+  const now = history[history.length - 1].day;
+  const seen = useRef(now);
+  const wasBusy = useRef(false);
+
+  useEffect(() => {
+    if (hidden || now < seen.current) {
+      seen.current = now;
+      setMove(null);
+      setHold(false);
+    } else if (!busy && now > seen.current && (!move || wasBusy.current)) {
+      const reading = nextMove(items, seen.current);
+      seen.current = now;
+      setMove(reading);
+      setHold(false);
+    }
+    wasBusy.current = busy;
+  }, [items, now, hidden, busy, move]);
+  useEffect(() => {
+    if (!move || hold) return;
+    const end = window.setTimeout(() => setMove(null), 5200);
+    return () => clearTimeout(end);
+  }, [move, hold]);
+
+  if (!move || hidden || busy || move.day > now) return null;
+  const { metric } = move, data = movement(history, move);
+  const m = measures[metric], p = data[data.length - 1], day = p.day;
+  const value = metric === 'equity' ? fmt.pct(p.equity, 2) : m.format(p[metric]);
+  const { line, x, y, base } = trace(data, metric, 100, 42);
+  return <section className="market-move" key={move.day} aria-label="Market update"
+    onFocus={() => setHold(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setHold(false); }}
+    onPointerEnter={e => { if (e.pointerType === 'mouse') setHold(true); }}
+    onPointerLeave={e => { if (!e.currentTarget.contains(document.activeElement)) setHold(false); }}>
+    <button className="read-move" onClick={() => inspectMarket(metric, day)}>
+      <svg viewBox="-2 -2 106 46" aria-hidden="true">
+        <path d={`M0 ${base}H100`} className="normal" />
+        <path d={`${line}V${base}H0Z`} fill="currentColor" opacity=".14" />
+        <path d={line} className="sweep" pathLength="1" />
+        <circle cx={x(p)} cy={y(p[metric])} r="3" fill="currentColor" />
+      </svg>
+      <span role="status"><em>Day {Math.floor(day)}</em> {m.name}
+        <span><strong>{value}</strong>{metric === 'box' ? 'normal' : 'vs normal'}<Icon name="external" /></span>
+      </span>
+    </button>
+    <button className="dismiss" aria-label="Dismiss update" onClick={() => { seen.current = now; setMove(null); setHold(false); }}>
+      <Icon name="close" />
+    </button>
   </section>;
 }

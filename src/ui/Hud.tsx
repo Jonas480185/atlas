@@ -49,7 +49,7 @@ export function Feed({ items }: { items: Bulletin[] }) {
   const open = useAtlas(s => s.overlay === 'log');
   const signal = items.find(n => n.metric);
   const recent = items.find(n => !n.metric);
-  const latest = [signal, recent].filter((n): n is Bulletin => !!n).sort((a, b) => b.day - a.day);
+  const latest = [signal, recent].filter((n): n is Bulletin => !!n);
   if (!items.length) return null;
   return <div className="feed">
     <button className="log-link" onClick={() => showOverlay(open ? null : 'log')} aria-expanded={open}>
@@ -58,7 +58,7 @@ export function Feed({ items }: { items: Bulletin[] }) {
     <ol>{latest.map(n =>
       <li key={`${n.day}-${n.text}`} className={`${n.tone} ${busy || review != null ? '' : 'arrive'}`}>
         <button className="day-link" disabled={busy} aria-label={`View day ${Math.floor(n.day)}`} onClick={() => reviewDay(n.day)}>D{Math.floor(n.day)}</button>
-        <button className="headline" onClick={() => inspectItem(n)}>{n.text}</button>
+        <button className="headline" title={n.text} onClick={() => inspectItem(n)}>{n.text}</button>
       </li>)}
     </ol>
   </div>;

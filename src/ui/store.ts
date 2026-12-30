@@ -19,11 +19,11 @@ export interface State {
     | { shot: 'arrival' | 'impact'; port: number; since: number; detour: null } | null;
   status: 'loading' | 'ready' | 'error'; step: string; error: string; world: World | null; snap: Snapshot | null; lanes: Lane[]; news: NewsItem[]; history: Sample[]; marks: Mark[];
   speed: number; playing: boolean; layer: Layer; fleet: number; sel: Pick; detail: AreaDetail | null; pass0: Float32Array; perMarker: number; span: number; model: boolean; toast: string; busy: boolean;
-  indicator: Indicator; overlay: Overlay | null; settings: Settings;
+  indicator: Indicator; marketDay: number | null; overlay: Overlay | null; settings: Settings;
   /** armed event tool, and the first country of a tariff */ tool: Tool | null; first: Place | null; tray: boolean; drawer: boolean; review: number | null; caption: { text: string; i: number; n: number } | null; riding: boolean; intro: boolean; bare: boolean; sound: boolean; clouds: boolean; sun: number;
 }
 export const SPEEDS = [0.25, 1, 3, 8];
-const blank = { overlay: null, review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
+const blank = { overlay: null, marketDay: null, review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
 export const useAtlas = create<State>(() => ({ status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, indicator: 'equity', settings: { severity: 1, duration: 60 }, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
 const set = useAtlas.setState, get = useAtlas.getState;
 let worker: Worker | null = null; let globe: Globe | null = null;
@@ -271,7 +271,7 @@ export function arm(tool: Tool | null) {
     if (globe) globe.ctl.drift = false;
   }
   set({
-    tool, first: null, tray: false, overlay: null,
+    tool, first: null, tray: false, overlay: null, marketDay: null,
     ...(definition && { drawer: false, settings: { duration: definition.duration, severity: definition.severity } }),
   });
   globe?.aim(null, !!tool);
@@ -284,7 +284,7 @@ export function showOverlay(overlay: Overlay | null) {
     select(null);
     set({ drawer: false });
   }
-  set({ overlay, tray: false });
+  set({ overlay, tray: false, ...(overlay !== 'market' && { marketDay: null }) });
 }
 
 export function openWorld() {
@@ -348,7 +348,7 @@ export function setFleet(fleet: number) { set({ fleet }); globe?.setFilter(fleet
 export function select(sel: Pick, fly = true) {
   const { world: w, riding, sel: old } = get();
   if (riding && (sel?.kind !== 'ship' || old?.kind !== 'ship' || sel.id !== old.id)) leave();
-  set({ sel, overlay: null, tray: false, detail: null, drawer: !!sel || (get().drawer && !sel && old == null) });
+  set({ sel, overlay: null, marketDay: null, tray: false, detail: null, drawer: !!sel || (get().drawer && !sel && old == null) });
   globe?.select(null); globe?.selectShip(sel?.kind === 'ship' ? sel.id : -1); if (globe) globe.ctl.drift = false;
   if (sel?.kind === 'area') globe?.select(sel.area); send({ type: 'select', area: get().review == null && sel?.kind === 'area' ? sel.area : null }); if (!w || !sel || !globe) return; const d = globe.ctl.to.dist;
   if (sel.kind === 'passage') { const p = w.net.passages[sel.passage]; globe.ctl.fly({ lon: p.lon, lat: p.lat, dist: Math.min(d, 1.32) }); }

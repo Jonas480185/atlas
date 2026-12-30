@@ -74,3 +74,8 @@
 .dial .knob { fill: var(--bright); }
 .dial .ring { background: #081724f7; }
 .dial.on .ring { animation: lock .48s var(--ease); }
+.dial.on:not(.locked) .ring::after {
+  content: ''; position: absolute; inset: -2px; pointer-events: none; opacity: 0;
+  border: 2px solid var(--alarm); border-radius: 50%; animation: ripple .75s .2s ease-out;
+}
+@keyframes ripple { from { opacity: .8; } to { transform: scale(1.7); opacity: 0; } }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadWorld } from '../src/sim/nodeWorld';
-import { deviation, extremes, milestones, nearest } from '../src/ui/impact';
+import { deviation, extremes, milestones, movement, nearest, nextMove } from '../src/ui/impact';
 import { activeName, daysLeft, intervention, targets, TOOLS } from '../src/ui/interventions';
 import { pushSample, type Sample } from '../src/ui/store';
 
@@ -50,11 +50,21 @@ describe('market history', () => {
   it('reports the actual reading once when several thresholds are crossed at once', () => {
     const run = [point(0), point(1, { equity: .943 }), point(2), point(3, { equity: .94 })];
     expect(milestones(run)).toEqual([
-      { day: 1, tone: 'bad', text: 'Simulated stocks −5.70% vs normal', metric: 'equity' },
+      { day: 1, tone: 'bad', text: 'Simulated stock index −5.70% vs normal', metric: 'equity' },
     ]);
     expect(milestones([...run, point(4, { cpi: 1.001, box: 1.1 })]).map(n => n.metric))
       .toEqual(['cpi', 'box', 'equity']);
     expect(milestones(run.slice(0, 1))).toEqual([]);
+  });
+
+  it('shows a single dated move after skipping and keeps the worst actual value', () => {
+    const run = [point(0), point(1, { equity: .943 }), point(2, { equity: .93 }), point(3, { cpi: 1.03 })];
+    const items = milestones(run);
+    const move = nextMove(items, 0)!;
+    expect(move).toEqual({ day: 1, metric: 'equity' });
+    expect(movement(run, move).at(-1)).toEqual(run[2]);
+    expect(nextMove(items, 1)).toEqual({ day: 3, metric: 'cpi' });
+    expect(nextMove(items, 3)).toBeNull();
   });
 
   it('keeps the first observed low and uses the actual intervention time for the cursor', () => {
