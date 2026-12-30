@@ -13,7 +13,7 @@ import { Arcs, Courses, Lanes } from './ribbons';
 import type { Detour } from './detour';
 import { Vessels } from './vessels';
 
-export type Layer = 'none' | 'output' | 'prices' | 'stocks';
+export type Layer = 'none' | 'output' | 'prices' | 'stocks' | 'imports';
 export type Pick = { kind: 'area'; area: number; iso: string; name: string } | { kind: 'ship'; id: number } | { kind: 'passage'; passage: number } | { kind: 'port'; port: number } | null;
 interface Label { el: HTMLElement; p: Vector3; prio: number; kind: 'passage' | 'land' | 'port'; min: number; w: number; hot: boolean }
 export type Tool = 'passage' | 'port' | 'blockade' | 'lockdown' | 'tariff';
@@ -152,7 +152,16 @@ export class Globe {
   setEdges(e: Float32Array, jump = false) { this.lanes.set(e, jump); }
   /** Colours countries on a scale that adapts to the size of the shock; returns the value at full colour. */
   paint(layer: Layer, s: Snapshot): number {
-    const val = (i: number) => (layer === 'output' ? s.gdp[i] - 1 : layer === 'prices' ? 1 - s.cpi[i] : Math.min(0, s.cover[i] - 1)); let top = 0;
+    const val = (i: number) => {
+      switch (layer) {
+        case 'output': return s.gdp[i] - 1;
+        case 'imports': return s.arrivals[i] - 1;
+        case 'prices': return 1 - s.cpi[i];
+        case 'stocks': return Math.min(0, s.cover[i] - 1);
+        case 'none': return 0;
+      }
+    };
+    let top = 0;
     for (let i = 0; i < this.w.R - 1; i++) if (this.w.areas[i].pop > 3e6) top = Math.max(top, Math.abs(val(i))); const span = layer === 'stocks' ? 1 : [0.005, 0.01, 0.02, 0.05, 0.1, 0.2].find((x) => x >= top * 0.8) ?? 0.4;
     const f = (i: number) => {
       if (layer === 'none' || i >= this.w.R) return NONE;
