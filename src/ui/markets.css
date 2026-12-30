@@ -175,6 +175,13 @@ main.comparing .markets:not(.expanded),main.riding .markets:not(.expanded) { top
   .markets:not(.expanded) .market-chart svg { height: 48px; }
   .markets:not(.expanded) .world-link { margin: 0; min-height: 33px; height: 33px; }
 }
+@media (min-width: 980px) and (min-height: 641px) and (max-height: 690px) {
+  .markets:not(.expanded) .ticker:not(.instrument) { min-height: 32px; }
+  .markets:not(.expanded) .quote strong { font-size: 30px; }
+  .markets:not(.expanded) .market-switch button { min-height: 32px; }
+  .markets:not(.expanded) :is(.extreme,.chart-jump,.chart-jump button) { min-height: 30px; }
+  .markets:not(.expanded) .chart-ends { margin-top: 4px; }
+}
 @media (max-width: 360px) {
   .compare { padding-inline: 5px; font-size: 12px; }
   .compare svg { display: none; }
