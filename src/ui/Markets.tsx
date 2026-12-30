@@ -40,7 +40,7 @@ export function Markets({ items }: { items: Bulletin[] }) {
       removeEventListener('resize', measure);
       globe.setMarketBounds(null);
     };
-  }, [expanded, position, obscured, travelling]);
+  }, [expanded, position, obscured, travelling, review != null]);
   const [small, setSmall] = useState(() => matchMedia(compactWatch).matches);
   const group = groupOf(chosen);
   const remembered = useRef<Record<string, Indicator>>({ Stocks: 'us500', FX: 'eurUsd', Economy: 'cpi' });

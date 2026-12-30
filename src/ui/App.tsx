@@ -68,14 +68,17 @@ function Instruments() {
     </header>
     <Tools />
     <SuezCallout />
-    <Markets items={items} />
+    <div className="inspection">
+      <Markets items={items} />
+      {(drawer || log) && <aside key={log ? 'log' : sel?.kind ?? 'world'} aria-label={log ? 'Activity' : sel ? 'Selection' : 'World'}>
+        <button className="close dismiss" aria-label="Close panel" onClick={close}><Icon name="close" /></button>
+        {log ? <Events items={items} /> : sel ? <Inspector sel={sel} /> : <><WorldPanel /><Events items={items} /></>}
+      </aside>}
+      <Banner />
+    </div>
     <MarketMove items={items} />
     <Feed items={items} />
-    {(drawer || log) && <aside key={log ? 'log' : sel?.kind ?? 'world'} aria-label={log ? 'Activity' : sel ? 'Selection' : 'World'}>
-      <button className="close dismiss" aria-label="Close panel" onClick={close}><Icon name="close" /></button>
-      {log ? <Events items={items} /> : sel ? <Inspector sel={sel} /> : <><WorldPanel /><Events items={items} /></>}
-    </aside>}
-    <Timeline /><Banner />
+    <Timeline />
   </>;
 }
 

@@ -76,11 +76,13 @@ export function Chart({ metric, data, expanded, signal }: { metric: Indicator; d
   const primaryY = y(value) / .82;
   const secondaryY = peer ? y(point[peer]) / .82 : 0;
   // Separate labels in CSS pixels even when two curves meet at the baseline.
-  const close = Math.abs(primaryY - secondaryY) < 27;
-  const firstAbove = primaryY <= secondaryY;
-  const direct = (first: boolean) => close
-    ? `clamp(${first === firstAbove ? 8 : 32}px, calc(${(primaryY + secondaryY) / 2}% ${first === firstAbove ? '-' : '+'} 12px), 100% - ${first === firstAbove ? 32 : 8}px)`
-    : `clamp(8px, ${first ? primaryY : secondaryY}%, 100% - 8px)`;
+  const midpoint = (primaryY + secondaryY) / 2;
+  const direct = (first: boolean) => {
+    const position = first ? primaryY : secondaryY;
+    return first === (primaryY <= secondaryY)
+      ? `clamp(9px, min(${position}%, ${midpoint}% - 11px), 100% - 31px)`
+      : `clamp(31px, max(${position}%, ${midpoint}% + 11px), 100% - 9px)`;
+  };
   return <div className={`chart-detail ${tone}`}>
     <div className="chart-name">
       {expanded ? <>
