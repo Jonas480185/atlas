@@ -8,48 +8,109 @@ import { Markers } from './markers';
 import { Planet, type Country } from './planet';
 import { Post } from './post';
 import { Solids } from './solids';
-import { Arcs, Lanes } from './ribbons';
+import { Arcs, Courses, Lanes } from './ribbons';
+import type { Detour } from './detour';
 import { Vessels } from './vessels';
 
 export type Layer = 'none' | 'output' | 'prices' | 'stocks';
 export type Pick = { kind: 'area'; area: number; iso: string; name: string } | { kind: 'ship'; id: number } | { kind: 'passage'; passage: number } | { kind: 'port'; port: number } | null;
-interface Label { el: HTMLElement; p: Vector3; prio: number; kind: 'passage' | 'land' | 'port'; min: number; w: number }
+interface Label { el: HTMLElement; p: Vector3; prio: number; kind: 'passage' | 'land' | 'port'; min: number; w: number; hot: boolean }
 export type Tool = 'passage' | 'port' | 'blockade' | 'lockdown' | 'tariff';
 export interface Target { kind: 'passage' | 'port' | 'area'; i: number; name: string; x: number; y: number }
 const LOSS = new Color('#ff2f7d'), GAIN = new Color('#19c9b0'), NONE = { c: new Color(0), a: 0, h: 0 };
 const MAJOR = ['suez', 'panama', 'hormuz', 'malacca', 'mandeb', 'gibraltar', 'good_hope', 'taiwan', 'bosporus'];
 
+/** Leave room for HDR, multisampling and bloom before measuring the first frames. */
+export function initialScale(width: number, height: number, device: number, hi: boolean) {
+  const budget = hi ? 2_025_000 : 1_350_000;
+  return Math.min(device, hi ? 2 : 1.5, Math.max(0.6, Math.sqrt(budget / (width * height))));
+}
+
 export class Globe {
   private gl: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(32, 1, 0.01, 20); ctl: Controller; planet: Planet; private solids: Solids; marks: Markers; ports: Harbours; private heavens: Heavens; private post: Post; private lanes: Lanes; private arcs: Arcs; private policy: Arcs; private route: Arcs; ships: Vessels;
   private res = new Vector2(); private camPos = new Vector3(); private last = performance.now(); private raf = 0; private labels: Label[] = []; private countries: Country[] = []; private dirty = true; private lastCam = new Vector3(); private labelClock = 0;
   day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private slow = 0; private fast = 0; fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
-  onFrame: (() => void) | null = null; labelsOn = true; private replayDay: number | null = null; private routeOf: unknown = null; private armed = false; private leaning = 0;
+  readonly overlays = new Set<() => void>();
+  readonly dialBounds: [number, number, number, number][] = [];
+  private courses: Courses;
+  labelsOn = true; private replayDay: number | null = null; private routeOf: unknown = null; private armed = false; private leaning = 0;
   onPick: (p: Pick) => void = () => {}; onHover: (p: Pick, x: number, y: number) => void = () => {};
   constructor(readonly canvas: HTMLCanvasElement, readonly root: HTMLElement, readonly w: World, n: number, calm: boolean, readonly hi: boolean) {
     this.gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); this.gl.setClearColor(0x000000); this.gl.info.autoReset = true; this.planet = new Planet(hi); this.post = new Post(this.gl, hi ? 4 : 2, hi ? 6 : 5); this.solids = new Solids(this.planet.u); this.marks = new Markers(w, this.planet.u); if (!hi) this.dpr = Math.min(this.dpr, 1.5);
     this.lanes = new Lanes(w, this.res, this.camPos); this.arcs = new Arcs(this.res); this.policy = new Arcs(this.res); this.route = new Arcs(this.res); this.ships = new Vessels(w, this.res, this.camPos, n, this.planet.u);
-    this.ports = new Harbours(w, this.planet.u, hi ? 1 : 0.6); this.ships.berth = (p, k, len, a, b) => this.ports.berth(p, k, len, a, b);
+    const gate = this.marks.gates[w.net.passages.findIndex(p => p.id === 'suez')];
+    this.courses = new Courses(this.res, this.camPos, gate ? toXYZ(gate.lon, gate.lat, [0, 0, 0]) : [0, 0, 0]);
+    this.scene.add(this.courses.mesh);
+    this.ports = new Harbours(w, this.planet.u, hi ? 1 : 0.6, calm); this.ships.berth = (p, k, len, a, b) => this.ports.berth(p, k, len, a, b);
     this.heavens = new Heavens(this.planet.u); this.scene.add(this.heavens.group, this.planet.group, this.ports.group, this.solids.group, this.marks.group, this.lanes.mesh, this.route.mesh, this.ships.mesh, this.ships.hulls.group, this.arcs.mesh, this.policy.mesh); this.ctl = new Controller(this.cam, canvas, calm); this.ctl.ground = (x, y) => this.ground(x, y);
     this.ctl.onTap = (x, y) => this.onPick(this.pick(x, y)); this.ctl.onHover = (x, y) => this.hover(x, y);
     canvas.addEventListener('pointerleave', () => { this.setHover(255); this.onHover(null, 0, 0); });
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize(); this.makeLabels();
   }
   async load(base: string) { await Promise.all([this.solids.load(base), this.ports.load(base), this.planet.load(base, this.hi && this.gl.capabilities.maxTextureSize >= 8192, this.gl, (iso) => this.w.areaOf[iso] ?? this.w.R - 1, (l) => { this.countries = l; this.landLabels(); })]); }
-  start() { this.last = performance.now(); const f = () => { this.raf = requestAnimationFrame(f); this.frame(); }; f(); }
-  dispose() { cancelAnimationFrame(this.raf); this.gl.dispose(); }
-  setInset(l: number, r: number, t: number, b: number) { this.inset = { l, r, t, b }; this.resize(); }
+  start() {
+    if (this.raf || document.hidden) return;
+    this.last = performance.now();
+    const f = () => { this.raf = requestAnimationFrame(f); this.frame(); };
+    f();
+  }
+  suspend() { cancelAnimationFrame(this.raf); this.raf = 0; }
+  dispose() { this.suspend(); this.gl.dispose(); }
+  private desiredInset = this.inset;
+  setInset(l: number, r: number, t: number, b: number) {
+    this.desiredInset = { l, r, t, b };
+    if (this.ctl.calm || !this.raf) {
+      this.inset = this.desiredInset;
+      this.resize();
+    }
+  }
+  private fitFrame(dt: number) {
+    if (this.inset === this.desiredInset) return;
+    const goal = this.desiredInset, next = { ...this.inset }, step = 1 - Math.exp(-dt * 10);
+    let aligned = true;
+    for (const k of ['l', 'r', 't', 'b'] as const) {
+      if (Math.abs(goal[k] - next[k]) > .5) aligned = false;
+      next[k] += (goal[k] - next[k]) * step;
+    }
+    this.inset = aligned ? goal : next;
+    this.resize();
+  }
+  private nativeRatio = 0;
   private resize() {
-    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.gl.setPixelRatio(this.dpr); this.gl.setSize(w, h, false); this.post.size(Math.round(w * this.dpr), Math.round(h * this.dpr)); this.res.set(w, h); this.cam.aspect = w / h;
+    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
+    const changed = w !== this.res.x || h !== this.res.y || devicePixelRatio !== this.nativeRatio;
+    if (changed) {
+      this.nativeRatio = devicePixelRatio;
+      this.dpr = initialScale(w, h, devicePixelRatio, this.hi);
+      this.fast = this.slow = 0;
+    }
+    // Panel changes only move the camera. Reallocating the drawing buffers here
+    // used to cause a hitch each time an inspector or a story caption changed.
+    if (changed || this.gl.getPixelRatio() !== this.dpr) {
+      this.gl.setDrawingBufferSize(w, h, this.dpr);
+      this.post.size(this.canvas.width, this.canvas.height);
+      this.res.set(w, h);
+    }
     // narrow windows need a wider lens so the globe still fits
     const { l, r, t, b } = this.inset, free = Math.max(0.36, Math.min(w - l - r, h - t - b) / h); this.cam.fov = free < 0.86 ? (2 * Math.atan((Math.tan((16 * Math.PI) / 180) * 0.86) / free) * 180) / Math.PI : 32;
     this.cam.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h); this.dirty = true;
   }
   // --- data
-  clock(day: number, rate: number) { this.live = day; if (this.replayDay != null) return; this.target = day; this.rate = rate; if (Math.abs(day - this.day) > 3) this.day = day; }
+  clock(day: number, rate: number) {
+    this.live = day;
+    if (this.replayDay != null) return;
+    this.target = day;
+    this.rate = rate;
+    // Only a running clock can interpolate a small difference.
+    if (!rate || Math.abs(day - this.day) > 3) this.day = day;
+  }
   private live = 0;
   /** shows an earlier day; null returns to the present */
   replay(day: number | null) { this.replayDay = day; this.ships.replay(day); if (day == null) { this.target = this.day = this.live; } else { this.day = this.target = day; this.rate = 0; } }
-  setVoyages(v: Voyage[], at: number) { this.ships.set(v, at); }
+  setVoyages(v: Voyage[], at: number) {
+    this.ships.set(v, at);
+    if (this.replayDay != null) this.ships.replay(this.replayDay);
+  }
   setBase(b: Float32Array) { this.lanes.setBase(b); }
   setEdges(e: Float32Array, jump = false) { this.lanes.set(e, jump); }
   /** Colours countries on a scale that adapts to the size of the shock; returns the value at full colour. */
@@ -61,7 +122,10 @@ export class Globe {
       const v = val(i) / span, m = Math.min(1, Math.abs(v)), k = Math.pow(m, 0.8); return { c: v < 0 ? LOSS : GAIN, a: m < 0.03 ? 0 : 0.12 + 0.8 * k, h: m < 0.06 ? 0 : k };
     }; const rings = new Map(s.events.filter((e) => e.area != null && (e.kind === 'blockade' || e.kind === 'output')).map((e) => [e.area!, e.severity])); this.planet.setColors((i) => ({ ...f(i), ring: rings.has(i) ? 0.45 + 0.55 * rings.get(i)! : 0 })); this.marks.set(s.events);
     const at = (i: number): [number, number] => [this.w.areas[i].lon, this.w.areas[i].lat], pol = s.events.filter((e) => e.from && e.to).flatMap((e) => e.from!.flatMap((a) => e.to!.map((b) => ({ a: at(a), b: at(b), width: 3.2, kind: 0 as const, blocked: 1 })))); this.policy.set(pol, (lo, la) => toXYZ(lo, la, [0, 0, 0]) as number[]);
-    for (const l of this.labels) if (l.kind === 'passage') { const p = +l.el.dataset.p!; l.el.classList.toggle('hot', s.severity[p] > 0.02); }
+    for (const l of this.labels) if (l.kind === 'passage') {
+      const hot = s.severity[+l.el.dataset.p!] > 0.02;
+      if (hot !== l.hot) { l.el.classList.toggle('hot', hot); l.hot = hot; this.dirty = true; }
+    }
     return span;
   }
   select(area: number | null, detail?: AreaDetail) {
@@ -73,13 +137,65 @@ export class Globe {
     this.arcs.set(l.map((x) => ({ a: x.k ? at(area) : at(x.a), b: x.k ? at(x.a) : at(area), width: 0.9 + 3.4 * Math.sqrt(x.v / m), kind: x.k, blocked: x.b / x.v })), (lo, la) => toXYZ(lo, la, [0, 0, 0]) as number[]);
   }
   selectShip(id: number) { this.selShip = id; this.ships.sel = id; this.routeOf = null; if (id < 0) this.route.set([], () => []); this.ships.mat.uniforms.uSel.value = id; }
+  showDetour(detour: Detour | null) {
+    this.courses.set(detour);
+    this.dirty = true;
+    this.ships.mat.uniforms.uFocus.value = detour ? 1 : 0;
+    this.ships.mat.uniforms.uSel.value = detour?.track.v.id ?? this.selShip;
+  }
+  private marker = new Vector3();
+  private harbourLight: { up: Vector3; along: Vector3 } | null = null;
+  /** Frame the quay from offshore, with light behind the gantries. */
+  destination(port: number | null) {
+    this.dirty = true;
+    this.harbourLight = null;
+    if (port == null) return;
+    const view = this.ports.view(port);
+    if (!view) return;
+    const portrait = this.cam.aspect < .85;
+    const heading = (view.heading - (portrait ? 29 : 21) + 540) % 360 - 180;
+    const offset = portrait ? 7 : Math.min(14, this.cam.aspect * 9.2);
+    const up = new Vector3().fromArray(toXYZ(view.lon, view.lat, [0, 0, 0]));
+    const along = new Vector3().fromArray(toXYZ(view.lon, view.lat + 90, [0, 0, 0]))
+      .applyAxisAngle(up, -(heading - offset) * Math.PI / 180);
+    this.harbourLight = { up, along };
+    return { ...view, heading, dist: portrait ? 1.0074 : 1.0066, tilt: 1.414 };
+  }
+  shipScreen(id: number) {
+    const p = this.marker.fromArray(this.ships.pos, 3 * id);
+    if (p.dot(this.camPos) < 1.02) return null;
+    p.multiplyScalar(1.0014).project(this.cam);
+    return { x: (1 + p.x) * this.res.x / 2, y: (1 - p.y) * this.res.y / 2 };
+  }
   /** draws the course of the selected ship */
   private drawRoute() { const T = this.selShip >= 0 ? this.ships.tracks[this.selShip] : null; if (!T || T === this.routeOf) return; this.routeOf = T; const ll = (i: number): [number, number] => [(Math.atan2(T.xyz[3 * i], T.xyz[3 * i + 2]) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, T.xyz[3 * i + 1]))) * 180) / Math.PI]; const l = []; for (let i = 1; i < T.cum.length; i++) l.push({ a: ll(i - 1), b: ll(i), width: 2.4, kind: 0 as const, blocked: T.v.status === 2 ? 1 : 0, lift: 0 }); this.route.set(l.slice(0, 72), (lo, la) => toXYZ(lo, la, [0, 0, 0]) as number[]); }
+  // Keep the low light just off the bow when boarding. Looking around then
+  // leaves the sun in place, and the same sunlight slider still sets its height.
+  private deckLight = new Vector3();
+  private deckShip = -1;
   ride(id: number | null) {
-    if (id == null) { this.ctl.board(null); return; } const p = new Vector3(), d = new Vector3();
-    this.ctl.board(() => { const T = this.ships.tracks[id]; if (!T || T.cum.length < 2) return null; p.fromArray(this.ships.pos, 3 * id).multiplyScalar(1.0004); const h = new Vector3().fromArray(this.ships.dir, 3 * id); if (d.lengthSq() < 0.5) d.copy(h); else { d.lerp(h, 0.06); d.addScaledVector(p, -d.dot(p) / p.lengthSq()).normalize(); if (d.lengthSq() < 0.5) d.copy(h); } return { p, d }; });
+    if (id == null) { this.ctl.board(null); return; }
+    this.deckShip = id;
+    const p = new Vector3(), d = new Vector3(), h = new Vector3();
+    this.ctl.board(() => {
+      const t = this.ships.tracks[id];
+      if (!t || t.cum.length < 2) return null;
+      p.fromArray(this.ships.pos, 3 * id).setLength(1.00027);
+      h.fromArray(this.ships.dir, 3 * id);
+      if (d.lengthSq() < 0.5) {
+        d.copy(h);
+        const angle = -(this.ctl.ride?.yaw ?? 0) - Math.min(.25, this.cam.aspect * .16);
+        this.deckLight.crossVectors(d, p).normalize().multiplyScalar(Math.sin(angle)).addScaledVector(d, Math.cos(angle));
+      } else {
+        d.lerp(h, 0.06);
+        d.addScaledVector(p, -d.dot(p) / p.lengthSq()).normalize();
+        if (d.lengthSq() < 0.5) d.copy(h);
+      }
+      this.planet.u.uDeck.value.copy(p).normalize();
+      return { p, d };
+    });
   }
-  shock(lon: number, lat: number) { this.planet.shock(lon, lat); }
+  shock(lon: number, lat: number) { if (!this.ctl.calm) this.planet.shock(lon, lat); }
   /** screen position of a place, or null when it is behind the globe */
   screen(lon: number, lat: number): { x: number; y: number } | null { const p = toXYZ(lon, lat, [0, 0, 0]), v = new Vector3(p[0], p[1], p[2]); if (v.dot(this.camPos) < 1.02) return null; v.project(this.cam); return { x: ((v.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - v.y) / 2) * this.canvas.clientHeight }; }
   /** what an event tool would hit at this point of the screen */
@@ -110,7 +226,7 @@ export class Globe {
   private hover(x: number, y: number) { if (this.armed) return; const p = this.pick(x, y); this.setHover(p?.kind === 'area' ? p.area : 255); this.canvas.style.cursor = p ? 'pointer' : 'grab'; this.onHover(p, x, y); }
   // --- labels
   private add(text: string, lon: number, lat: number, kind: Label['kind'], prio: number, min: number, el = document.createElement('span')) {
-    el.className = `lb ${kind}`; el.textContent = text; this.root.append(el); const p = toXYZ(lon, lat, [0, 0, 0]); this.labels.push({ el, p: new Vector3(p[0], p[1], p[2]).multiplyScalar(1.002), prio, kind, min, w: text.length * 6.2 + 16 }); return el;
+    el.className = `lb ${kind}`; el.textContent = text; this.root.append(el); const p = toXYZ(lon, lat, [0, 0, 0]); this.labels.push({ el, p: new Vector3(p[0], p[1], p[2]).multiplyScalar(1.002), prio, kind, min, w: text.length * 6.2 + 16, hot: false }); return el;
   }
   private makeLabels() {
     this.w.net.passages.forEach((p, i) => {
@@ -124,28 +240,65 @@ export class Globe {
   }
   private landLabels() { for (const [, n, lon, lat, rank] of this.countries) if (rank <= 5) this.add(n, lon, lat, 'land', 30 - rank * 2, rank <= 2 ? 3.6 : rank <= 3 ? 2.1 : 1.6); this.dirty = true; }
   private placeLabels() {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, v = new Vector3(), dist = this.ctl.cur.dist, used: [number, number, number, number][] = [], { l, r, t, b } = this.inset;
-    for (const L of [...this.labels].sort((a, c) => c.prio + (c.el.classList.contains('hot') ? 200 : 0) - a.prio - (a.el.classList.contains('hot') ? 200 : 0))) {
-      let on = this.labelsOn && !this.ctl.ride && (dist < L.min || L.el.classList.contains('hot')); if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
+    const { x: w, y: h } = this.res, v = new Vector3(), dist = this.ctl.cur.dist, used = this.dialBounds.slice(), { l, r, t, b } = this.inset;
+    if (this.dirty) this.labels.sort((a, c) => Number(c.hot) - Number(a.hot) || c.prio - a.prio);
+    for (const L of this.labels) {
+      const focus = this.courses.mesh.visible;
+      const relevant = !this.harbourLight && (!focus || (L.kind === 'passage' && ['suez', 'good_hope'].includes(this.w.net.passages[+L.el.dataset.p!].id)));
+      let on = relevant && this.labelsOn && !this.ctl.ride && (dist < L.min || L.hot); if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
       if (on) {
         v.project(this.cam); const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, flip = L.kind !== 'land' && x + L.w > w - r, off = L.kind === 'land' ? -L.w / 2 : flip ? -L.w : 0, box: [number, number, number, number] = [x + off, y - 10, x + off + L.w, y + 10];
         L.el.classList.toggle('flip', flip); on = x + Math.min(off, 0) > l + 4 && x < w - r - 8 && box[2] < w - r && y > Math.max(t, 64) + 8 && y < h - b - 20 && !used.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]); if (on) { used.push(box); L.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; }
-      } L.el.classList.toggle('on', on); if (L.el instanceof HTMLButtonElement) L.el.tabIndex = on ? 0 : -1;
+      } L.el.classList.toggle('on', on); if (L.el instanceof HTMLButtonElement && L.el.tabIndex !== (on ? 0 : -1)) L.el.tabIndex = on ? 0 : -1;
     }
   }
   // --- loop
   private frame() {
     const now = performance.now(), raw = (now - this.last) / 1000, dt = Math.min(0.1, raw); this.last = now; this.mean += (Math.min(raw, 2) - this.mean) * 0.08; this.fps = 1 / this.mean;
     // drop resolution when frames run long, restore it when there is headroom
-    if (raw > 0.024 && raw < 1.5) { this.fast = 0; if (++this.slow > 45 && this.dpr > 0.6) { this.dpr = Math.max(0.6, this.dpr * 0.85); this.slow = 0; this.resize(); } } else { this.slow = Math.max(0, this.slow - 2); if (raw < 0.0175 && ++this.fast > 600 && this.dpr < Math.min(devicePixelRatio, 2)) { this.dpr = Math.min(devicePixelRatio, 2, this.dpr * 1.12); this.fast = 0; this.resize(); } }
+    this.fitFrame(dt);
+    const ceiling = Math.min(devicePixelRatio, this.hi ? 2 : 1.5);
+    if (raw > 0.024 && raw < 1.5) {
+      this.fast = 0;
+      if (++this.slow > 45 && this.dpr > 0.6) { this.dpr = Math.max(0.6, this.dpr * 0.85); this.slow = 0; this.resize(); }
+    } else {
+      this.slow = Math.max(0, this.slow - 2);
+      if (raw < 0.0175 && ++this.fast > 600 && this.dpr < ceiling) { this.dpr = Math.min(ceiling, this.dpr * 1.12); this.fast = 0; this.resize(); }
+    }
     if (this.rate > 0) { this.day += this.rate * dt; this.target += this.rate * dt; const e = this.target - this.day; this.day += e * Math.min(1, dt * 3); }
-    const S = this.ships, ride = !!this.ctl.ride; S.update(this.day, now / 1000); this.ctl.update(Math.min(0.25, raw)); this.camPos.copy(this.cam.position); this.cam.updateMatrixWorld(); const alt = this.cam.position.length() - 1, u = this.planet.u;
+    const S = this.ships, ride = !!this.ctl.ride || this.ctl.pullingAway;
+    S.aboard = ride;
+    S.sel = ride ? this.deckShip : this.selShip;
+    S.update(this.day, now / 1000);
+    this.ctl.update(Math.min(0.25, raw));
+    this.camPos.copy(this.cam.position);
+    this.cam.updateMatrixWorld();
+    const alt = this.cam.position.length() - 1, u = this.planet.u;
     // the sun hangs off to one side, so relief always throws shade and the night side stays in view
-    const s = toXYZ(this.ctl.cur.lon - (ride ? 60 : 52) + (this.sun - 0.5) * 240, 16, [0, 0, 0]); this.sunTo.set(s[0], s[1], s[2]); (u.uSun.value as Vector3).lerp(this.sunTo, Math.min(1, dt * 3)).normalize();
+    const light = (this.sun - 0.5) * 240, deck: Vector3 = u.uDeck.value;
+    if (this.ctl.ride || this.ctl.pullingAway) {
+      const angle = (4 + light) * Math.PI / 180;
+      this.sunTo.copy(this.deckLight).addScaledVector(deck, -this.deckLight.dot(deck))
+        .normalize().multiplyScalar(Math.cos(angle)).addScaledVector(deck, Math.sin(angle));
+    } else if (this.harbourLight && alt < .17) {
+      const { up, along } = this.harbourLight, angle = (1 + light) * Math.PI / 180;
+      deck.set(0, 0, 0);
+      this.sunTo.copy(along).multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle));
+    } else {
+      deck.set(0, 0, 0);
+      const s = toXYZ(this.ctl.cur.lon - 52 + light, 16, [0, 0, 0]);
+      this.sunTo.set(s[0], s[1], s[2]);
+    }
+    (u.uSun.value as Vector3).lerp(this.sunTo, Math.min(1, dt * (ride ? 6 : 3))).normalize();
     this.leaning += ((ride ? 1 : Math.max(0, Math.min(1, (0.62 - alt) / 0.22))) - this.leaning) * Math.min(1, dt * 5); S.model = this.leaning; const px = (2 * Math.tan((this.cam.fov * Math.PI) / 360)) / this.canvas.clientHeight; S.len = Math.max(0.0011, alt * px * (alt > 0.12 ? 24 : 24 + (0.12 - alt) * 160)); if (ride) S.len = Math.min(S.len, 0.0024);
-    this.planet.update(dt, this.cam, this.ctl.cur.lon, this.ctl.cur.lat, alt); this.heavens.update(alt); S.mat.uniforms.uT.value = (now / 1000) % 2000; this.ports.update(dt, this.camPos, alt, S.len); this.marks.update(dt); this.lanes.update(dt, alt); this.arcs.update(dt, now / 1000); this.policy.update(dt, now / 1000); this.drawRoute(); this.route.update(dt, now / 1000); this.route.mesh.visible = !ride; this.lanes.mesh.visible = !ride;
-    const m = S.mat.uniforms; m.uAlt.value = alt; m.uPx.value = px; m.uModel.value = S.model; m.uLen.value = S.len; this.lanes.mat.uniforms.uDim.value += ((ride ? 0.25 : this.selArcs() ? 0.45 : 1) - this.lanes.mat.uniforms.uDim.value) * Math.min(1, dt * 4);
-    this.info = this.post.render(this.scene, this.cam, now / 1000); this.labelClock += dt; this.onFrame?.();
+    this.planet.update(dt, this.cam, this.ctl.cur.lon, this.ctl.cur.lat, alt); this.heavens.update(alt); S.mat.uniforms.uT.value = (now / 1000) % 2000; this.ports.update(dt, this.camPos, alt, S.len, this.ctl.cur); this.marks.update(dt); this.lanes.update(dt, alt); this.arcs.update(dt, now / 1000); this.policy.update(dt, now / 1000); this.drawRoute(); this.route.update(dt, now / 1000); this.route.mesh.visible = !ride; this.lanes.mesh.visible = !ride && !this.harbourLight;
+    if (this.courses.mesh.visible) this.courses.update(dt, this.ctl.calm);
+    const m = S.mat.uniforms; m.uAlt.value = alt; m.uPx.value = px; m.uModel.value = S.model; m.uLen.value = S.len; this.lanes.mat.uniforms.uDim.value += ((ride ? 0.25 : this.courses.mesh.visible ? 0.13 : this.selArcs() ? 0.45 : 1) - this.lanes.mat.uniforms.uDim.value) * Math.min(1, dt * 4);
+    this.info = this.post.render(this.scene, this.cam, now / 1000); this.labelClock += dt;
+    const previousDials = this.dialBounds.length;
+    this.dialBounds.length = 0;
+    for (const draw of this.overlays) draw();
+    if (previousDials !== this.dialBounds.length) this.dirty = true;
     if (this.dirty || (this.lastCam.distanceToSquared(this.camPos) > 1e-9 && this.labelClock > 0)) { this.placeLabels(); this.lastCam.copy(this.camPos); this.dirty = false; this.labelClock = 0; }
   }
   sun = 0.5; private sunTo = new Vector3(); private info = { calls: 0, tris: 0 };

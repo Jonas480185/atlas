@@ -1,5 +1,6 @@
 import { AdditiveBlending, BufferAttribute, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, NormalBlending, RGBAFormat, ShaderMaterial, Vector2, Vector3 } from 'three';
 import type { World } from '../sim/data';
+import type { Detour } from './detour';
 
 const quad = () => { const g = new InstancedBufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 const EXPAND = /* glsl */ `
@@ -22,10 +23,15 @@ export class Lanes {
     }
     const g = quad(); g.setAttribute('a', new InstancedBufferAttribute(new Float32Array(a), 3)); g.setAttribute('b', new InstancedBufferAttribute(new Float32Array(b), 3)); g.setAttribute('e', new InstancedBufferAttribute(new Float32Array(e), 1)); g.instanceCount = e.length;
     this.mat = new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTex: { value: this.tex }, uRes: { value: res }, uCam: { value: cam }, uAlt: { value: 1 }, uDim: { value: 1 } },
-      vertexShader: `attribute vec3 a,b; attribute float e; uniform sampler2D uTex; uniform vec2 uRes; uniform vec3 uCam; uniform float uAlt; varying float vS,vI,vG; ${EXPAND}
+      vertexShader: `attribute vec3 a,b; attribute float e; uniform sampler2D uTex; uniform vec2 uRes; uniform vec3 uCam; uniform float uAlt; varying float vS,vI,vG,vLoss,vDash; ${EXPAND}
       void main(){ vec4 d=texelFetch(uTex,ivec2(int(mod(e,128.)),int(e/128.)),0); float v=d.x, s=pow(v,.55); vI=clamp(s*.115,0.,1.); float ref=max(d.y,1.2); vG=smoothstep(.18,1.1,(v-d.y)/ref)*smoothstep(.8,3.,v); vS=position.y; vI*=smoothstep(.0,.25,dot(normalize(a),normalize(uCam-a)));
-      float px=(.7+min(s,14.)*.24+vG*1.3)*mix(1.1,1.,smoothstep(.1,1.4,uAlt)); if(v<.15) px=0.; gl_Position=expand(a,b,position.y,position.x,px,uRes); }`,
-      fragmentShader: `varying float vS,vI,vG; uniform float uDim; void main(){ float c=1.-abs(vS); c=c*c*(3.-2.*c); vec3 k=mix(vec3(.26,.72,.80),vec3(1.,.22,.60),vG); gl_FragColor=vec4(k*c*(vI*.55+vG*.95)*uDim,1.); }` });
+      // Retain a faint, broken trace of the busiest abandoned lanes.
+      vLoss=smoothstep(.72,1.,1.-v/ref)*smoothstep(4.,24.,d.y)*smoothstep(.05,.4,dot(normalize(a),normalize(uCam-a)));
+      vDash=position.x*max(1.,floor(.5+length(a-b)*uRes.y/max(.05,length(uCam-a))*.15));
+      float px=(.7+min(s,14.)*.24+vG*1.3)*mix(1.1,1.,smoothstep(.1,1.4,uAlt)); if(v<.15) px=0.; px=max(px,1.6*vLoss); gl_Position=expand(a,b,position.y,position.x,px,uRes); }`,
+      fragmentShader: `varying float vS,vI,vG,vLoss,vDash; uniform float uDim; void main(){ float c=1.-abs(vS); c=c*c*(3.-2.*c); vec3 k=mix(vec3(.26,.72,.80),vec3(1.,.22,.60),vG);
+      float ghost=vLoss*smoothstep(.20,.35,abs(fract(vDash)-.5));
+      gl_FragColor=vec4((k*(vI*.55+vG*.95)+vec3(.18,.30,.34)*ghost)*c*uDim,1.); }` });
     this.mesh = new Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2;
   }
   setBase(b: Float32Array) { this.base.set(b); }
@@ -33,6 +39,84 @@ export class Lanes {
   update(dt: number, alt: number) {
     this.mat.uniforms.uAlt.value = alt; if (this.moving <= 0) return; this.moving -= dt; const k = 1 - Math.exp(-dt * 1.6), d = this.tex.image.data as unknown as Float32Array;
     for (let i = 0; i < this.now.length; i++) { this.now[i] += (this.to[i] - this.now[i]) * k; d[4 * i] = this.now[i]; d[4 * i + 1] = this.base[i]; } this.tex.needsUpdate = true;
+  }
+}
+
+/** One instanced draw for both remaining courses. Spacing follows accumulated
+ * distance, so the marks run smoothly through bends in the shipping graph. */
+export class Courses {
+  private g = quad();
+  private mat: ShaderMaterial;
+  mesh: Mesh;
+  constructor(res: Vector2, cam: Vector3, gate: ArrayLike<number>) {
+    this.mat = new ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { uRes: { value: res }, uCam: { value: cam }, uGate: { value: gate }, uT: { value: 0 } },
+      vertexShader: /* glsl */ `
+        attribute vec3 a,b,info;
+        uniform vec2 uRes;
+        uniform vec3 uCam,uGate;
+        varying float vSide,vKm,vNew,vFade;
+        ${EXPAND}
+        void main(){
+          vSide=position.y;
+          vKm=mix(info.x,info.y,position.x);
+          vNew=info.z;
+          vFade=smoothstep(0.,.16,dot(normalize(a),normalize(uCam-a)));
+          // Leave a gap where the original route hits the closure.
+          if(vNew<.5) vFade*=smoothstep(.022,.042,distance(mix(a,b,position.x),uGate));
+          gl_Position=expand(a,b,vSide,position.x,mix(3.2,3.8,vNew),uRes);
+        }`,
+      fragmentShader: /* glsl */ `
+        varying float vSide,vKm,vNew,vFade;
+        uniform float uT;
+        void main(){
+          float p=abs(vSide);
+          float dash=1.-smoothstep(.22,.31,abs(fract(vKm/235.)-.5));
+          float wave=smoothstep(.46,.93,fract(vKm/1150.-uT*.8));
+          float on=mix(dash*.7,smoothstep(vKm-550.,vKm+20.,uT*14200.),vNew);
+          float core=1.-smoothstep(.25,.58,p);
+          vec3 colour=mix(vec3(.72,1.3,1.65),vec3(1.6,.59,.08)+vec3(1.8,1.6,1.2)*wave,vNew);
+          gl_FragColor=vec4(mix(vec3(.012,.024,.044),colour,core),on*vFade*(1.-smoothstep(.67,1.,p)));
+        }`
+    });
+    this.mesh = new Mesh(this.g, this.mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 7;
+    this.mesh.visible = false;
+  }
+  set(detour: Detour | null) {
+    this.mesh.visible = !!detour;
+    this.mat.uniforms.uT.value = 0;
+    if (!detour) return;
+    const a: number[] = [], b: number[] = [], info: number[] = [];
+    const from = new Vector3(), to = new Vector3(), point = new Vector3();
+    for (const [k, xyz] of [detour.original, detour.track.xyz].entries()) {
+      let km = 0;
+      for (let i = 3; i < xyz.length; i += 3) {
+        from.fromArray(xyz, i - 3);
+        to.fromArray(xyz, i);
+        const distance = from.angleTo(to) * 6371;
+        if (distance < 0.01) continue;
+        const count = Math.ceil(distance / 75);
+        for (let j = 0; j <= count; j++) {
+          point.lerpVectors(from, to, j / count).setLength(1.003);
+          if (j > 0) { b.push(point.x, point.y, point.z); info.push(km, km + distance / count, k); km += distance / count; }
+          if (j < count) a.push(point.x, point.y, point.z);
+        }
+      }
+    }
+    const previous = this.g;
+    this.g = quad();
+    this.g.setAttribute('a', new InstancedBufferAttribute(Float32Array.from(a), 3));
+    this.g.setAttribute('b', new InstancedBufferAttribute(Float32Array.from(b), 3));
+    this.g.setAttribute('info', new InstancedBufferAttribute(Float32Array.from(info), 3));
+    this.g.instanceCount = info.length / 3;
+    this.mesh.geometry = this.g;
+    previous.dispose();
+  }
+  update(dt: number, calm: boolean) {
+    this.mat.uniforms.uT.value = calm ? 3 : this.mat.uniforms.uT.value + dt;
   }
 }
 

@@ -10,21 +10,25 @@ export function Model() {
   return (
     <dialog ref={ref} className="model" onClose={close} onClick={(e) => e.target === ref.current && ref.current?.close()} aria-labelledby="mt"><div>
       <header><h2 id="mt">How Atlas works</h2><button className="text" onClick={() => ref.current?.close()}>Close</button></header>
-      <p className="lead">The starting point is measured data. What happens after an event is a model. It shows mechanisms and rough size, not a forecast.</p>
+      <p className="lead">Atlas starts from trade data for 2023. The simulation shows how a disruption could travel through supply chains. It cannot predict the size of a real crisis.</p>
       <h3>From a closed strait to a dearer car</h3>
       <ol><li><b>Ships.</b> Every cargo flow takes its cheapest sea route. When a passage shuts, the captain compares waiting with going round, and ships already at sea turn off where the new route leaves the old one.</li><li><b>Freight.</b> Longer routes use up ships. Rates climb steeply once the fleet is short.</li><li><b>Stocks.</b> Goods arrive late or not at all. Firms live off stock, then ration.</li><li><b>Output.</b> A factory short of an essential input slows down, which leaves its own customers short.</li><li><b>Prices.</b> Scarcity and freight costs pass through to buyers, who spend less or buy elsewhere.</li></ol>
+      <h3>Following a ship around the Cape</h3>
+      <p>The extra days compare arrival times for one simulated ship just before and after the canal closes. The ship count estimates how many vessels changed course at sea and are still on that voyage.</p>
+      <p>“Visit port” pauses the run 21 days later. The figures cover the destination economy across all routes. Imports count goods that cleared the queue that day, by value. The chart marks the low since the diversion. Firms can draw on stocks while deliveries fall, so output may change much later.</p>
       <h3>What is measured</h3>
       <table className="txt"><thead><tr><th>Data</th><th>Used for</th></tr></thead><tbody>
         <tr><td><a href="https://www.oecd.org/en/data/datasets/inter-country-input-output-tables.html" target="_blank" rel="noreferrer">OECD Inter-Country Input-Output tables</a>, 2023</td><td>Which industry buys what from whom, in {w ? w.R : 92} economies and 14 sectors</td></tr>
         <tr><td><a href="https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37" target="_blank" rel="noreferrer">CEPII BACI</a>, 2023</td><td>Tonnes traded between countries</td></tr>
         <tr><td><a href="https://portwatch.imf.org" target="_blank" rel="noreferrer">IMF PortWatch</a>, 2019 to 2026</td><td>Ports, their size, and observed traffic at the straits</td></tr>
         <tr><td>Natural Earth, NASA Blue Marble, Black Marble and VIIRS, Mapzen terrain tiles</td><td>Coasts, satellite colour, city lights, clouds, land relief and sea depth</td></tr><tr><td>World Bank</td><td>Population</td></tr></tbody></table>
-      <p className="hint">All of these were aggregated or converted for Atlas. The full list with terms is in the project's README. {import.meta.env.PROD && <a href="./licences.txt" target="_blank" rel="noreferrer">Software licences</a>}</p>
-      <h3>Tested against real disruptions</h3>
-      <table><thead><tr><th /><th>Atlas</th><th>Observed</th></tr></thead><tbody>
+      <p className="hint">Atlas groups trade flows, averages traffic counts by month and converts maps to 3D terrain. {import.meta.env.PROD && <a href="./licences.txt" target="_blank" rel="noreferrer">Data sources, credits and software licences</a>}</p>
+      <h3>How the model compares with past disruptions</h3>
+      <table><thead><tr><th>Comparison</th><th>Atlas</th><th>Reference</th></tr></thead><tbody>
         {validation.map((v) => <tr key={v.check}><td>{v.check}</td><td>{v.simulated}</td><td>{v.observed}</td></tr>)}</tbody></table>
-      <p>Two of these are weaker evidence than they look. The share of ships leaving the Red Sea was an input, so matching Suez traffic is expected. The oil price response was tuned to month 1 of the Hormuz closure. Atlas understates price spikes in both cases.</p>
-      <p className="hint">Observed: IMF PortWatch for traffic, EIA for Brent crude, published container spot indices and press counts for the rest.</p>
+      <p>The Red Sea run assumes 55% of traffic avoids Bab el-Mandeb. The first two rows compare changes in ship counts with IMF PortWatch. Atlas overestimates the increase around the Cape.</p>
+      <p className="hint">UNCTAD reports separate spot rates from Shanghai for all routes and for Northern Europe. The two queue counts refer to ships waiting and the eventual backlog. The model shows the mean and standard deviation of 12 peak queues.</p>
+      <p className="hint">The energy index covers oil, gas and coal. The reference is the EIA Brent price relative to February 2026. Month one helped set the model response, so only month two offers a separate comparison.</p>
       <h3>What is assumed</h3>
       <table className="wide"><thead><tr><th />{per.map((p) => <th key={p[0]}>{p[0]}</th>)}</tr></thead><tbody>{goods.map((g, i) => <tr key={g}><td>{g}</td>{per.map((p) => <td key={p[0]}>{p[1](i)}</td>)}</tr>)}</tbody></table>
       <ul><li>Ships sail {range(P.speed.map((v) => Math.round(v / 44.45)))} knots by type. Port time, customs and inland haulage add {P.portDays} days to a sea voyage.</li><li>Buyers take about {P.substitutionDays} days to switch supplier, and rebuild stocks over about {P.restockDays} days.</li><li>{Math.round(P.spotShare * 100)}% of cargo pays the going freight rate. The rest is on contract.</li><li>Producers can raise output {range(P.spareCapacity.map((v) => Math.round(v * 100)))}% above normal.</li><li>Households stop spending {Math.round(P.incomeMultiplier * 100)}% of the income they lose. {Math.round(P.priceLoss * 100)}% of a price rise counts as lost income; the rest is earned by someone else.</li><li>Pipelines can carry {Math.round(P.bypass.SAU * 100)}% of Saudi and {Math.round(P.bypass.ARE * 100)}% of Emirati tanker exports past Hormuz.</li></ul>

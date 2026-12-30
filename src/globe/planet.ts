@@ -1,21 +1,22 @@
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, NoColorSpace, PerspectiveCamera, Points, RedFormat, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, Texture, Vector3, Vector4, type IUniform, type WebGLRenderer } from 'three';
 import { toXYZ } from '../sim/data';
-import { COMMON, LAND, SEAM } from './glsl';
+import { BASIN, COMMON, LAND, SEAM } from './glsl';
 import { Tiles } from './tiles';
 import patches from '../../pipeline/patches.json';
 
 const image = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(`Could not load ${url}`); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
 const PATCHES = Object.entries(patches as unknown as Record<string, [number, number, number]>).map(([id, [lon, lat, s]]) => ({ id, lon, lat, h: s, w: s / Math.cos((lat * Math.PI) / 180) }));
 
-const terrainV = /* glsl */ `attribute vec3 o,ax,ay; varying vec3 vN,vP; ${COMMON}
-void main(){ vec3 n=normalize(o+ax*position.x+ay*position.y); vN=n; vec2 uv=uvOf(n); float h=heightAt(uv);
+const terrainV = /* glsl */ `attribute vec3 o,ax,ay; varying vec3 vN,vP; ${COMMON} ${BASIN}
+void main(){ vec3 n=normalize(o+ax*position.x+ay*position.y); vN=n; vec2 uv=uvOf(n); float h=bed(n,heightAt(uv));
   float id=floor(texelFetch(uIds,ivec2(clamp(uv,0.,.99999)*uIdRes),0).r*255.+.5); if(id>0.) h*=1.-smoothstep(.02,.2,texelFetch(uLut,ivec2(int(id),2),0).r)*.92*smoothstep(.12,.5,uAlt);
   h+=ring(n)*.0022*min(1.,uAlt); vP=n*(1.+h-position.z*.01); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
-const terrainF = /* glsl */ `varying vec3 vN,vP; ${COMMON} ${SEAM} ${LAND}
+const terrainF = /* glsl */ `varying vec3 vN,vP; ${COMMON} ${SEAM} ${BASIN} ${LAND}
 // rectangular plots whose grid turns from district to district: id, distance to the nearest edge, and how well a pixel resolves them
 void plots(vec2 p,vec2 shape,out vec2 id,out float edge,out float fine){ vec2 px=fwidth(p); fine=1.-smoothstep(.12,.55,max(px.x,px.y)); vec2 w=p*.085; w+=.35*vec2(noise(vec3(w*1.3,3.)),noise(vec3(w*1.3,8.))); vec2 D=floor(w); float a=hash(vec3(D,4.))*1.57; vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*p/shape; id=floor(q)+D*17.; vec2 f=fract(q); f=min(f,1.-f); vec2 wf=fract(w); wf=min(wf,1.-wf); edge=min(min(f.x,f.y),min(wf.x,wf.y)*9.); }
 void main(){
   vec3 N=normalize(vN),V=normalize(uCam-vP); vec2 uv=uvPix(N); float sd=texture2D(uCoast,uv).r-.502; vec2 q=inPatch(uv); float pk=patchK(q); if(pk>0.) sd=mix(sd,plane(q,3.)-.502,pk);
+  sd=localCoast(N,sd);
   float aa=max(fwidth(sd)*.7,.004), land=smoothstep(-aa,aa,sd); vec3 n=normalAt(uv,N,1.15); float sun=dot(N,uSun), day=smoothstep(-.16,.26,sun);
   float cl=uCloudK*cloudAt(uv+vec2(dot(uSun,normalize(vec3(N.z,0.,-N.x))),-dot(uSun,cross(N,normalize(vec3(N.z,0.,-N.x)))))*.0022*vec2(-1.,1.)); float shade=1.-.42*cl;
   // sea floor, tinted by the water above it
@@ -38,23 +39,69 @@ void main(){
   vec3 col=mix(sea,lnd,land)+lamp*mix(mix(.2,.05,lit>0.?1.:1.-smoothstep(.05,.3,uAlt)),1.,land);
   col+=vec3(1.,.10,.42)*ring(N)*mix(.35,1.5,smoothstep(.05,.9,uAlt));
   float fr=pow(1.-max(dot(N,V),0.),3.); vec3 air=mix(vec3(.85,.34,.16),vec3(.20,.46,.86),smoothstep(-.05,.35,sun)); col=mix(col,air*(.04+.95*day),fr*.62*smoothstep(.05,.8,uAlt)*(.12+.88*day));
+  if(uAlt<.018 && land>.0) {
+    // At sea level, receding headlands take on the colour of the low sky.
+    float haze=(1.-exp(-length(uCam-vP)*38.))*(1.-smoothstep(.004,.018,uAlt));
+    vec3 mist=mix(vec3(.095,.16,.29),air,pow(max(dot(-V,uSun),0.),8.));
+    col=mix(col,mist*(.025+.78*day),haze*land*.68);
+  }
   gl_FragColor=vec4(col,1.); }`;
 
+// At deck level adjacent translucent skirts would blend twice along tile edges.
 const waterV = /* glsl */ `attribute vec3 o,ax,ay; varying vec3 vN,vP; ${COMMON}
-void main(){ vec3 n=normalize(o+ax*position.x+ay*position.y); vN=n; vP=n*(1.00025+ring(n)*.0034*min(1.,uAlt)-position.z*.00002); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
-const waterF = /* glsl */ `varying vec3 vN,vP; ${COMMON} ${SEAM}
+void main(){ vec3 n=normalize(o+ax*position.x+ay*position.y); vN=n; vP=n*(1.00025+ring(n)*.0034*min(1.,uAlt)-position.z*.00002*smoothstep(.008,.04,uAlt)); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+const waterF = /* glsl */ `varying vec3 vN,vP; ${COMMON} ${SEAM} ${BASIN}
 vec3 waves(vec3 p,float f,float t){ return slope(p*f+t)*.9; }
 void main(){
   vec3 N=normalize(vN),V=normalize(uCam-vP); vec2 uv=uvPix(N); float sd=texture2D(uCoast,uv).r-.502; vec2 q=inPatch(uv); float pk=patchK(q); if(pk>0.) sd=mix(sd,plane(q,3.)-.502,pk);
+  sd=localCoast(N,sd);
   float aa=max(fwidth(sd)*.7,.004), wet=1.-smoothstep(-aa,aa,sd); if(wet<.01) discard;
   float d=length(uCam-vP), near=1.-smoothstep(.015,.35,d), mid=1.-smoothstep(.2,1.4,d); vec3 w=vec3(0.);
-  if(mid>0.) w+=waves(N,900.,uTime*.25)*.10*mid; if(near>0.) w+=(waves(N,4200.,uTime*.6)*.16+waves(N.yzx,11000.,uTime*1.1)*.11*(1.-smoothstep(.01,.12,d)))*near;
+  // In the chase camera the simulation covers hundreds of wave crests
+  // per frame. Advect the short waves in the ship's local frame instead.
+  vec3 W=N-uDeck;
+  if(mid>0.) w+=waves(W,900.,uTime*.25)*.10*mid;
+  if(near>0.) w+=(waves(W,4200.,uTime*.6)*.16+waves(W.yzx,11000.,uTime*1.1)*.11*(1.-smoothstep(.01,.12,d)))*near;
+  if(d<.012) {
+    float detail=1.-smoothstep(.005,.012,d);
+    w+=detail*(waves(W.zxy,45000.,uTime*1.45)*.078 + waves(W.yzx,96000.,-uTime*1.08)*.053);
+  }
   vec3 n=normalize(N+w-N*dot(w,N)); float sun=dot(N,uSun), day=smoothstep(-.12,.25,sun); vec3 H=normalize(uSun+V);
-  float fr=.02+.98*pow(1.-max(dot(n,V),0.),5.); vec3 sky=mix(vec3(.80,.36,.18),vec3(.24,.52,.86),smoothstep(-.02,.35,sun))*(.03+.75*day);
-  float cl=uCloudK*cloudAt(uv); float spec=pow(max(dot(n,H),0.),mix(90.,420.,near))*mix(.9,2.6,near)+pow(max(dot(N,H),0.),26.)*.06; vec3 warm=mix(vec3(1.,.45,.20),vec3(1.,.92,.78),smoothstep(0.,.4,sun));
+  float fr=.02+.98*pow(1.-max(dot(n,V),0.),5.);
+  vec3 sky=mix(vec3(.80,.36,.18),vec3(.24,.52,.86),smoothstep(-.02,.35,sun))*(.03+.75*day);
+  float cl=uCloudK*cloudAt(uv);
+  float spec=pow(max(dot(n,H),0.),mix(90.,420.,near))*mix(.9,2.6,near)+pow(max(dot(N,H),0.),26.)*.06;
+  vec3 warm=mix(vec3(1.,.45,.20),vec3(1.,.92,.78),smoothstep(0.,.4,sun));
+  if(uAlt<.035) {
+    float fade=1.-smoothstep(.005,.035,uAlt);
+    float glint=pow(max(dot(-V,uSun),0.),12.);
+    float low=1.-smoothstep(.06,.45,sun);
+    vec3 tint=mix(vec3(.035,.12,.23),vec3(.50,.28,.14),glint*low);
+    sky=mix(sky,tint*(.12+day)+vec3(.001,.008,.024),fade);
+    spec*=1.+1.8*fade;
+  }
   float a=clamp(fr*.8,0.,.85); vec3 col=sky*a+warm*spec*day*(1.-.8*cl);
   float foam=0.; if(near>0.&&sd>-.2){ float sh=-sd, surf=1.-smoothstep(.0,.035,sh), sets=pow(.5+.5*sin(sh*120.+uTime*.9+noise(N*1500.)*2.5),7.)*(1.-smoothstep(.02,.15,sh))*smoothstep(.3,.7,noise(N*1100.+uTime*.05)); foam=near*(surf*.75+sets*.26)*mix(.30,1.,smoothstep(.3,.7,noise(N*15000.+uTime*.4)*.55+noise(N*5200.)*.45)); } col+=vec3(.75,.88,.90)*foam*.55*(.06+day); a=max(a,foam*.55);
   col+=vec3(1.,.12,.46)*ring(N)*mix(.25,1.1,smoothstep(.05,.9,uAlt));
+  if(uPort.w>0.) {
+    // Surface contact at the quay. Project the scattered yard lights along
+    // the view ray and perturb the reflections with the existing wave field.
+    vec2 p=localQuay(N);
+    if(p.y<0. && p.y> -1.6 && abs(p.x)<uQuay.w+1.6) {
+      vec2 eye=localQuay(uCam);
+      float depth=-p.y, edge=1.-smoothstep(uQuay.w,uQuay.w+.1,abs(p.x));
+      a=max(a,.53*edge*(1.-smoothstep(.06,.27,depth)));
+      float night=1.-smoothstep(-.02,.16,sun);
+      vec2 ray=p-eye;
+      if(night>.0 && ray.y>0.) {
+        float x=p.x+depth*ray.x/max(ray.y,.08)+w.x*.54;
+        float gate=1.-smoothstep(uQuay.w-.1,uQuay.w,abs(x));
+        float stripe=pow(.5+.5*cos(x*23.),7.)*smoothstep(.015,.23,w.z+.10);
+        float glints=gate*exp(-depth*2.2)*stripe*night;
+        col+=vec3(.95,.50,.22)*glints;
+      }
+    }
+  }
   gl_FragColor=vec4(col*wet,a*wet); }`;
 
 export type Country = [string, string, number, number, number];
@@ -63,7 +110,7 @@ export class Planet {
   private base = ''; private gl!: WebGLRenderer; private patchId = ''; private loading = ''; private patchTex = new Map<string, [Texture, Texture]>(); private wave = 0; private clouds: Mesh; cloudOn = 1; private lines!: LineSegments; private closeUps = true;
   constructor(hi: boolean) {
     this.lut = new DataTexture(new Uint8Array(256 * 3 * 4), 256, 3, RGBAFormat); this.lut.minFilter = this.lut.magFilter = NearestFilter; const v = (value: unknown) => ({ value });
-    this.u = { uColour: v(null), uCoast: v(null), uSurf: v(null), uNight: v(null), uIds: v(null), uLut: v(this.lut), uRelief: v(null), uClouds: v(null), uPatchC: v(null), uPatchF: v(null), uSun: v(new Vector3(1, 0, 0)), uCam: v(new Vector3()), uHover: v(255), uSel: v(255), uAlt: v(1), uTime: v(0), uEx: v(14), uPatchK: v(0), uCloudK: v(0), uCloudT: v(0), uTint: v(0.3), uIdRes: v([1, 1]), uPatch: v(new Vector4(0, 0, 1, 1)), uWave: v([0, 1, 2, 3].map(() => new Vector4(0, 1, 0, -1))) };
+    this.u = { uPort: v(new Vector4(0,0,0,0)), uShore: v(null), uShoreK: v(0), uQuay: v(new Vector4()), uColour: v(null), uCoast: v(null), uSurf: v(null), uNight: v(null), uIds: v(null), uLut: v(this.lut), uRelief: v(null), uClouds: v(null), uPatchC: v(null), uPatchF: v(null), uSun: v(new Vector3(1, 0, 0)), uDeck: v(new Vector3()), uDeckClouds: v(1), uCam: v(new Vector3()), uHover: v(255), uSel: v(255), uAlt: v(1), uTime: v(0), uEx: v(14), uPatchK: v(0), uCloudK: v(0), uCloudT: v(0), uTint: v(0.3), uIdRes: v([1, 1]), uPatch: v(new Vector4(0, 0, 1, 1)), uWave: v([0, 1, 2, 3].map(() => new Vector4(0, 1, 0, -1))) };
     this.tiles = new Tiles(hi ? 40 : 28, hi ? 2.0 : 1.4, hi ? 8 : 7);
     const land = new Mesh(this.tiles.g, new ShaderMaterial({ vertexShader: terrainV, fragmentShader: terrainF, uniforms: this.u, side: DoubleSide })), sea = new Mesh(this.tiles.g, new ShaderMaterial({ vertexShader: waterV, fragmentShader: waterF, uniforms: this.u, transparent: true, premultipliedAlpha: true, depthWrite: true }));
     land.frustumCulled = sea.frustumCulled = false; sea.renderOrder = 1; this.group.add(land, sea);
@@ -106,7 +153,7 @@ export class Planet {
     const p = PATCHES.find((x) => x.id === id)!; this.patchId = id; this.u.uPatchC.value = t![0]; this.u.uPatchF.value = t![1]; this.u.uPatchK.value = 0; (this.u.uPatch.value as Vector4).set((p.lon - p.w / 2 + 180) / 360, (90 - p.lat - p.h / 2) / 180, p.w / 360, p.h / 180);
   }
   update(dt: number, cam: PerspectiveCamera, lon: number, lat: number, alt: number) {
-    const u = this.u; u.uTime.value = (u.uTime.value + dt) % 4000; u.uCam.value.copy(cam.position); u.uAlt.value = alt; u.uEx.value = 3.6 + 12.4 * Math.min(1, Math.max(0, (alt - 0.03) / 0.8)); u.uCloudT.value = -(u.uTime.value * 0.00004); u.uCloudK.value += (this.cloudOn * Math.min(1, Math.max(0, (alt - 0.35) / 0.9)) - u.uCloudK.value) * Math.min(1, dt * 3); this.clouds.visible = u.uCloudK.value > 0.01;
+    const u = this.u; u.uDeckClouds.value = this.cloudOn; u.uTime.value = (u.uTime.value + dt) % 4000; u.uCam.value.copy(cam.position); u.uAlt.value = alt; u.uEx.value = 3.6 + 12.4 * Math.min(1, Math.max(0, (alt - 0.03) / 0.8)); u.uCloudT.value = -(u.uTime.value * 0.00004); u.uCloudK.value += (this.cloudOn * Math.min(1, Math.max(0, (alt - 0.35) / 0.9)) - u.uCloudK.value) * Math.min(1, dt * 3); this.clouds.visible = u.uCloudK.value > 0.01;
     for (const w of u.uWave.value as Vector4[]) if (w.w >= 0) { w.w += dt; if (w.w > 8) w.w = -1; }
     if (alt < 0.75 && this.closeUps && !this.loading) { const p = PATCHES.find((x) => Math.abs(x.lon - lon) < x.w * 0.7 && Math.abs(x.lat - lat) < x.h * 0.7); if (p && p.id !== this.patchId) void this.usePatch(p.id); }
     if (this.patchId) { const on = alt < 1.1 ? 1 : 0; u.uPatchK.value += (on - u.uPatchK.value) * Math.min(1, dt * 2.5); }

@@ -15,6 +15,7 @@ export class Router {
   private heapK: Float32Array; private heapV: Int32Array;
   private cache = new Map<number, Tree>();
   private cost: [Float32Array, Float32Array];
+  private surcharges: number[][] = [[], []];
   constructor(readonly w: World, state: NetState) {
     const { n, edges } = w.net, m = edges.length / 2;
     this.start = new Int32Array(n + 1);
@@ -33,16 +34,23 @@ export class Router {
 
   setState(state: NetState) {
     const { km, mask, passages } = this.w.net;
+    // The sea graph is fixed. Tariffs, output cuts and many dial edits leave both
+    // sets of transit costs unchanged, so their destination trees are still valid.
+    let changed = false;
     for (let pr = 0; pr < 2; pr++) {
       const c = this.cost[pr], v = pr ? 545 : 711;
       const add = passages.map((p, i) => (P.toll[p.id]?.[pr] ?? 0) + (state.wait[i] ? state.wait[i] * v : 0));
+      const previous = this.surcharges[pr];
+      if (previous.length === add.length && add.every((x, i) => previous[i] === x)) continue;
+      this.surcharges[pr] = add;
+      changed = true;
       for (let e = 0; e < km.length; e++) {
         let k = km[e];
         for (let b = mask[e], i = 0; b; b >>>= 1, i++) if (b & 1) k += add[i];
         c[e] = k;
       }
     }
-    this.cache.clear();
+    if (changed) this.cache.clear();
   }
 
   tree(node: number, profile: number): Tree {

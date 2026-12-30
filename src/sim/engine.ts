@@ -7,9 +7,12 @@ import { P } from './params';
 
 export interface NewsItem { day: number; tone: 'event' | 'bad' | 'good' | 'info'; text: string; area?: number; passage?: number }
 export interface Snapshot {
-  day: number; gdp: Float32Array; cpi: Float32Array; world: { gdp: number; cpi: number; trade: number; queue: number };
+  day: number; gdp: Float32Array; cpi: Float32Array; world: { gdp: number; cpi: number; trade: number; arrivals: number; queue: number };
   rate: number[]; price: number[]; passMt: Float32Array; passLoad: Float32Array; severity: Float32Array; waiting: number; rerouted: number; events: SimEvent[];
-  /** lowest stock cover per area over goods */ cover: Float32Array;
+  /** Cleared goods imports by area, relative to a normal day. */
+  arrivals: Float32Array;
+  /** Lowest stock cover and corresponding goods sector per area. */
+  cover: Float32Array; coverSector: Int8Array;
 }
 export interface Lane { name: string; from: string; to: string; cls: number; days0: number; days: number; km0: number; km: number; blocked: number }
 export interface AreaDetail {
@@ -28,6 +31,8 @@ const LANES: [string, string, string, string, number][] = [
 /** Couples routing, freight market, economy and ships. Deterministic: same events, same result. */
 export class Engine {
   readonly freight: Freight; readonly eco: Economy; readonly fleet: Fleet;
+  /** A passage can reopen between two ticks with the same aggregate flow. */
+  networkVersion = 0;
   time = 0; events: SimEvent[] = []; news: NewsItem[] = []; private nextId = 1; private lastNet = -99; private told = new Map<string, number>();
   constructor(readonly w: World, ships = 4200) { this.freight = new Freight(w); this.eco = new Economy(w, this.freight); this.fleet = new Fleet(w, this.freight, ships); }
 
@@ -41,7 +46,7 @@ export class Engine {
     this.events = this.events.filter((x) => x.id !== id); this.news.push({ day: this.time, tone: 'good', text: `Ended: ${e.label}`, passage: e.passage, area: e.area }); this.apply();
   }
   private apply() {
-    const caught = this.freight.update(this.events, this.time); this.eco.onNetwork(caught); this.eco.onPolicy(this.events); this.fleet.reroute(this.time); this.lastNet = this.time;
+    const caught = this.freight.update(this.events, this.time); this.eco.onNetwork(caught); this.eco.onPolicy(this.events); this.fleet.reroute(this.time); this.lastNet = this.time; this.networkVersion++;
   }
   /** Advances by dt days; the economy moves in whole days. */
   /** Everything happens on a quarter-day grid, so a run does not depend on how the clock is cut up. */
@@ -75,9 +80,19 @@ export class Engine {
   }
   snapshot(): Snapshot {
     const { eco, freight: f, w } = this, cover = new Float32Array(w.R);
-    for (let d = 0; d < w.R; d++) { let m = 2; for (let s = 0; s < w.G; s++) if (eco.q0[d * w.S + s] * 365 > 500) m = Math.min(m, eco.cover(d, s)); cover[d] = m; }
-    return { day: this.time, gdp: Float32Array.from(eco.gdp), cpi: Float32Array.from(eco.cpi), world: { gdp: eco.worldGDP(), cpi: eco.worldCPI(), trade: eco.tradeIndex, queue: eco.queueIndex }, rate: [...eco.rate], price: [...eco.worldPrice],
-      passMt: Float32Array.from(f.passMt), passLoad: Float32Array.from(f.passLoad), severity: Float32Array.from(f.severity), waiting: this.fleet.waiting * this.fleet.perMarker, rerouted: this.fleet.rerouted * this.fleet.perMarker, events: this.events.map((e) => ({ ...e })), cover };
+    const coverSector = new Int8Array(w.R).fill(-1);
+    for (let d = 0; d < w.R; d++) {
+      let minimum = 2;
+      for (let s = 0; s < w.G; s++) {
+        if (eco.q0[d * w.S + s] * 365 <= 500) continue;
+        const ratio = eco.cover(d, s);
+        if (ratio < minimum) { minimum = ratio; coverSector[d] = s; }
+      }
+      cover[d] = minimum;
+    }
+    return { day: this.time, gdp: Float32Array.from(eco.gdp), cpi: Float32Array.from(eco.cpi), world: { gdp: eco.worldGDP(), cpi: eco.worldCPI(), trade: eco.tradeIndex, arrivals: eco.arrivalsIndex, queue: eco.queueIndex }, rate: [...eco.rate], price: [...eco.worldPrice],
+      arrivals: Float32Array.from(eco.arrivalsByArea), cover, coverSector,
+      passMt: Float32Array.from(f.passMt), passLoad: Float32Array.from(f.passLoad), severity: Float32Array.from(f.severity), ...this.fleet.atSea(this.time), events: this.events.map((e) => ({ ...e })) };
   }
   lanes(): Lane[] {
     const { w, freight: f } = this, g = (n: string) => w.gateways.findIndex((x) => x.name === n);

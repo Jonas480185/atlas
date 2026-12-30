@@ -15,55 +15,81 @@ export type FromWorker =
   | { type: 'tick'; snapshot: Snapshot; news: NewsItem[] }
   | { type: 'voyages'; voyages: Voyage[]; day: number }
   | { type: 'network'; edge: Float32Array; lanes: Lane[]; day: number }
+  | { type: 'settled' }
   | { type: 'detail'; detail: AreaDetail } | { type: 'error'; message: string };
 
 let eng: Engine | null = null, speed = 0, last = 0, lastTick = -1, sel: number | null = null, told = 0, ships = 4200, lastDetail = 0;
 let world: Awaited<ReturnType<typeof fetchWorld>>;
 const post = (m: FromWorker, t: Transferable[] = []) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(m, t);
 
+let sentNetwork = 0;
 function start() {
-  eng = new Engine(world, ships); told = 0; lastTick = -1; eng.fleet.dirty.clear();
+  eng = new Engine(world, ships); sentNetwork = eng.networkVersion; told = 0; lastTick = -1; eng.fleet.dirty.clear();
   const e0 = eng.freight.edgeLoad0.slice(), e = eng.freight.edgeLoad.slice();
   post({ type: 'ready', snapshot: eng.snapshot(), voyages: eng.fleet.ships.map((s) => eng!.fleet.voyage(s.id)), lanes: eng.lanes(), perMarker: eng.fleet.perMarker, edge0: e0, edge: e, pass0: Float32Array.from(eng.freight.passMt0) });
 }
-function flush(net: boolean, force = false) {
+function flush(force = false) {
   if (!eng) return;
   const v = eng.fleet.drain(); if (v.length) post({ type: 'voyages', voyages: v, day: eng.time });
-  if (net) { const edge = eng.freight.edgeLoad.slice(); post({ type: 'network', edge, lanes: eng.lanes(), day: eng.time }, [edge.buffer]); }
+  if (sentNetwork !== eng.networkVersion) {
+    sentNetwork = eng.networkVersion;
+    const edge = eng.freight.edgeLoad.slice();
+    post({ type: 'network', edge, lanes: eng.lanes(), day: eng.time }, [edge.buffer]);
+  }
   const d = Math.floor(eng.time);
   if (force || d !== lastTick) {
     lastTick = d; const news = eng.news.slice(told); told = eng.news.length; post({ type: 'tick', snapshot: eng.snapshot(), news });
     const now = performance.now(); if (sel != null && (force || now - lastDetail > 250)) { lastDetail = now; post({ type: 'detail', detail: eng.detail(sel) }); }
   }
 }
-let edgeSum = 0; let log: { at: number; run: (e: Engine) => void }[] = [];
+let log: { at: number; run: (e: Engine) => void }[] = [];
 /** every user action is logged, so an earlier day can be rebuilt exactly by running it again */
-function act(run: (e: Engine) => void) { log.push({ at: eng!.time, run }); run(eng!); flush(true, true); }
+function act(run: (e: Engine) => void) { log.push({ at: eng!.time, run }); run(eng!); flush(true); }
 function branch(day: number) {
-  log = log.filter((l) => l.at <= day); start(); for (const l of log) { catchUp(l.at); l.run(eng!); flush(true); } catchUp(day); flush(true, true); post({ type: 'clock', day: eng!.time, rate: speed });
+  log = log.filter((l) => l.at <= day); start(); for (const l of log) { catchUp(l.at); l.run(eng!); flush(true); } catchUp(day); flush(true); post({ type: 'clock', day: eng!.time, rate: speed });
 }
-function catchUp(day: number) { while (eng!.time < day - 1e-6) { eng!.advance(Math.min(day - eng!.time, Math.floor(eng!.time + 1e-9) + 1 - eng!.time)); const k = netKey(), net = Math.abs(k - edgeSum) > 1e-6; edgeSum = k; flush(net); } }
-const netKey = () => { let s = 0; const l = eng!.freight.passMt; for (let i = 0; i < l.length; i++) s += l[i] * (i + 1.37); return s; };
+function catchUp(day: number) {
+  while (eng!.time < day - 1e-6) {
+    const next = Math.floor(eng!.time + 1e-9) + 1;
+    eng!.advance(Math.min(day, next) - eng!.time);
+    flush();
+  }
+}
+let timer: ReturnType<typeof setTimeout> | undefined;
+function setRate(next: number) {
+  const wasRunning = speed > 0;
+  speed = next;
+  if (speed > 0 && !wasRunning) {
+    last = performance.now();
+    timer = setTimeout(loop, 33);
+  } else if (speed === 0 && wasRunning) {
+    clearTimeout(timer);
+    if (eng) post({ type: 'clock', day: eng.time, rate: 0 });
+  }
+}
 function loop() {
   const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;
   if (eng && speed > 0) {
-    eng.advance(dt * speed); const k = netKey(), net = Math.abs(k - edgeSum) > 1e-6; edgeSum = k;
-    flush(net); post({ type: 'clock', day: eng.time, rate: speed });
+    // Take daily snapshots at the boundary, even when a fast frame crosses
+    // several days. Live play, skips and branching then share one clock.
+    catchUp(eng.time + dt * speed);
+    post({ type: 'clock', day: eng.time, rate: speed });
   }
-  setTimeout(loop, 33);
+  timer = setTimeout(loop, 33);
 }
 self.onmessage = async (ev: MessageEvent<ToWorker>) => {
   const m = ev.data;
   try {
-    if (m.type === 'init') { ships = m.ships; world = await fetchWorld(m.base); start(); edgeSum = netKey(); last = performance.now(); loop(); return; }
+    if (m.type === 'init') { ships = m.ships; world = await fetchWorld(m.base); start(); return; }
     if (!eng) return;
-    if (m.type === 'speed') speed = m.daysPerSecond;
+    if (m.type === 'speed') setRate(m.daysPerSecond);
     else if (m.type === 'add') act((g) => m.events.forEach((e) => g.add(e)));
     else if (m.type === 'edit') act((g) => g.edit(m.id, { ...(m.severity != null && { severity: m.severity }), ...(m.duration !== undefined && { duration: m.duration }) }));
     else if (m.type === 'remove') act((g) => g.remove(m.id));
     else if (m.type === 'branch') { branch(m.day); if (sel != null) post({ type: 'detail', detail: eng.detail(sel) }); }
     else if (m.type === 'select') { sel = m.area; if (sel != null) post({ type: 'detail', detail: eng.detail(sel) }); }
-    else if (m.type === 'skip') { for (let k = 0; k < m.days; k++) { eng.advance(1); const q = netKey(), net = Math.abs(q - edgeSum) > 1e-6; edgeSum = q; flush(net); } flush(true, true); post({ type: 'clock', day: eng.time, rate: speed }); }
+    else if (m.type === 'skip') { catchUp(eng.time + m.days); flush(true); post({ type: 'clock', day: eng.time, rate: speed }); }
     else if (m.type === 'reset') { log = []; start(); if (sel != null) post({ type: 'detail', detail: eng.detail(sel) }); }
+    if (m.type !== 'speed' && m.type !== 'select') post({ type: 'settled' });
   } catch (e) { post({ type: 'error', message: e instanceof Error ? e.message : String(e) }); }
 };

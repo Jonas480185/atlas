@@ -11,8 +11,10 @@ export const csp = "default-src 'none'; script-src 'self'; worker-src 'self'; st
 export default defineConfig({
   base: './',
   plugins: [react(), { name: 'page-extras', transformIndexHtml: (h, c) => h.replaceAll('%SITE%', site).replace('<!--csp-->', c.server ? '' : `<meta http-equiv="Content-Security-Policy" content="${csp}" />`),
-    // the licences travel with the published page
-    generateBundle() { this.emitFile({ type: 'asset', fileName: 'licences.txt', source: readFileSync('LICENSE', 'utf8') + '\n\n' + readFileSync('THIRD-PARTY-NOTICES.md', 'utf8') }); } }],
+    generateBundle() {
+      const notices = ['LICENSE', 'THIRD-PARTY-NOTICES.md', 'DATA.md'].map(path => readFileSync(path, 'utf8'));
+      this.emitFile({ type: 'asset', fileName: 'licences.txt', source: notices.join('\n\n') });
+    } }],
   worker: { format: 'es' },
   build: { target: 'es2022', chunkSizeWarningLimit: 900, rollupOptions: { output: { manualChunks: { three: ['three'], react: ['react', 'react-dom'] } } } },
   test: { include: ['tests/**/*.test.ts'], testTimeout: 60000 },

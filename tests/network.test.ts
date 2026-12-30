@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadWorld } from '../src/sim/nodeWorld';
 import { Freight } from '../src/sim/freight';
+import { Router, type Tree } from '../src/sim/router';
 import type { SimEvent } from '../src/sim/events';
 
 const w = loadWorld(), f = new Freight(w);
@@ -13,6 +14,24 @@ const nm = (a: string, b: string, closed: string[] = []) => {
 };
 
 describe('sea routes', () => {
+  it('reuses destination trees only while costs match, even if the caller mutates the waits', () => {
+    const wait = new Float64Array(w.net.passages.length), router = new Router(w, { wait });
+    const start = w.gateways[gw('Shanghai')].node, dest = w.gateways[gw('Rotterdam')].node;
+    const open = router.tree(dest, 0), tanker = router.tree(dest, 1);
+    router.setState({ wait: wait.slice() });
+    expect(router.tree(dest, 0) === open).toBe(true);
+    expect(router.tree(dest, 1) === tanker).toBe(true);
+    wait[pass('suez')] = Infinity;
+    router.setState({ wait });
+    const closed = router.tree(dest, 0);
+    expect(closed.dist[start]).toBeGreaterThan(open.dist[start]);
+    expect(router.tree(dest, 1) === tanker).toBe(false);
+    router.setState({ wait });
+    expect(router.tree(dest, 0) === closed).toBe(true);
+    wait[pass('suez')] = 0;
+    router.setState({ wait });
+    expect(router.tree(dest, 0).dist[start]).toBe(open.dist[start]);
+  });
   // published port-to-port distances, nautical miles
   it.each([
     ['Shanghai', 'Rotterdam', [], 10525], ['Shanghai', 'Rotterdam', ['suez'], 13850], ['Singapore', 'Rotterdam', [], 8290], ['Singapore', 'Rotterdam', ['suez'], 11755],
@@ -29,6 +48,17 @@ describe('sea routes', () => {
   });
 });
 describe('baseline cargo', () => {
+  it('shares 397 shortest-path trees across all 35,430 baseline flows', () => {
+    const router = new Router(w, { wait: new Float64Array(w.net.passages.length) });
+    const trees = new Set<Tree>();
+    for (let i = 0; i < w.nFlows; i++) {
+      const dest = w.gateways[w.flows.d[i]].node;
+      trees.add(router.tree(dest, Router.profile(w.flows.c[i])));
+    }
+    expect(w.nFlows).toBe(35430);
+    expect(trees.size).toBe(397);
+  });
+
   it.each([['suez', 'Suez Canal'], ['hormuz', 'Strait of Hormuz'], ['malacca', 'Malacca Strait'], ['gibraltar', 'Gibraltar Strait'], ['dover', 'Dover Strait'], ['taiwan', 'Taiwan Strait'], ['good_hope', 'Cape of Good Hope']])(
     '%s matches IMF PortWatch 2023 tonnage within 35%%', (id, n) => {
       const h = w.portwatch[n], v = h.cap.filter((_, k) => Math.floor(h.ym[k] / 100) === 2023), m = v.reduce((a, b) => a + b, 0) / v.length;
