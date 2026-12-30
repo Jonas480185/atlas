@@ -16,7 +16,7 @@ function Active({ e, day }: { e: SimEvent; day: number }) {
   return (
     <li className="ev">
       <div><strong>{name}</strong><button className="text" onClick={() => removeEvent(e.id)} aria-label={`End: ${name}`}>End</button></div>
-      <label><span>{tar ? 'Rate' : e.kind === 'output' ? 'Capacity cut' : 'Traffic stopped'}</span><input type="range" min={0.05} max={tar ? 1.5 : 1} step={0.05} value={sev} onChange={(x) => setSev(+x.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={commit} /><b>{Math.round(sev * 100)}%</b></label>
+      <label><span>{tar ? 'Rate' : e.kind === 'output' ? 'Capacity cut' : e.kind === 'blockade' ? 'Strength' : 'Traffic stopped'}</span><input type="range" min={0.05} max={tar ? 1.5 : 1} step={0.05} value={sev} onChange={(x) => setSev(+x.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={commit} /><b>{Math.round(sev * 100)}%</b></label>
       <label><span>Lasts</span><input className="num" inputMode="numeric" maxLength={5} placeholder="no end" value={dur} onChange={(x) => setDur(x.target.value.replace(/\D/g, ''))} onBlur={commitDur} onKeyDown={(x) => x.key === 'Enter' && x.currentTarget.blur()} /><em>{dur ? `days, ${left}` : 'open-ended'}</em></label>
     </li>
   );

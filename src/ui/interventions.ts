@@ -11,7 +11,7 @@ type Action = Settings & {
 export const TOOLS: Action[] = [
   { id: 'passage', name: 'Close a strait', short: 'Strait', target: 'passage', input: 'Traffic stopped', severity: 1, duration: 60 },
   { id: 'port', name: 'Close a port', short: 'Port', target: 'port', input: 'Traffic stopped', severity: 1, duration: 21 },
-  { id: 'blockade', name: 'Blockade', short: 'Blockade', target: 'area', input: 'Trade blocked', severity: 1, duration: 60 },
+  { id: 'blockade', name: 'Blockade', short: 'Blockade', target: 'area', input: 'Blockade strength', severity: 1, duration: 60 },
   { id: 'lockdown', name: 'Lockdown', short: 'Lockdown', target: 'area', input: 'Capacity cut', severity: .3, duration: 45 },
   { id: 'tariff', name: 'Raise tariffs', short: 'Tariff', target: 'area', input: 'Import tariff', severity: .5, duration: null },
 ];
@@ -57,3 +57,22 @@ export function activeName(w: World, event: SimEvent): string {
 
 export const daysLeft = (e: SimEvent, day: number) =>
   e.duration == null ? null : Math.max(0, Math.ceil(e.start + e.duration - day));
+
+/** A preset can share a target with a custom action, or one part of a
+ * two-way tariff can have ended. Never apply the surviving part twice. */
+export function planScenario(events: NewEvent[], active: SimEvent[]) {
+  const missing: NewEvent[] = [];
+  for (const e of events) {
+    const matches = active.filter(a =>
+      a.kind === e.kind && a.passage === e.passage && a.gateway === e.gateway &&
+      a.area === e.area && a.sector === e.sector &&
+      a.from?.join() === e.from?.join() && a.to?.join() === e.to?.join());
+    if (!matches.length) missing.push(e);
+    else if (matches.length > 1 || matches[0].duration !== e.duration ||
+      Math.abs(matches[0].severity - e.severity) > 1e-6) {
+      return { status: 'custom' as const, missing: [] };
+    }
+  }
+  const status = missing.length === 0 ? 'active' : missing.length < events.length ? 'partial' : 'ready';
+  return { status, missing } as const;
+}

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadWorld } from '../src/sim/nodeWorld';
 import { deviation, extremes, milestones, movement, nearest, nextMove, timeAxis } from '../src/ui/impact';
-import { activeName, daysLeft, intervention, targets, TOOLS } from '../src/ui/interventions';
+import { SCENARIOS } from '../src/ui/scenarios';
+import { activeName, daysLeft, intervention, planScenario, targets, TOOLS } from '../src/ui/interventions';
 import { pushSample, type Sample } from '../src/ui/store';
 
 const w = loadWorld();
@@ -27,6 +28,17 @@ describe('interventions on the globe and in the target picker', () => {
     expect(intervention('tariff', china, france, settings)).toMatchObject({
       kind: 'tariff', from: [china.i], to: [france.i], ...settings,
     });
+  });
+
+  it('only reapplies the missing direction of a tariff and distinguishes custom settings', () => {
+    const taxes = SCENARIOS.find(s => s.id === 'tariff')!.events(w);
+    const active = taxes.map((e, id) => ({ ...e, id, start: 5 }));
+    expect(planScenario(taxes, active)).toEqual({ status: 'active', missing: [] });
+    expect(planScenario(taxes, active.slice(1))).toEqual({ status: 'partial', missing: [taxes[0]] });
+    expect(planScenario(taxes, [])).toEqual({ status: 'ready', missing: taxes });
+    const suez = SCENARIOS.find(s => s.id === 'suez')!.events(w);
+    expect(planScenario(suez, [{ ...suez[0], severity: .5, start: 4, id: 8 }]))
+      .toEqual({ status: 'custom', missing: [] });
   });
 
   it('reflects edits to live capacity and remaining days without rewriting the opening headline', () => {
