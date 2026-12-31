@@ -49,6 +49,8 @@ Was ändert sich, wenn China seinen Zoll nach zehn Tagen wieder aufhebt? Auf der
 
 ## Schiffe und Häfen
 
+Welcher Hafen erhält die meiste Fracht über eine Meerenge? Und welcher ist am stärksten auf sie angewiesen? Auf dem [Globus](docs/media/analyse.webp) kannst du zwischen beiden Ranglisten wechseln. Daneben zeigt Atlas, wie sich der Schiffsverkehr auf 28 Seewegen seit 2019 entwickelt hat.
+
 <p align="center">
   <a href="docs/media/frachter.webp"><img src="docs/media/frachter.webp" width="49%" alt="Ein Containerschiff auf offener See bei tief stehender Sonne"></a>
   <a href="docs/media/rotterdam.webp"><img src="docs/media/rotterdam.webp" width="49%" alt="Containerkräne am Kai von Rotterdam und die Entwicklung der niederländischen Importe"></a>
@@ -59,7 +61,7 @@ Wird eine Meerenge gesperrt, warten manche Schiffe vor der Einfahrt. Andere änd
 <details>
 <summary>Wie Atlas bis zu 4.200 Schiffe bewegt</summary>
 
-Für jede der 17 Passagen ermittelt Atlas aus den [Frachtströmen](src/sim/destinations.ts), welche Zielhäfen im Normalbetrieb die meisten Tonnen über diesen Seeweg erhalten. Die Bögen auf dem Globus verbinden die Passage direkt mit diesen Häfen. Die Schiffe selbst folgen dem Seewegenetz.
+Für jede der 17 Passagen berechnet Atlas aus den [Frachtströmen](src/sim/destinations.ts) zwei Ranglisten. *Volume* zeigt, wohin die meiste Fracht durch die Passage geht. *Dependence* zeigt, welche Häfen den größten Teil ihrer Seefracht über diese Passage beziehen. Auf dem Globus verbinden Bögen die Passage mit den sechs führenden Häfen der gewählten Rangliste. Die Schiffe selbst folgen dem Seewegenetz.
 
 Die Simulation läuft in einem [Web Worker](src/sim/worker.ts). Er meldet der 3D-Ansicht Abfahrten, Kurswechsel und Ankünfte. Dazwischen berechnet der [Renderer](src/globe/vessels.ts) die Position jedes Schiffs aus seiner Route und der Simulationszeit.
 

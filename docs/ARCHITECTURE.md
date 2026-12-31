@@ -34,11 +34,13 @@ Dragging a tool onto the globe and choosing a target by name both call the same 
 
 The [market panel](../src/ui/Markets.tsx) and [time controls](../src/ui/Timeline.tsx) read the same recorded observations. A threshold crossing creates a dated entry in the log. During a fast run the HUD can show one movement while the log keeps the others. The [history store](../src/ui/store.ts) thins older chart samples while keeping their extremes, first crossings and any pinned trading day. [Equity and currency readings](MARKETS.md) travel with each snapshot so the comparison, industry contributions and converted invoice use the same point in time. Rewinding hides future values and messages. The time scale stays fixed while dragging across the start of an intervention.
 
-The clock hand follows the interpolated ship clock. React updates the charts on simulation snapshots. Moving the pointer over a price chart previews a reading without advancing the simulation.
+The [day picker](../src/ui/DayClock.tsx) opens an earlier recorded day for review. The [timeline](../src/ui/Timeline.tsx) places interventions and readings on the same axis. React updates the charts on simulation snapshots. Moving the pointer over a price chart previews a reading without advancing the simulation.
+
+The [traffic archive](../src/ui/Traffic.tsx) has its own calendar. Pinning a month updates the passage table and comparisons without moving the simulation clock. Each bar shows the first passage’s monthly mean daily transits minus the second’s. *Widest* selects the largest absolute gap within the visible date range. The difference alone cannot establish that ships switched routes.
 
 ## Following a diversion
 
-The [worker](../src/sim/worker.ts) uses a bit mask for the passages on each undisturbed route. [Destination shares](../src/sim/destinations.ts) sum annual tonnes by receiving port once per passage and divide by all cargo assigned to that passage. The six largest destinations appear as direct arcs. These links show exposure. Ship positions follow the underlying ocean graph.
+The [worker](../src/sim/worker.ts) uses a bit mask for the passages on each undisturbed route. [Destination shares](../src/sim/destinations.ts) sum annual tonnes by receiving port once per passage. *Volume* divides that sum by all cargo through the passage. *Dependence* divides it by all inbound sea cargo at the receiving port, including routes that cross no monitored passage. Only the six leading destinations per ranking and the passage totals leave the worker. On the desktop globe, direct arcs connect the passage to the selected ranking. Ship positions follow the underlying ocean graph.
 
 [Camera control](../src/ui/focus.ts) distinguishes a preview from a direct intervention. A preview waits for the camera before committing a closure. A tool, command or inspector action applies immediately. The close-up aligns with a tagged network segment. The inset reuses the loaded globe texture and projects nearby vessel markers. Signal colours and openings reflect the restriction. A closed terminal stops its cranes and cargo vehicles.
 
