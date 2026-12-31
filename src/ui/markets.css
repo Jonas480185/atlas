@@ -35,17 +35,16 @@
 .chart-name span { font-size: 12px; color: var(--gold); font-weight: 490; }
 .chart-name .symbol { margin-left: auto; width: 18px; color: var(--ink3); transition: transform .24s var(--ease); }
 .markets:not(.expanded) .chart-name .symbol {
-  color: var(--gold); width: 26px; height: 26px; padding: 3px; border-radius: 3px;
-  background: linear-gradient(#1b303e, #0d1b25); border: 1px solid #536c79b0;
+  color: var(--ink2); width: 26px; height: 26px; padding: 3px; border-radius: 2px;
+  background: var(--raise); border: 1px solid var(--line);
 }
-.chart-name button:hover,.chart-name button:hover .symbol { color: var(--gold); }
-.markets:not(.expanded) .chart-name button:hover .symbol { transform: translate(1px,-2px); }
+.chart-name button:hover,.chart-name button:hover .symbol { color: var(--chart); }
 .market-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .quote-pulse {
-  pointer-events: none; position: absolute; inset: 0; background: linear-gradient(90deg, var(--signal), transparent);
-  opacity: 0; animation: indicate 1.15s var(--ease);
+  pointer-events: none; position: absolute; inset: 0; background: var(--signal);
+  opacity: 0; animation: indicate .8s var(--ease);
 }
-@keyframes indicate { from { opacity: .42; transform: scaleX(.42); transform-origin: left; } to { opacity: 0; transform: scaleX(1); } }
+@keyframes indicate { from { opacity: .14; } }
 .quote { position: relative; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; margin: 1px 0 12px; }
 .quote strong { font-size: clamp(32px, 2.85vw, 46px); font-weight: 570; line-height: 1.14; color: var(--ink); letter-spacing: -.025em; }
 .quote span { font-size: 15px; font-weight: 600; color: var(--signal); }
@@ -257,34 +256,22 @@ main.comparing .markets:not(.expanded),main.riding .markets:not(.expanded) { top
   position: absolute; z-index: 4; left: 50%; translate: -50% 0;
   bottom: calc(var(--dock) + clamp(13px, 3.8vh, 60px));
   display: flex; align-items: center; padding: 0 7px 0 0;
-  background: linear-gradient(110deg, #281b1cf7, #101822fa 58%, #0b151ffa);
-  border-radius: 5px;
-  box-shadow: 0 6px 27px #03070e7d; animation: signal-in .44s var(--ease);
+  background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--signal);
+  border-radius: 2px; box-shadow: var(--lift);
 }
-.market-move.relief { background: linear-gradient(110deg, #0b312afa, #101c22fa 58%, #0b151ffa); }
-.market-move::after {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px;
-  background: linear-gradient(90deg, var(--signal), transparent);
-}
-.read-move { display: flex; align-items: center; gap: 18px; padding: 13px 15px; }
+.read-move { display: flex; align-items: center; gap: 14px; padding: 10px 12px; }
 .read-move > svg { width: 96px; color: var(--signal); overflow: visible; }
 .read-move .normal { stroke: #f0c1a085; stroke-dasharray: 3 3; }
 .read-move .sweep {
   fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round;
-  stroke-dasharray: 1; animation: draw-curve .75s var(--ease);
 }
 .read-move > span { display: block; font-size: 15px; font-weight: 580; white-space: nowrap; }
 .read-move em { font-size: 13px; font-weight: 480; color: var(--ink2); margin-right: 6px; }
 .read-move span span { display: flex; gap: 8px; align-items: baseline; font-size: 13px; color: var(--ink2); }
-.read-move strong { color: var(--signal); font-size: 27px; font-weight: 640; line-height: 1.18; }
-.read-move .symbol { color: var(--gold); height: 17px; align-self: center; margin-left: auto; }
-.read-move:hover > span { color: var(--gold); }
+.read-move strong { color: var(--signal); font-size: 23px; font-weight: 575; line-height: 1.18; }
+.read-move .symbol { color: var(--chart); height: 17px; align-self: center; margin-left: auto; }
+.read-move:hover > span { color: var(--chart); }
 .market-move .dismiss { width: 34px; min-height: 44px; }
-@keyframes signal-in {
-  from { opacity: 0; transform: translateY(14px); }
-  60% { transform: translateY(-2px); }
-}
-@keyframes draw-curve { from { stroke-dashoffset: 1; } }
 @media (max-width: 1140px) {
   .read-move { gap: 12px; padding: 10px 12px; }
   .read-move > span { font-size: 14px; }

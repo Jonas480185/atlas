@@ -67,7 +67,8 @@ export function Chart({ metric, data: history, expanded, signal, hover, setHover
   const range = picked != null && picked < history[start].day ? 0 : windowDays;
   const data = useMemo(() => range ? history.slice(start) : history, [history, range, start]);
   const busy = useAtlas(s => s.busy);
-  const plot = useMemo(() => trace(data, metric, 260, 82, expanded && comparison), [data, metric, expanded, comparison]);
+  const compare = (expanded || !travelling) && comparison;
+  const plot = useMemo(() => trace(data, metric, 260, 82, compare), [data, metric, compare]);
   const { x, y, line, base, low, high, peer, second } = plot;
   const now = data[data.length - 1];
   useEffect(() => {
@@ -118,7 +119,7 @@ export function Chart({ metric, data: history, expanded, signal, hover, setHover
           onClick={() => { setHover(null); setMap(!weights); }}>
           <Icon name="sectors"/>Weights
         </button>
-        {expanded && !weights && <button className="compare" aria-pressed={comparison}
+        {!weights && <button className="compare" aria-pressed={comparison}
           onClick={() => setComparison(!comparison)} aria-label={`Compare with ${metric === 'us500' ? 'DAX' : 'S&P 500'}`}>
           <svg viewBox="0 0 23 16" aria-hidden="true"><path d="M1 14 7 8 12 11 22 2M1 3 6 6 10 2 15 7 22 12" /></svg>
           Compare
@@ -161,7 +162,7 @@ export function Chart({ metric, data: history, expanded, signal, hover, setHover
       }}>
       <svg viewBox="0 0 260 82" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id={gradient} x1="0" x2="0" y1={value >= m.normal ? 0 : 1} y2={value >= m.normal ? 1 : 0}>
-          <stop stopColor="currentColor" stopOpacity=".4"/><stop offset="1" stopColor="currentColor" stopOpacity=".015"/>
+          <stop stopColor="currentColor" stopOpacity=".2"/><stop offset="1" stopColor="currentColor" stopOpacity=".015"/>
         </linearGradient></defs>
         <path className="guides" d="M0 4H260M0 22.5H260M0 41H260M0 59.5H260M0 78H260M65 4v74M130 4v74M195 4v74" />
         {marks.filter(q => q.start <= now.day && q.start >= data[0].day).map(q => {

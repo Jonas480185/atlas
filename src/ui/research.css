@@ -1,0 +1,143 @@
+/* A single set of measurements for the two passages at the cursor. */
+.traffic-chart {
+  --signal-columns: minmax(0,1fr) clamp(70px,5.6vw,90px) clamp(64px,5.4vw,85px);
+}
+.series-unit,.transit-reading {
+  display: grid; align-items: center; grid-template-columns: var(--signal-columns); column-gap: 6px;
+  min-height: 34px; text-align: right;
+}
+.series-unit { color: var(--ink3); min-height: 24px; font-size: 12px; }
+.series-unit span:first-child,.transit-reading label { text-align: left; }
+.transit-reading { --series: var(--chart); }
+.archive-peer { --series: var(--gold); }
+.transit-reading label { min-height: 32px; width: fit-content; max-width: 100%; }
+.transit-reading b {
+  font-size: clamp(14px,1.08vw,17px); font-weight: 565; letter-spacing: -.012em; line-height: 1.15;
+}
+.transit-reading label::before {
+  content: ''; width: 3px; height: 18px; background: var(--series); margin-right: 3px; flex-shrink: 0;
+}
+.transit-reading label .symbol { flex-shrink: 0; width: 14px; height: 14px; }
+.transit-reading strong {
+  color: var(--series); font-size: clamp(20px,1.58vw,26px); line-height: 1.1; font-weight: 565; letter-spacing: -.02em;
+}
+.transit-reading > span { font: 500 13px/1.2 var(--mono, monospace); color: var(--signal); white-space: nowrap; }
+.traffic-chart figure { margin-top: 12px; }
+.traffic-levels,.gap-plot { position: relative; }
+.traffic-levels:has(+ .gap-plot) svg { height: max(86px, var(--plot) - 16px); }
+.gap-plot { margin-top: 7px; color: var(--ink3); }
+.gap-plot::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--line); }
+.gap-plot i { position: absolute; top: -7px; bottom: 0; border-left: 1px dashed var(--ink3); }
+.gap-plot span {
+  position: absolute; top: 50%; left: calc(100% + 10px); translate: 0 -50%;
+  font: 11px/1 var(--mono, monospace);
+}
+.traffic-plot .gap-plot svg { height: clamp(24px,4.5vh,50px); opacity: .8; overflow: hidden; }
+@media (min-width: 980px) and (max-height: 710px) {
+  .terminal:not(.expanded) .traffic-levels:has(+ .gap-plot) svg { height: max(74px, var(--plot) - 30px); }
+  .terminal:not(.expanded) .gap-plot svg { height: 24px; }
+}
+
+.passage-gap,.passage-gap button { display: flex; align-items: center; gap: 5px; }
+.passage-gap {
+  color: var(--ink3); border-block: 1px solid var(--line); font-size: 13px;
+  min-height: 34px; justify-content: space-between;
+}
+.passage-gap b { color: var(--ink); margin-left: 4px; font-weight: 575; }
+.passage-gap button { color: var(--ink2); min-height: 32px; }
+.passage-gap button:is(:hover,[aria-pressed=true]) { color: var(--chart); }
+.terminal.expanded .archive-source { border-top: 0; padding-top: 0; }
+.traffic-chart .periods { margin-bottom: 5px; }
+.traffic-chart .periods b { color: var(--ink); font-size: 15px; font-weight: 580; }
+.terminal .periods .desk-expand { margin-left: 6px; min-width: 28px; }
+.terminal .periods button { border-radius: 2px; }
+.terminal .periods button[aria-pressed=true] { box-shadow: inset 0 -1px var(--chart); }
+.terminal .archive-axis button { min-height: 24px; padding: 0 7px; }
+.archive-list .list-head button {
+  min-height: 26px; display: flex; align-items: center; justify-content: flex-end;
+  gap: 2px; white-space: nowrap; color: var(--ink3);
+}
+.archive-list .list-head button:first-child { justify-content: flex-start; }
+.archive-list .list-head button[aria-pressed=true] { color: var(--ink); }
+.archive-list .list-head button:hover { color: var(--chart); }
+.archive-list .list-head button i { color: var(--chart); font-style: normal; font-size: 13px; }
+.terminal :is(.ticker b,.ticker small,.archive-row b,.archive-row > span:last-child,.plot-scale,.driver-head ~ button b,.drivers button span:nth-child(2)) {
+  font-family: var(--mono,monospace); letter-spacing: -.04em; font-weight: 450;
+}
+.terminal .archive-row svg,.terminal .ticker .spark { height: 17px; }
+.terminal .plot-scale { font-size: 11px; }
+.terminal .chart-name span,.markets.mini .chart-name span { color: var(--ink3); font-weight: 500; }
+.terminal .chart-name b { letter-spacing: -.014em; }
+.terminal .quote > span { font-size: 14px; }
+.terminal .quote { column-gap: 7px; }
+.terminal .chart-detail:not(.flat) .quote > span { background: none; padding: 0; }
+.markets.terminal .market-switch { background: var(--panel); }
+.markets.terminal .market-switch button { filter: none; }
+.markets.terminal .market-switch button[aria-pressed=true] {
+  background: color-mix(in srgb,var(--chart) 8%,transparent); color: var(--chart);
+}
+.markets.terminal .market-switch button:not([aria-pressed=true]):hover,.terminal .archive-row:hover {
+  background: var(--raise);
+}
+.terminal .market-switch button[aria-pressed=false] { color: var(--ink2); }
+.terminal .financial-plot .market-chart .cursor { box-shadow: none; border-color: var(--panel); width: 7px; height: 7px; }
+.terminal .market-chart .cursor.peer { width: 6px; height: 6px; }
+@media (prefers-reduced-motion: reduce) { .markets .quote-pulse { animation: none; } }
+.markets.mini .chart-detail:not(.flat) .quote span { padding: 0; background: transparent; }
+:is(.riding,.comparing) .markets.mini::before {
+  background: #101821f7; border: 1px solid #384756; border-radius: 3px;
+}
+.markets.mini .ticker::before { display: none; }
+.markets.mini .ticker:hover { color: var(--chart); }
+.terminal .instrument-picker,.terminal .convert label { border-radius: 2px; }
+.terminal .instrument-picker .symbol { color: var(--ink2); }
+.terminal .list-head { font-size: 12px; }
+.terminal .archive-row[aria-pressed=true] > span:first-child { color: var(--chart); }
+.terminal .archive-row[data-peer] > span:first-child { color: var(--gold); }
+.terminal .quotes { overflow-anchor: none; }
+@media (min-width: 980px) and (min-height: 641px) {
+  .markets.terminal:not(.expanded) .traffic-chart { padding-top: 10px; }
+  .markets.terminal:not(.expanded) .quotes .ticker { min-height: var(--row); }
+  .terminal:not(.expanded) .plot-actions button { min-height: 28px; }
+  .terminal:not(.expanded) .compare svg { display: none; }
+  .terminal.expanded :is(.archive-heading,.archive-peer) { min-height: 40px; }
+  .terminal.expanded .traffic-chart { --signal-columns: minmax(0,1fr) 100px 90px; }
+  .terminal.expanded .transit-reading b { font-size: 18px; }
+  .terminal.expanded .transit-reading strong { font-size: 25px; }
+  .terminal.expanded .transit-reading > span { font-size: 15px; }
+  .terminal.expanded .traffic-chart figure { margin-top: 17px; }
+  .terminal .market-switch button { min-height: 39px; }
+  .markets.terminal:not(.expanded) .world-link { min-height: 40px; height: 40px; }
+  .terminal:not(.expanded) .world-link { border-left: 1px solid var(--line); }
+}
+@media (min-height: 641px) and (max-height: 760px) and (min-width: 980px) {
+  .terminal:not(.expanded) :is(.transit-reading,.transit-reading label,.passage-gap,.passage-gap button) { min-height: 27px; }
+  .terminal:not(.expanded) .series-unit { min-height: 20px; }
+  .terminal:not(.expanded) .archive-source { min-height: 25px; }
+  .terminal:not(.expanded) .traffic-chart figure { margin-top: 8px; }
+  .terminal:not(.expanded) .traffic-chart .periods { margin-bottom: 1px; }
+}
+@media (min-width: 980px) and (max-width: 1230px) {
+  .terminal:not(.expanded) :is(.ticker b,.ticker small,.archive-row b,.archive-row > span:last-child) { font-size: 12px; }
+  .terminal:not(.expanded) .plot-actions button { padding-inline: 5px; }
+  .terminal:not(.expanded) .plot-actions button .symbol { display: none; }
+}
+@media (max-width: 979px), (max-height: 640px) {
+  .terminal.expanded .market-switch { background: var(--panel); }
+  .terminal.expanded .market-switch button { min-height: 39px; }
+  .terminal.expanded .list-head button { min-height: 33px; }
+  .terminal .transit-reading label { min-height: 38px; }
+}
+@media (max-width: 389px) {
+  .traffic-chart .periods b { font-size: 13px; }
+  .traffic-chart .periods b .symbol { display: none; }
+  .transit-reading strong { font-size: 18px; }
+  .transit-reading > span { font-size: 12px; }
+  .terminal .plot-actions button .symbol { display: none; }
+  .terminal .traffic-chart { --signal-columns: minmax(0,1fr) 65px 58px; }
+  .terminal .series-unit { font-size: 11px; }
+  .terminal .ticker b,.terminal .ticker small { font-size: 11.5px; }
+  .terminal .instrument-picker b { font-size: 14px; }
+  .terminal .plot-labels > * { font-size: 12px; }
+  .terminal .quote > span { font-size: 13px; }
+}

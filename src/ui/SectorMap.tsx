@@ -25,7 +25,7 @@ export function SectorMap({ metric, point }: { metric: Basket; point: Sample }) 
         const value = impacts[i];
         const movement = Math.abs(value) < .005 ? 'flat' : value < 0 ? 'adverse' : 'relief';
         const fill = moving ? `color-mix(in srgb, var(--signal) ${9 + 35 * Math.abs(value) / peak}%, #0c1826)`
-          : `color-mix(in srgb, hsl(${211 - 39 * weight / largest} 84% 61%) ${13 + 23 * Math.sqrt(weight / largest)}%, #0c1932)`;
+          : `color-mix(in srgb, var(--chart) ${8 + 30 * Math.sqrt(weight / largest)}%, var(--panel))`;
         return <button type="button" className={moving ? movement : 'weight'} key={label}
           aria-label={`${label}, ${percent(weight)} of basket, ${points(value)} index points`}
           aria-pressed={picked === i} onClick={() => pick(picked === i ? null : i)}
