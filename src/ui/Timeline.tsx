@@ -3,7 +3,21 @@ import { DayClock, JumpControls } from './DayClock';
 import { clockSuffix, deadline, recordedEvents, ruler } from './day-clock';
 import { extremes, measures, nearest, timeAxis } from './impact';
 import { turningPoint } from './market-analysis';
-import { lookBack, setPlaying, useAtlas, visibleHistory } from './store';
+import { lookBack, setPlaying, useAtlas, visibleHistory, type Indicator, type Sample } from './store';
+
+// All figures come from the same observation. No interpolation between
+// daily readings, and no data from the future when inspecting a replay.
+function Observation({ sample, indicator, span }: { sample: Sample; indicator: Indicator; span: number }) {
+  const keys = new Set<Indicator>([indicator, 'box', 'arrivals', 'cpi']);
+  const position = sample.day / span;
+  return <output style={{ left: `${100 * position}%` }}
+    className={position < 1 / 3 ? 'start' : position > 2 / 3 ? 'end' : ''}>
+    <strong>Model day {deadline(sample.day)}</strong>
+    {[...keys].map(key => <span key={key}>
+      {measures[key].short} <b>{measures[key].format(sample[key])}</b>
+    </span>)}
+  </output>;
+}
 
 export function Timeline() {
   const snap = useAtlas(s => s.snap)!, history = useAtlas(s => s.history);
@@ -22,7 +36,7 @@ export function Timeline() {
   const date = (e: PointerEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const day = ((e.clientX - rect.left) / rect.width) * span;
-    return Math.max(0, Math.min(now, Math.round(day * 1000) / 1000));
+    return Math.max(0, Math.min(span, day));
   };
   const path = useMemo(() => {
     const { low, high } = extremes(data, indicator);
@@ -51,6 +65,8 @@ export function Timeline() {
   const last = past.at(-1);
   const start = last?.start, event = last && labels.get(last.id);
   const { record } = path;
+  const grid = useMemo(() => Array.from({ length: count + 1 }, (_, i) =>
+    <span key={i} style={{ left: `${100 * i / count}%` }}>D{i * step}</span>), [step, count]);
   const current = data[data.length - 1];
   const reading = m.format(current[indicator]);
   const seek = (at: number) => {
@@ -75,32 +91,39 @@ export function Timeline() {
           Start <span>D{deadline(start)}</span>
         </button>}
         {until != null && <span className="expiry">{snap.events.length > 1 ? 'First expiry' : 'Ends'} D{deadline(until)}</span>}
-        {start == null && !record && now >= 1 && <span className="seek-help">Drag to replay</span>}
+        {start == null && !record && <span className="seek-help">Model timeline{now >= 1 && ' · Drag to review'}</span>}
       </div>
       <div className="track" ref={track} role="slider" tabIndex={0} aria-label={`Timeline. ${m.name}. Move back to review earlier days`}
-        aria-disabled={busy} aria-valuemin={0} aria-valuemax={Math.floor(now)} aria-valuenow={Math.floor(day)} aria-valuetext={`Day ${deadline(day)}, ${m.name} ${reading}`}
+        aria-disabled={busy} aria-valuemin={0} aria-valuemax={now} aria-valuenow={day} aria-valuetext={`Day ${deadline(day)}, ${m.name} ${reading} at day ${deadline(current.day)}`}
         onPointerDown={e => {
           if (!e.isPrimary || e.button !== 0 || busy) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          setProbe(null);
-          lookBack(date(e));
+          const at = Math.min(now, date(e));
+          setProbe(at);
+          lookBack(at);
         }}
         onPointerMove={e => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) lookBack(date(e));
-          else if (e.pointerType === 'mouse') setProbe(date(e));
-        }} onPointerLeave={() => setProbe(null)}
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            const at = Math.min(now, date(e));
+            setProbe(at);
+            lookBack(at);
+          } else if (e.pointerType === 'mouse') setProbe(date(e));
+        }} onPointerLeave={() => setProbe(null)} onLostPointerCapture={() => setProbe(null)}
         onKeyDown={e => {
           const d = ['ArrowLeft', 'ArrowDown'].includes(e.key) ? -1 : ['ArrowRight', 'ArrowUp'].includes(e.key) ? 1 : 0;
+          if (busy) return;
           if (d || e.key === 'Home' || e.key === 'End') {
+            setProbe(null);
             e.preventDefault();
             lookBack(e.key === 'Home' ? 0 : e.key === 'End' ? now : Math.max(0, day + d * (e.shiftKey ? 10 : 1)));
           }
         }}>
         <div className="track-plot">
+          {past.map(e => <i key={e.id} className="event-period" style={{ left: x(e.start), width: x(e.duration) }} />)}
           <svg className="strip" viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true">
             <defs>
               <linearGradient id="track-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop stopColor="var(--transport-accent)" stopOpacity=".32" /><stop offset="1" stopColor="var(--transport-accent)" stopOpacity=".01" />
+                <stop stopColor="var(--transport-accent)" stopOpacity=".22" /><stop offset="1" stopColor="var(--transport-accent)" stopOpacity=".01" />
               </linearGradient>
             </defs>
             <path className="under-line" d={path.area} />
@@ -119,16 +142,15 @@ export function Timeline() {
         </div>
         <div className={span >= 1000 ? 'ticks long' : 'ticks'} aria-hidden="true">
           <svg viewBox="0 0 1000 4" preserveAspectRatio="none"><path d={ticks} /></svg>
-          {Array.from({ length: count + 1 }, (_, i) =>
-            <span key={i} style={{ left: x(i * step) }}>{i * step}</span>)}
+          {grid}
         </div>
         {until != null && <i className="due" style={{ left: x(until) }} title={`Next scheduled end on day ${deadline(until)}`} />}
         {marketDay != null && marketDay < day && <i className="needle pinned" style={{ left: x(marketDay) }} aria-hidden="true" />}
         <i className="needle" style={{ left: x(day) }} />
-        {point && <output style={{ left: x(point.day) }}
-          className={point.day < span / 3 ? 'start' : point.day > span * 2 / 3 ? 'end' : ''}>
-          Day {deadline(point.day)} · {m.name} <b>{m.format(point[indicator])}</b>
-        </output>}
+        {point && <>
+          <i className="probe-rule" style={{ left: x(point.day) }} aria-hidden="true" />
+          <Observation sample={point} indicator={indicator} span={span} />
+        </>}
       </div>
     </div>
     <JumpControls />

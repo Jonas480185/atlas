@@ -1,63 +1,68 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Symbols';
-import { clockPeriod } from './day-clock';
-import { getGlobe, reset, setPlaying, setSpeed, skip, SPEEDS, useAtlas } from './store';
+import { clockPeriod, clockSuffix, deadline } from './day-clock';
+import { getGlobe, lookBack, reset, setPlaying, setSpeed, skip, SPEEDS, useAtlas } from './store';
 
-interface Reading {
-  day: number;
-  review: boolean;
-  speed: number;
-  busy: boolean;
+function ModelDay() {
+  const running = useAtlas(s => s.playing), speed = useAtlas(s => s.speed);
+  const review = useAtlas(s => s.review), busy = useAtlas(s => s.busy);
+  const time = useAtlas(s => s.snap!.day), day = Math.floor(review ?? time);
+  const latest = useAtlas(s => Math.floor(s.history.at(-1)!.day));
+  const [editing, setEditing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const target = useRef<HTMLInputElement>(null);
+  const pace = review != null ? 'Review' : busy ? 'Updating' : !running ? 'Paused'
+    : speed === .03 ? 'On board' : `${speed === .25 ? '¼' : speed} ${speed === 1 ? 'day' : 'days'}/s`;
+  const close = () => {
+    setEditing(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
+
+  return <div className="ctl" onBlur={e => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setEditing(false);
+  }} onKeyDown={e => {
+    if (editing && e.key === 'Escape') { e.preventDefault(); close(); }
+  }}>
+    <button type="button" className="model-day" ref={trigger} disabled={busy} aria-expanded={editing}
+      aria-label={`Model day ${deadline(review ?? time)}, ${pace}. Go to a day`}
+      title={`Model day ${deadline(review ?? time)}. Go to a recorded day`}
+      onClick={() => setEditing(!editing)}>
+      <strong><span className="day">Day</span> <span className={day >= 1000 ? 'digits long' : 'digits'}>{day}</span><Icon name="down" /></strong>
+      <span className="pace">{pace}{(review != null || (!running && !busy)) && <span className="snapshot-time">{clockSuffix(review ?? time)}</span>}</span>
+    </button>
+    {editing && <form className="day-picker" aria-label="Review a model day" onSubmit={e => {
+      e.preventDefault();
+      if (busy || !target.current) return;
+      const at = target.current.valueAsNumber;
+      setPlaying(false);
+      lookBack(at);
+      close();
+    }}>
+      <label htmlFor="model-day">Go to model day</label>
+      <span id="available-days">0 – {latest}</span>
+      <input ref={target} id="model-day" type="number" inputMode="numeric" min={0} step={1} max={latest}
+        autoFocus required defaultValue={day} onFocus={e => e.currentTarget.select()} aria-describedby="available-days"
+        onKeyDown={e => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            e.currentTarget.form?.requestSubmit();
+          }
+        }} />
+      <button type="submit" disabled={busy} onMouseDown={e => e.preventDefault()}>View day</button>
+    </form>}
+  </div>;
 }
 
-const digits = (day: number) => String(day).padStart(3, '0');
-
-/** Roll only wheels that actually changed. A skip commits a single landing
- * instead of flashing the worker's intermediate snapshots on screen. */
-const Register = memo(function Register({ day, review, speed }: Reading) {
-  const counter = useRef<HTMLSpanElement>(null);
-  const last = useRef({ day, review });
-  const value = digits(day), zeros = value.length - String(day).length;
-  useLayoutEffect(() => {
-    const before = last.current;
-    last.current = { day, review };
-    const node = counter.current;
-    if (!node || review || before.review || day <= before.day || getGlobe()?.ctl.calm ||
-        matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    if (day - before.day > 1) {
-      const landing = node.animate([{ transform: 'translateY(-2px)', color: 'var(--gold)' }, { transform: 'none' }],
-        { duration: 360, easing: 'ease-out' });
-      return () => landing.cancel();
-    }
-    const prior = digits(before.day).padStart(value.length, '0');
-    const rolls: Animation[] = [];
-    node.querySelectorAll('b').forEach((wheel, i) => {
-      if (value[i] === prior[i] || (speed > 3 && i === value.length - 1)) return;
-      wheel.dataset.from = prior[i];
-      rolls.push(wheel.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }],
-        { duration: speed > 1 ? 115 : 245, easing: 'cubic-bezier(.2,.72,.26,1)' }));
-    });
-    return () => rolls.forEach(roll => roll.cancel());
-  }, [day, review, speed, value]);
-  return <strong role="timer" aria-label={`Day ${day}`}>
-    <span className="day">Day</span>{' '}
-    <span ref={counter} aria-hidden="true" className={`digits${value.length > 3 ? ' long' : ''}`}>
-      {value.split('').map((d, i) => <i key={i} className={i < zeros ? 'padding-zero' : undefined}><b>{d}</b></i>)}
-    </span>
-  </strong>;
-}, (prev, next) => next.busy || (prev.day === next.day && prev.review === next.review && prev.speed === next.speed));
-
 function Playback({ running, period }: { running: boolean; period: number }) {
-  const meter = useRef<SVGCircleElement>(null);
+  // A thin progress line uses the ship clock without rendering React every frame.
+  const meter = useRef<HTMLElement>(null);
   useEffect(() => {
     const globe = getGlobe(), node = meter.current;
     if (!running || !globe || !node || globe.ctl.calm) return;
-    // The ships and the progress ring share one interpolated clock and one render loop.
     let previous = -1;
     const update = () => {
       const percent = Math.floor((globe.day / period % 1) * 100);
-      if (percent !== previous) node.style.strokeDashoffset = String(100 - percent);
+      if (percent !== previous) node.style.transform = `scaleX(${percent / 100})`;
       previous = percent;
     };
     globe.overlays.add(update);
@@ -66,29 +71,20 @@ function Playback({ running, period }: { running: boolean; period: number }) {
 
   const action = running ? 'Pause' : 'Run';
   return <button className="play" aria-label={action} aria-keyshortcuts="Space"
-    title={`${action} (Space) · One rotation per ${period === 1 ? 'day' : 'week'}`} onClick={() => setPlaying(!running)}>
-    <svg className="play-symbol" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      {running
-        ? <><rect x="5" y="4" width="5" height="16" rx="1.5" /><rect x="14" y="4" width="5" height="16" rx="1.5" /></>
-        : <path d="M6.5 5.3q0-2.7 2.4-1.3l11 6.7q2 1.3 0 2.6L8.9 20q-2.4 1.4-2.4-1.3Z" />}
+    title={`${action} (Space) · Progress per ${period === 1 ? 'day' : 'week'}`} onClick={() => setPlaying(!running)}>
+    <svg className="play-symbol" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path d={running ? 'M3 2h3.5v12H3zm6.5 0H13v12H9.5z' : 'M4 1.5 14 8 4 14.5Z'} />
     </svg>
-    <svg className="play-meter" viewBox="0 0 56 56" fill="none" strokeWidth="1.75" aria-hidden="true">
-      <circle cx="28" cy="28" r="27" stroke="currentColor" opacity=".18" />
-      <circle ref={meter} cx="28" cy="28" r="27" pathLength="100" stroke="currentColor" strokeDasharray="100" strokeDashoffset="100" />
-    </svg>
+    <span>{action}</span>
+    <i className="play-meter" aria-hidden="true" ref={meter} />
   </button>;
 }
 
 const speedLabel = (speed: number) => `${speed} ${speed === 1 ? 'day' : 'days'} per second`;
 export function DayClock() {
   const running = useAtlas(s => s.playing), speed = useAtlas(s => s.speed);
-  const review = useAtlas(s => s.review), busy = useAtlas(s => s.busy);
-  const time = useAtlas(s => s.snap!.day), day = Math.floor(review ?? time);
   return <div className="transport" data-running={running}>
-    <div className="ctl">
-      <Register day={day} review={review != null} busy={busy} speed={speed} />
-      <span className="pace">{review != null ? 'Replay' : busy ? 'Updating' : running ? (speed === .03 ? 'On board' : `${speed === .25 ? '¼' : speed} d/s`) : 'Paused'}</span>
-    </div>
+    <ModelDay />
     <Playback running={running} period={clockPeriod(speed)} />
     <div className="speed" role="group" aria-label="Days per second">
       {SPEEDS.map(s => <button key={s} aria-label={speedLabel(s)} aria-pressed={speed === s}

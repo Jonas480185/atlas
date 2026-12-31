@@ -46,13 +46,13 @@ export function inspectItem(n: Bulletin) {
 
 export function Events({ items }: { items: Bulletin[] }) {
   const snap = useAtlas(s => s.snap)!, w = useAtlas(s => s.world)!;
-  const locked = useAtlas(s => s.review != null), busy = useAtlas(s => s.busy);
+  const review = useAtlas(s => s.review), locked = review != null, busy = useAtlas(s => s.busy);
   const [all, setAll] = useState(false);
   return <>
     {snap.events.length > 0 && <section><h2>In force</h2>
       <ul className="evs">{snap.events.map(e => locked
         ? <li className="ev" key={e.id}><strong>{activeName(w, e)}</strong> · {Math.round(e.severity * 100)}%
-          {e.duration != null && ` · ${daysLeft(e, snap.day)} days left`}</li>
+          {e.duration != null && ` · ${daysLeft(e, review ?? snap.day)} days left`}</li>
         : <Active key={e.id} e={e} day={snap.day} />)}</ul>
     </section>}
     <section>
