@@ -88,3 +88,36 @@ describe('voyage camera', () => {
     expect(ctl.cam.getWorldDirection(new Vector3()).distanceTo(view)).toBeLessThan(1e-6);
   });
 });
+
+describe('intervention camera', () => {
+  it('crosses the date line and north using the shorter rotation', () => {
+    const ctl = camera();
+    ctl.fly({ lon: 178, heading: 175, lat: 10, dist: 1.6 }, 0);
+    ctl.fly({ lon: -178, heading: -175, lat: 10, dist: 1.6 }, 2);
+    ctl.update(1);
+    expect(ctl.cur.lon).toBeCloseTo(180);
+    expect(ctl.cur.heading).toBeCloseTo(180);
+  });
+
+  it.each([false, true])('keeps the same vessel across three perspectives, reduced motion %s', calm => {
+    const ctl = camera(calm);
+    const at = () => ({ p: new Vector3(0, 0, 1.00027), d: new Vector3(1, 0, 0) });
+    ctl.board(at);
+    ctl.update(3);
+    for (const [view, pitch] of [['Stern', .32], ['Aerial', 1.12], ['Quarter', .219]] as const) {
+      const prior = ctl.ride!.pitch;
+      ctl.vantage(view);
+      ctl.update(0);
+      expect(ctl.ride!.pitch).toBe(calm ? pitch : prior);
+      for (let k = 0; k < 150; k++) ctl.update(1 / 60);
+      expect(ctl.ride!.at).toBe(at);
+      expect(ctl.ride!.pitch).toBeCloseTo(pitch, 3);
+      expect(ctl.cam.position.length()).toBeGreaterThan(1.00045);
+    }
+    ctl.vantage('Aerial');
+    ctl.zoomBy(.8);
+    const manual = ctl.ride!.r;
+    ctl.update(1);
+    expect(ctl.ride!.r).toBe(manual);
+  });
+});

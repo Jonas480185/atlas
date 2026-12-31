@@ -48,10 +48,10 @@ export class Courses {
   private g = quad();
   private mat: ShaderMaterial;
   mesh: Mesh;
-  constructor(res: Vector2, cam: Vector3, gate: ArrayLike<number>) {
+  constructor(res: Vector2, cam: Vector3) {
     this.mat = new ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uRes: { value: res }, uCam: { value: cam }, uGate: { value: gate }, uT: { value: 0 } },
+      uniforms: { uRes: { value: res }, uCam: { value: cam }, uGate: { value: new Vector3() }, uT: { value: 0 } },
       vertexShader: /* glsl */ `
         attribute vec3 a,b,info;
         uniform vec2 uRes;
@@ -85,7 +85,8 @@ export class Courses {
     this.mesh.renderOrder = 7;
     this.mesh.visible = false;
   }
-  set(detour: Detour | null) {
+  set(detour: Detour | null, gate: ArrayLike<number> | null) {
+    if (gate) this.mat.uniforms.uGate.value.fromArray(gate);
     this.mesh.visible = !!detour;
     this.mat.uniforms.uT.value = 0;
     if (!detour) return;
@@ -124,12 +125,24 @@ export interface Arc { a: [number, number]; b: [number, number]; width: number; 
 /** Great-circle trade arcs for the selected economy. Dashes travel with the goods. */
 export class Arcs {
   mesh: Mesh; mat: ShaderMaterial; private g = quad(); private N = 40; private cap = 72; private A: InstancedBufferAttribute; private B: InstancedBufferAttribute; private C: InstancedBufferAttribute; private fade = 0; private show = 0;
-  constructor(res: Vector2) {
+  constructor(res: Vector2, portLinks = false) {
     const n = this.N * this.cap, mk = (k: number) => { const t = new InstancedBufferAttribute(new Float32Array(n * k), k); t.setUsage(DynamicDrawUsage); return t; };
     this.A = mk(3); this.B = mk(3); this.C = mk(4); this.g.setAttribute('a', this.A); this.g.setAttribute('b', this.B); this.g.setAttribute('c', this.C); this.g.instanceCount = 0;
     this.mat = new ShaderMaterial({ transparent: true, depthWrite: false, blending: NormalBlending, uniforms: { uRes: { value: res }, uT: { value: 0 }, uFade: { value: 0 } },
       vertexShader: `attribute vec3 a,b; attribute vec4 c; uniform vec2 uRes; varying float vS,vL,vK,vB; ${EXPAND} void main(){ vS=position.y; vL=c.x+position.x/40.; vK=c.z; vB=c.w; gl_Position=expand(a,b,position.y,position.x,c.y,uRes); }`,
-      fragmentShader: `varying float vS,vL,vK,vB; uniform float uT,uFade; void main(){ float c=1.-abs(vS); c=smoothstep(0.,.6,c); float dash=fract(vL*7.-uT*.55); float p=smoothstep(0.,.75,dash)*(1.-smoothstep(.75,.98,dash)); vec3 k=mix(vec3(.93,.87,.70),vec3(.42,.86,.80),vK); k=mix(k,vec3(1.,.24,.60),smoothstep(.15,.6,vB)); float ends=smoothstep(0.,.06,vL)*smoothstep(1.,.94,vL); float head=smoothstep(.62,.80,dash)*(1.-smoothstep(.80,.97,dash)); gl_FragColor=vec4(k*(1.+head*2.6),c*ends*(.22+.62*p)*uFade); }` });
+      fragmentShader: portLinks ? /* glsl */ `
+        varying float vS,vL,vB;
+        uniform float uT,uFade;
+        void main(){
+          float side=abs(vS);
+          float glow=1.-smoothstep(.0,.98,side);
+          float core=1.-smoothstep(.0,.46,side);
+          float packet=pow(fract(vL*2.-uT*.42),7.);
+          vec3 tone=vB>.5?vec3(1.,.51,.13):vec3(.09,.80,.83);
+          vec3 light=mix(tone,vec3(1.,1.4,1.3),packet*.85);
+          float power=(.27*glow+.57*core)+packet*glow;
+          gl_FragColor=vec4(light,uFade*power*(vB<-.5?.14:1.));
+        }` : `varying float vS,vL,vK,vB; uniform float uT,uFade; void main(){ float c=1.-abs(vS); c=smoothstep(0.,.6,c); float dash=fract(vL*7.-uT*.55); float p=smoothstep(0.,.75,dash)*(1.-smoothstep(.75,.98,dash)); vec3 k=mix(vec3(.93,.87,.70),vec3(.42,.86,.80),vK); k=mix(k,vec3(1.,.24,.60),smoothstep(.15,.6,vB)); float ends=smoothstep(0.,.06,vL)*smoothstep(1.,.94,vL); float head=smoothstep(.62,.80,dash)*(1.-smoothstep(.80,.97,dash)); gl_FragColor=vec4(k*(1.+head*2.6),c*ends*(.22+.62*p)*uFade); }` });
     this.mesh = new Mesh(this.g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
   }
   set(arcs: Arc[], xyz: (lon: number, lat: number) => number[]) {

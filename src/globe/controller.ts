@@ -15,6 +15,7 @@ const nearestAngle = (angle: number, ref: number) => angle + 360 * Math.round((r
 export class Controller {
   cur: View = { lon: 5, lat: 8, dist: 5.8, tilt: 0, heading: 0 }; to: View = { lon: 42, lat: 20, dist: 3.15, tilt: 0, heading: 0 }; ride: Ride | null = null;
   private flight: { a: View; b: View; t: number; dur: number; lift: number; arrive?: () => void } | null = null;
+  private swing: { yaw: number; pitch: number; radius: number } | null = null;
   private own = false;
   private lift = 0;
   private released: Ride['at'] | null = null;
@@ -43,7 +44,7 @@ export class Controller {
   cancelFlight() {
     if (this.flight) { this.to = { ...this.cur }; this.flight = null; }
   }
-  private touch() { this.cancelFlight(); this.idle = 0; this.drift = false; this.spin = 0; this.onTouch(); }
+  private touch() { this.swing = null; this.cancelFlight(); this.idle = 0; this.drift = false; this.spin = 0; this.onTouch(); }
   private maxTilt() { return clamp(1.32 - (this.to.dist - 1) * 0.42, 0.12, 1.3); }
   lean(dist: number) { return clamp((2.9 - dist) * 0.42, 0, 0.92); }
   private perPx() { return (((this.to.dist - 1) * 2 * Math.tan((this.cam.fov * D) / 2)) / this.el.clientHeight / D) * clamp(1.05 - (this.to.dist - 1) * 0.12, 0.5, 1); }
@@ -61,12 +62,26 @@ export class Controller {
     this.to.dist = d; this.to.tilt = this.own ? Math.min(this.to.tilt, this.maxTilt()) : this.lean(d); if (d > 3) { this.own = false; this.to.heading = Math.round(this.to.heading / 360) * 360; }
   }
   fly(v: Partial<View>, dur = 2, arrive?: () => void) {
-    this.board(null); const a = { ...this.cur }, b = { ...this.to, tilt: this.lean(v.dist ?? this.to.dist), heading: 0, ...v }; b.lon = a.lon + ((((b.lon - a.lon) % 360) + 540) % 360) - 180; this.drift = false; this.own = v.tilt != null; this.vx = this.vy = 0;
+    this.board(null); const a = { ...this.cur }, b = { ...this.to, tilt: this.lean(v.dist ?? this.to.dist), heading: 0, ...v }; b.lon = nearestAngle(b.lon, a.lon); b.heading = nearestAngle(b.heading, a.heading); this.drift = false; this.own = v.tilt != null; this.vx = this.vy = 0;
     if (this.calm || dur <= 0) { this.flight = null; this.released = null; this.lift = 0; this.cur = { ...b }; this.to = { ...b }; this.place(); arrive?.(); return; }
     this.flight = { a, b, t: 0, dur, lift: this.lift, arrive }; this.to = { ...b };
   }
+  /** These angles are relative to the bow, so a change of course keeps
+   * the selected view. Manual camera input releases the preset. */
+  vantage(view: 'Quarter' | 'Stern' | 'Aerial') {
+    const r = this.ride;
+    if (!r) return;
+    const portrait = this.cam.aspect < .85;
+    const [angle, pitch, radius] = view === 'Stern' ? [.05, .32, .0021]
+      : view === 'Aerial' ? [-.64, 1.12, .0052] : [-.92, .219, .00212];
+    const yaw = nearestAngle(angle / D, r.yaw / D) * D;
+    const distance = radius * (portrait ? 1.51 : 1);
+    if (this.calm) Object.assign(r, { yaw, pitch, r: distance });
+    else this.swing = { yaw, pitch, radius: distance };
+  }
   /** follow a moving ship; null steps off and keeps the place */
   board(at: Ride['at'] | null) {
+    this.swing = null;
     if (!at) {
       if (this.ride) {
         this.released = this.ride.t === 1 && !this.calm ? this.ride.at : null;
@@ -80,7 +95,7 @@ export class Controller {
     this.flight = null;
     this.released = null;
     this.ride = {
-      at, yaw: -1.02, pitch: .157, r: this.cam.aspect < .85 ? .0032 : .00235,
+      at, yaw: -.92, pitch: .219, r: this.cam.aspect < .85 ? .0032 : .00212,
       t: this.calm ? 1 : 0, start: { ...this.cur }, lift: this.lift,
       heading: this.cur.heading, lon: this.cur.lon
     };
@@ -104,8 +119,8 @@ export class Controller {
       const e = ease(f.t), span = Math.min(1, Math.hypot(f.b.lon - f.a.lon, f.b.lat - f.a.lat) / 90), L = (x: number, y: number) => x + (y - x) * e;
       // Near the water, gain altitude before panning across continents.
       // Reverse the order when flying into a destination port.
-      const pan = f.a.dist < 1.04 && f.b.dist > 2 ? ease(Math.max(0, (f.t - .38) / .62))
-        : f.a.dist > 2 && f.b.dist < 1.04 ? ease(Math.min(1, f.t / .62)) : e;
+      const pan = f.a.dist < 1.14 && f.b.dist > 1.5 ? ease(Math.max(0, (f.t - .38) / .62))
+        : f.a.dist > 1.5 && f.b.dist < 1.14 ? ease(Math.min(1, f.t / .62)) : e;
       this.lift = f.lift * (1 - e);
       this.cur = {
         lon: f.a.lon + (f.b.lon - f.a.lon) * pan, lat: f.a.lat + (f.b.lat - f.a.lat) * pan,
@@ -126,6 +141,12 @@ export class Controller {
   private chase(dt: number) {
     const r = this.ride!, s = r.at();
     if (!s) { this.board(null); return false; }
+    if (this.swing) {
+      const k = 1 - Math.exp(-dt * 3.25);
+      r.yaw += (this.swing.yaw - r.yaw) * k;
+      r.pitch += (this.swing.pitch - r.pitch) * k;
+      r.r += (this.swing.radius - r.r) * k;
+    }
     r.t = Math.min(1, r.t + dt / 2.6);
     const n = this.g.copy(s.p).normalize();
     const east = this.k.set(n.z, 0, -n.x).normalize(), north = this.n.crossVectors(n, east);
