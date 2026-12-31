@@ -1,24 +1,11 @@
 import { memo, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { fmt } from './charts';
-import { monthLabel, monthly, observedName, ratio } from './terminal';
+import { monthLabel, monthly, observedName, rankTraffic, ratio, trafficSpread, type SortKey } from './terminal';
 import { getGlobe, observePassage, showOverlay, useAtlas } from './store';
 import { Icon } from './Symbols';
 
 function change(v: number | null) {
   return <span className={v == null || v === 1 ? 'flat' : v > 1 ? 'relief' : 'adverse'}>{v == null ? '—' : fmt.pct(v)}</span>;
-}
-
-type SortKey = 'name' | 'volume' | 'year';
-type Location = ReturnType<typeof monthly>['locations'][number];
-
-function rank(locations: Location[], month: number, key: SortKey, direction: number) {
-  const reading = (row: Location) => key === 'volume' ? row.values[month] : ratio(row.values[month], row.values[month - 12]);
-  return [...locations].sort((a, b) => {
-    if (key === 'name') return direction * a.name.localeCompare(b.name, 'en');
-    const x = reading(a), y = reading(b);
-    // Keep unavailable year-on-year comparisons below measured changes in either order.
-    return x == null || y == null ? Number(x == null) - Number(y == null) : direction * (x - y);
-  });
 }
 
 export const Traffic = memo(function Traffic({ expanded, close }: { expanded: boolean; close: () => void }) {
@@ -48,7 +35,7 @@ export const Traffic = memo(function Traffic({ expanded, close }: { expanded: bo
   };
   const [{ key, direction }, sort] = useState<{ key: SortKey; direction: number }>({ key: 'volume', direction: -1 });
   const list = useRef<HTMLDivElement>(null);
-  const sorted = useMemo(() => rank(locations, i, key, direction), [locations, i, key, direction]);
+  const sorted = useMemo(() => rankTraffic(locations, i, key, direction), [locations, i, key, direction]);
   const column = (field: SortKey, text: string) => {
     const active = field === key;
     const next = active ? -direction : field === 'name' ? 1 : -1;
@@ -62,12 +49,10 @@ export const Traffic = memo(function Traffic({ expanded, close }: { expanded: bo
   // centred and reveal the largest absolute divergence in this window only.
   const spread = useMemo(() => {
     if (!peer) return null;
-    const values = data.slice(first).map((v, k) => v - peer[first + k]);
-    const peak = values.reduce((best, v, k) => Math.abs(v) > Math.abs(values[best]) ? k : best, 0);
-    const max = Math.abs(values[peak]);
+    const { values, widest, max } = trafficSpread(data, peer, first);
     const bars = (positive: boolean) => values.map((v, k) => v === 0 || (v > 0) !== positive ? ''
       : `M${k} 0v${(-v / max).toFixed(3)}`).join('');
-    return { high: bars(true), low: bars(false), widest: first + peak, max, values };
+    return { high: bars(true), low: bars(false), widest, max, values };
   }, [data, peer, first]);
   const gap = spread?.values[i - first] ?? 0;
   const signed = Math.abs(gap) < .05 ? '0.0' : (gap > 0 ? '+' : '−') + Math.abs(gap).toFixed(1);

@@ -4,13 +4,31 @@ import { referenceRate } from '../src/sim/markets';
 import { loadWorld } from '../src/sim/nodeWorld';
 import { trace } from '../src/ui/market-analysis';
 import { sample, visibleHistory } from '../src/ui/store';
-import { axisLabels, modelCsv, monthly, monthLabel, observedName, ordered, ratio, windowStart } from '../src/ui/terminal';
+import { axisLabels, modelCsv, monthly, monthLabel, observedName, ordered, rankTraffic, ratio, trafficSpread, windowStart } from '../src/ui/terminal';
 
 const world = loadWorld();
 const initial = new Engine(world, 50).snapshot();
 const base = sample(initial);
 
 describe('observed traffic', () => {
+  it('finds the widest absolute gap within the selected window and preserves direction', () => {
+    const a = [90, 2, 1, 2], b = [0, 3, 5, 0];
+    expect(trafficSpread(a, b, 1)).toEqual({ values: [-1, -4, 2], widest: 2, max: 4 });
+    expect(trafficSpread(b, a, 1)).toEqual({ values: [1, 4, -2], widest: 2, max: 4 });
+    expect(trafficSpread(a, a, 2)).toEqual({ values: [0, 0], widest: 2, max: 0 });
+  });
+
+  it('orders by the selected month without mutating the source or ranking missing ratios first', () => {
+    const observations = [['A', 30, 60], ['B', 0, 75], ['C', 80, 40]] as const;
+    const rows = observations.map(([name, base, last]) => ({
+      name, last, values: [base, ...Array(11).fill(1), last],
+    }));
+    expect(rankTraffic(rows, 0, 'volume', -1).map(r => r.name)).toEqual(['C', 'A', 'B']);
+    expect(rankTraffic(rows, 12, 'year', -1).map(r => r.name)).toEqual(['A', 'C', 'B']);
+    expect(rankTraffic(rows, 12, 'year', 1).map(r => r.name)).toEqual(['C', 'A', 'B']);
+    expect(rows.map(r => r.name)).toEqual(['A', 'B', 'C']);
+  });
+
   it('only links exact passage matches to the map', () => {
     const find = (id: string) => world.net.passages.find(p => p.id === id)!;
     expect(observedName(find('suez'))).toBe('Suez Canal');

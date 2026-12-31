@@ -30,6 +30,26 @@ export function monthly(traffic: Traffic) {
   return { dates, locations };
 }
 
+export type SortKey = 'name' | 'volume' | 'year';
+type Location = ReturnType<typeof monthly>['locations'][number];
+
+export function rankTraffic(locations: Location[], month: number, key: SortKey, direction: number) {
+  const reading = (row: Location) => key === 'volume' ? row.values[month] : ratio(row.values[month], row.values[month - 12]);
+  return [...locations].sort((a, b) => {
+    if (key === 'name') return direction * a.name.localeCompare(b.name, 'en');
+    const x = reading(a), y = reading(b);
+    // Keep unavailable year-on-year comparisons below measured changes in either order.
+    return x == null || y == null ? Number(x == null) - Number(y == null) : direction * (x - y);
+  });
+}
+
+// Use a common month index even when only the last year is visible.
+export function trafficSpread(series: number[], peer: number[], first: number) {
+  const values = series.slice(first).map((v, k) => v - peer[first + k]);
+  const peak = values.reduce((best, v, k) => Math.abs(v) > Math.abs(values[best]) ? k : best, 0);
+  return { values, widest: first + peak, max: Math.abs(values[peak]) };
+}
+
 export const periods = [7, 30, 90, 0];
 export function windowStart(series: Sample[], days: number) {
   if (!days) return 0;
