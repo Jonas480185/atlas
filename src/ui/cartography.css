@@ -1,0 +1,54 @@
+/* A chart series and its map anchor share one colour. Passages are circles,
+   ports are squares and intervention sites are diamonds. Leave the geographic
+   point visible between the leader and its text, including flipped labels. */
+.labels .lb:is(.port,.passage) {
+  --pin-color: #e2edf9;
+  --indent: 16px;
+  padding: 0 5px 0 calc(var(--indent) + 5px); margin-top: -12px;
+  line-height: 24px; font-size: 12px; font-weight: 500;
+  color: #eef4fa; background: transparent; box-shadow: none; border-radius: 0;
+  text-shadow: 0 1px 3px #010811, 0 0 3px #010811;
+}
+.labels .lb:is(.port,.passage).flip { padding: 0 calc(var(--indent) + 5px) 0 5px; }
+.labels .lb:is(.port,.passage)::after {
+  content: ''; position: absolute; z-index: -1;
+  inset: 2px 0 2px var(--indent); background: #070e18af;
+  border-radius: 1px; border-left: 1px solid #acbfd67a;
+}
+.labels .lb:is(.port,.passage).flip::after {
+  inset: 2px var(--indent) 2px 0;
+  border-left: none; border-right: 1px solid #acbfd67a;
+}
+.labels .lb:is(.port,.passage)::before {
+  top: 50%; left: -3px; margin-top: -3px; width: 6px; height: 6px;
+  background: #14202d; border: 1.5px solid var(--pin-color);
+  box-shadow: 0 0 0 1px #04101c;
+}
+.labels .lb.port { --indent: 7px; color: #d3dee9; }
+.labels .lb.port::before { border-radius: 0; width: 5px; height: 5px; }
+.labels .lb.port::after { border: 0; background: #0c151eb0; }
+.labels .lb.passage i {
+  position: absolute; top: 50%; left: 4px; width: calc(var(--indent) - 4px); height: 1px;
+  pointer-events: none; background: var(--pin-color); opacity: .8;
+}
+.labels .lb.passage.flip i { left: auto; right: 4px; }
+.labels .lb.passage[data-series=primary] { --pin-color: var(--chart); }
+.labels .lb.passage:is([data-series=peer],.via) { --pin-color: var(--gold); }
+.labels .lb.passage.hot { --pin-color: var(--alarm); }
+.labels .lb.passage:is([data-series],.hot,.via) {
+  color: var(--pin-color); font-weight: 650;
+}
+.labels .lb.passage:is([data-series],.hot,.via)::after {
+  border-color: var(--pin-color); border-inline-width: 2px; background: #0a111bf0;
+}
+.labels .lb.passage:is([data-series],.hot,.via)::before {
+  left: -4px; margin-top: -4px; width: 8px; height: 8px;
+  background: var(--pin-color); border: 1px solid #08101b;
+  box-shadow: 0 0 0 1px var(--pin-color), 0 0 0 2px #08101bc9;
+}
+.labels .lb.passage.hot::before { border-radius: 0; transform: rotate(45deg); }
+.labels .lb:is(.port,.passage):is(:hover,:focus-visible) {
+  color: #fff; background: transparent; text-decoration: none;
+}
+.labels .lb:is(.port,.passage):is(:hover,:focus-visible)::after { background: #233446; outline: 1px solid var(--pin-color); }
+.labels .lb.land { font-weight: 450; letter-spacing: .035em; color: #d3dfeb; }

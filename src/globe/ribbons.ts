@@ -138,7 +138,7 @@ export class Arcs {
           float glow=1.-smoothstep(.0,.98,side);
           float core=1.-smoothstep(.0,.46,side);
           float packet=pow(fract(vL*2.-uT*.42),7.);
-          vec3 tone=vB>.5?vec3(1.,.51,.13):vec3(.09,.80,.83);
+          vec3 tone=vB>.5?vec3(1.,.56,.19):vec3(.22,.55,1.);
           vec3 light=mix(tone,vec3(1.,1.4,1.3),packet*.85);
           float power=(.27*glow+.57*core)+packet*glow;
           gl_FragColor=vec4(light,uFade*power*(vB<-.5?.14:1.));

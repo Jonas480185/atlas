@@ -71,8 +71,9 @@ export class Globe {
   /** Schematic connections to receiving ports. Actual sailing routes stay on the water. */
   showLinks(passage: number, links: PortLink[], selected: number | null) {
     const source = this.marks.gates[passage];
+    const largest = Math.max(1, ...links.map(l => l.tonnes));
     this.links.set(links.map(({ port, tonnes }) => {
-      const destination = this.w.gateways[port], weight = Math.sqrt(tonnes / links[0].tonnes);
+      const destination = this.w.gateways[port], weight = Math.sqrt(tonnes / largest);
       return {
         a: [source.lon, source.lat], b: [destination.lon, destination.lat],
         width: selected === port ? 3.6 : 1.2 + 1.25 * weight,
@@ -324,9 +325,20 @@ export class Globe {
   private hover(x: number, y: number) { if (this.armed) return; const p = this.pick(x, y); this.setHover(p?.kind === 'area' ? p.area : 255); this.canvas.style.cursor = p ? 'pointer' : 'grab'; this.onHover(p, x, y); }
   // --- labels
   private add(text: string, lon: number, lat: number, kind: Label['kind'], prio: number, min: number, el = document.createElement('span')) {
-    el.className = `lb ${kind}`; el.textContent = text; this.root.append(el); const p = toXYZ(lon, lat, [0, 0, 0]); this.labels.push({ el, p: new Vector3(p[0], p[1], p[2]).multiplyScalar(1.002), prio, kind, min, w: text.length * 7 + 16, hot: false }); return el;
+    el.className = `lb ${kind}`;
+    el.textContent = text;
+    if (kind === 'passage') el.append(document.createElement('i'));
+    this.root.append(el);
+    const p = toXYZ(lon, lat, [0, 0, 0]);
+    const w = text.length * 7 + (kind === 'passage' ? 28 : 18);
+    this.labels.push({ el, p: new Vector3(p[0], p[1], p[2]).multiplyScalar(1.002), prio, kind, min, w, hot: false });
+    return el;
   }
   private makeLabels() {
+    // A changed traffic selection can affect label priority on a static
+    // globe as well. Watch just the series assignment, never frame transforms.
+    const series = new MutationObserver(() => { this.dirty = true; });
+    series.observe(this.root, { subtree: true, attributes: true, attributeFilter: ['data-series'] });
     this.w.net.passages.forEach((p, i) => {
       const b = document.createElement('button'), m = MAJOR.indexOf(p.id); this.add(p.name, this.marks.gates[i].lon, this.marks.gates[i].lat, 'passage', m >= 0 ? 100 - m : 40, m >= 0 ? 9 : 2.1, b); b.dataset.p = String(i);
       if (p.id === 'malacca') b.setAttribute('aria-label', p.name);
@@ -341,12 +353,21 @@ export class Globe {
   private landLabels() { for (const [, n, lon, lat, rank] of this.countries) if (rank <= 5) this.add(n, lon, lat, 'land', 30 - rank * 2, rank <= 2 ? 3.6 : rank <= 3 ? 2.1 : 1.6); this.dirty = true; }
   private placeLabels() {
     const { x: w, y: h } = this.res, v = new Vector3(), dist = this.ctl.cur.dist, used = this.overlayBounds.slice(), { l, r, t, b } = this.inset;
-    if (this.dirty) this.labels.sort((a, c) => Number(c.hot) - Number(a.hot) || c.prio - a.prio);
+    if (this.dirty) {
+      // Active restrictions first, then the two chart locations. This also
+      // brings a selected minor strait into view at regional zoom.
+      const rank = (l: Label) => l.hot ? 3 : l.kind !== 'passage' ? 0
+        : l.el.dataset.series === 'primary' ? 2 : l.el.dataset.series === 'peer' ? 1 : 0;
+      this.labels.sort((a, c) => rank(c) - rank(a) || c.prio - a.prio);
+    }
     for (const L of this.labels) {
       const focus = this.comparison, gate = L.kind === 'passage' ? Number(L.el.dataset.p) : -1;
       const relevant = !this.harbourLight && !(L.hot && dist < 1.14)
         && (!focus || gate === focus.passage || gate === focus.via);
-      let on = relevant && this.labelsOn && !this.ctl.ride && (dist < L.min || L.hot); if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
+      if (gate >= 0) L.el.classList.toggle('via', focus?.via === gate);
+      const requested = gate >= 0 && (!!L.el.dataset.series || !!focus);
+      let on = relevant && this.labelsOn && !this.ctl.ride && (dist < L.min || L.hot || requested);
+      if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
       if (on) {
         v.project(this.cam);
         const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h;
@@ -359,12 +380,12 @@ export class Globe {
             const malacca = L.kind === 'passage' && this.w.net.passages[+L.el.dataset.p!].id === 'malacca';
             const compact = malacca && side === 0 && x + L.w >= w - r;
             const start = x - (L.kind === 'land' ? L.w / 2 : side * L.w);
-            const end = start + (compact ? 69 : L.w);
-            if (start <= l + 4 || end >= w - r || !reserveArea(used, start, y - 11, end, y + 11)) continue;
+            const end = start + (compact ? 78 : L.w);
+            if (start <= l + 4 || end >= w - r || !reserveArea(used, start - 5, y - 13, end + 5, y + 13)) continue;
             on = true;
             if (malacca) {
               const name = compact ? 'Malacca' : L.el.getAttribute('aria-label')!;
-              if (L.el.textContent !== name) L.el.textContent = name;
+              if (L.el.firstChild!.nodeValue !== name) L.el.firstChild!.nodeValue = name;
             }
             L.el.classList.toggle('flip', side === 1);
             L.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
