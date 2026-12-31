@@ -24,6 +24,19 @@ describe('passage exposure', () => {
       for (const l of links) expect(byPort.get(l.port)).toBe(l.tonnes);
     });
   });
+  it('separates high volume from dependence and includes unmonitored routes in port totals', () => {
+    const sample = { ...w, gateways: w.gateways.slice(0, 4), nFlows: 5, flows: {
+      ...w.flows, t: Float32Array.of(60, 40, 4, 10, 5), d: Int32Array.of(0, 0, 1, 2, 2),
+    } };
+    const [main, alternate, empty] = destinations(sample, Uint32Array.of(1, 0, 3, 1, 2));
+    expect(main.total).toBe(74);
+    expect(main.count).toBe(3);
+    expect(main.links.map(r => r.port)).toEqual([0, 2, 1]);
+    expect(main.dependent.map(r => r.port)).toEqual([1, 2, 0]);
+    expect(main.dependent.map(r => r.reliance)).toEqual([1, 10 / 15, .6]);
+    expect(alternate.dependent.map(r => r.reliance)).toEqual([1, 5 / 15]);
+    expect(empty).toEqual({ total: 0, count: 0, links: [], dependent: [] });
+  });
   it('distinguishes ships holding at Hormuz from those still approaching it', () => {
     const engine = new Engine(w, 2200);
     const closure = engine.add(closePassage(w, 'hormuz', 1, 60));
