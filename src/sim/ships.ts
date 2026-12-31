@@ -12,6 +12,8 @@ export interface Voyage {
   id: number; cls: number; laden: boolean; from: number; to: number; flow: number;
   /** start position */ lon: number; lat: number; nodes: number[]; t0: number; speed: number;
   /** km along the path where the ship anchors, or -1; and when it moves again */ stop: number; resume: number;
+  /** Gate where this voyage must wait, including ships still on approach. */
+  held?: number;
   status: 0 | 1 | 2; /* sailing, waiting, rerouted */ departed: number; eta: number;
 }
 interface Ship extends Voyage { xyz: Float64Array; cum: Float64Array; u: number; held: number; idleTo: number }
@@ -155,7 +157,7 @@ export class Fleet {
   }
   voyage(id: number): Voyage {
     const { cls, laden, from, to, flow, lon, lat, nodes, t0, speed, stop, resume, status, departed, eta } = this.ships[id];
-    return { id, cls, laden, from, to, flow, lon, lat, nodes, t0, speed, stop, resume, status, departed, eta };
+    return { id, held: this.ships[id].held, cls, laden, from, to, flow, lon, lat, nodes, t0, speed, stop, resume, status, departed, eta };
   }
   drain(): Voyage[] { const o = [...this.dirty].map((i) => this.voyage(i)); this.dirty.clear(); return o; }
 }
