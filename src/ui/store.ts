@@ -16,9 +16,9 @@ export type Indicator = MarketKey | 'equity' | 'box' | 'cpi' | 'arrivals' | 'ene
 export type Overlay = 'market' | 'log' | 'layers';
 export interface Mark { id: number; label: string; start: number; end: number | null }
 export interface State {
+  destinations: import('../sim/destinations').Catchment[];
   rideDetour: Detour | null;
-  suez: { shot: 'approach' | 'gate' | 'map'; detour: Detour | null }
-    | { shot: 'arrival' | 'impact'; port: number; since: number; detour: null } | null;
+  scene: import('./focus').Scene | null;
   status: 'loading' | 'ready' | 'error'; step: string; error: string; world: World | null; snap: Snapshot | null; lanes: Lane[]; news: NewsItem[]; history: Sample[]; marks: Mark[];
   speed: number; playing: boolean; layer: Layer; fleet: number; sel: Pick; detail: AreaDetail | null; pass0: Float32Array; perMarker: number; span: number; model: boolean; toast: string; busy: boolean;
   marketSource: 'auto' | 'traffic' | 'scenario';
@@ -28,8 +28,8 @@ export interface State {
   /** armed event tool, and the first country of a tariff */ tool: Tool | null; first: Place | null; tray: boolean; drawer: boolean; review: number | null; caption: { text: string; i: number; n: number } | null; riding: boolean; intro: boolean; bare: boolean; sound: boolean; clouds: boolean; sun: number;
 }
 export const SPEEDS = [0.25, 1, 3, 8];
-const blank = { observed: 'Suez Canal', comparison: 'Cape of Good Hope', marketSource: 'auto' as const, overlay: null, marketDay: null, review: null, news: [], history: [], marks: [], detail: null, toast: '', suez: null, rideDetour: null };
-export const useAtlas = create<State>(() => ({ cartography: 'atlas', status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, indicator: 'us500', settings: { severity: 1, duration: 60 }, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
+const blank = { observed: 'Suez Canal', comparison: 'Cape of Good Hope', marketSource: 'auto' as const, overlay: null, marketDay: null, review: null, news: [], history: [], marks: [], detail: null, toast: '', scene: null, rideDetour: null };
+export const useAtlas = create<State>(() => ({ destinations: [], cartography: 'atlas', status: 'loading', step: 'Loading the chart', error: '', world: null, snap: null, lanes: [], speed: 1, playing: true, layer: 'output', fleet: -1, sel: null, pass0: new Float32Array(17), perMarker: 1, span: 0.005, model: false, busy: false, tool: null, first: null, indicator: 'us500', settings: { severity: 1, duration: 60 }, tray: false, drawer: false, caption: null, riding: false, intro: false, bare: false, sound: false, clouds: true, sun: 0.5, ...blank }));
 const set = useAtlas.setState, get = useAtlas.getState;
 let worker: Worker | null = null; let globe: Globe | null = null;
 const send = (m: ToWorker) => worker?.postMessage(m);
@@ -124,7 +124,10 @@ export function visibleNews({ news, review }: { news: NewsItem[]; review: number
   return review == null ? news : news.filter(n => n.day <= review + 1e-6);
 }
 
-export async function boot(canvas: HTMLCanvasElement, labels: HTMLElement) {
+type OnClosure = (event: NewEvent) => boolean;
+let focusClosure: OnClosure | undefined;
+export async function boot(canvas: HTMLCanvasElement, labels: HTMLElement, focus: OnClosure) {
+  focusClosure = focus;
   document.addEventListener('visibilitychange', visibility);
   visibility();
   const base = new URL(import.meta.env.BASE_URL, document.baseURI).href, q = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -148,14 +151,14 @@ function tryStart() {
   const firstVisit = get().status !== 'ready';
   if (get().review != null) globe.replay(null);
   globe.setBase(m.edge0); globe.setEdges(m.edge, true); globe.ships.clear(); globe.setVoyages(m.voyages, -1e9); globe.day = 0; globe.clock(m.snapshot.day, 0); const span = globe.paint(get().layer, m.snapshot); snaps = [m.snapshot]; nets = [{ day: 0, edge: m.edge, lanes: m.lanes }];
-  set({ status: 'ready', span, snap: m.snapshot, lanes: m.lanes, pass0: m.pass0, perMarker: m.perMarker, ...blank, history: [sample(m.snapshot)], busy: pending > 0 });
+  set({ status: 'ready', span, snap: m.snapshot, lanes: m.lanes, pass0: m.pass0, destinations: m.destinations, perMarker: m.perMarker, ...blank, history: [sample(m.snapshot)], busy: pending > 0 });
   syncSpeed();
   if (firstVisit && !globe.ctl.calm) opening();
 }
 const HOME = { lon: 52, lat: 14, dist: 4.5, tilt: 0 };
 /** Opening shot: from the night side out to the whole globe while the sun comes up. Any input ends it. */
 function opening() {
-  const g = globe!, t0 = viewTime(), quiet = () => { removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true); removeEventListener('wheel', stop, true); clearInterval(timer); g.sun = get().sun; set({ intro: false }); setTimeout(() => { g.ctl.drift = !get().sel && !get().caption && !get().suez && g.ctl.idle > 3; }, 3000); };
+  const g = globe!, t0 = viewTime(), quiet = () => { removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true); removeEventListener('wheel', stop, true); clearInterval(timer); g.sun = get().sun; set({ intro: false }); setTimeout(() => { g.ctl.drift = !get().sel && !get().caption && !get().scene && g.ctl.idle > 3; }, 3000); };
   const stop = (e: Event) => { if (e.type === 'pointerdown') e.stopPropagation(); quiet(); g.ctl.fly(HOME, 1.4); }, timer = setInterval(() => { const t = (viewTime() - t0) / 2800; if (t >= 1) return quiet(); g.sun = 0.13 + (get().sun - 0.13) * Math.max(0, Math.min(1, (t - 0.12) / 0.6)) ** 1.6; }, 40);
   g.sun = 0.13; Object.assign(g.ctl.cur, { lon: 113, lat: 14, dist: 1.42, tilt: 0.98, heading: 24 }); g.ctl.fly(HOME, 2.7); set({ intro: true }); addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true); addEventListener('wheel', stop, { capture: true, passive: true });
 }
@@ -269,15 +272,36 @@ export function branch() {
   setPlaying(true);
 }
 const place = (e: NewEvent, w: World) => e.passage != null ? w.net.passages[e.passage] : e.gateway != null ? w.gateways[e.gateway] : e.area != null ? w.areas[e.area] : e.to ? w.areas[e.to[0]] : null;
-export function addEvents(e: NewEvent[]) {
-  if (get().review != null) branch();
+export function addEvents(events: NewEvent[], focus = true) {
+  const branching = get().review != null;
+  if (branching) branch();
   set({ marketSource: 'scenario' });
-  const w = get().world!; e.forEach((x, i) => { const p = place(x, w); if (p) setTimeout(() => globe?.shock(p.lon, p.lat), i * 350); }); strike(); change({ type: 'add', events: e }); if (!get().playing) setPlaying(true); }
+  const w = get().world!;
+  // Capture ship plans before the worker replaces them. A branch still has
+  // the old run's tracks until its acknowledgement, so never compare those.
+  const site = events.find(x => x.passage != null) ?? events.find(x => x.gateway != null || x.kind === 'blockade');
+  const guided = !!(site && focus && !branching && !get().caption && !get().busy && focusClosure?.(site));
+  events.forEach((x, i) => {
+    const p = place(x, w);
+    if (p) setTimeout(() => globe?.shock(p.lon, p.lat), i * 350);
+  });
+  strike();
+  change({ type: 'add', events });
+  if (!get().playing) setPlaying(true);
+  return guided;
+}
 export const editEvent = (id: number, p: { severity?: number; duration?: number | null }) => { if (get().review != null) return; change({ type: 'edit', id, ...p }); };
 export const removeEvent = (id: number) => { if (get().review != null) return; change({ type: 'remove', id }); };
-export const skip = (days: number) => { if (get().review != null) return; change({ type: 'skip', days }); };
+export const skip = (days: number) => {
+  if (get().review != null) return;
+  if (get().scene && get().scene?.shot !== 'arrival') {
+    endStory();
+    globe?.ctl.fly(HOME, 1.5);
+  }
+  change({ type: 'skip', days });
+};
 export const reset = () => {
-  if (get().suez) endStory();
+  if (get().scene) endStory();
   if (get().riding) leave();
   select(null);
   arm(null);
@@ -338,13 +362,13 @@ export function applyTarget(target: Place, fly = false): boolean {
   }
   const action = intervention(tool, target, first, settings);
   if (!action) { say('Choose a different trading partner'); return false; }
-  addEvents([action]);
-  if (fly) {
+  arm(null);
+  const guided = addEvents([action]);
+  if (fly && !guided) {
     const point = target.kind === 'area' ? world.areas[target.i] : target.kind === 'port'
       ? world.gateways[target.i] : world.net.passages[target.i];
     globe?.ctl.fly({ lon: point.lon, lat: point.lat, dist: target.kind === 'port' ? 1.32 : 2.45 });
   }
-  arm(null);
   return true;
 }
 
@@ -359,7 +383,7 @@ export function dropAt(x: number, y: number): boolean {
 let before = 1;
 export function ride(id: number, rideDetour: Detour | null = null) {
   if (!globe?.ships.tracks[id]?.v.nodes.length || get().review != null) return;
-  if (get().suez) endStory();
+  if (get().scene) endStory();
   select({ kind: 'ship', id }, false);
   if (!get().riding) before = get().speed;
   setSpeed(0.03);

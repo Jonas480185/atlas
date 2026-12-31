@@ -8,7 +8,7 @@ export function CommandBar() {
   const run = (text: string) => {
     const c = parse(w, text, P); if (c.do === 'error') return say(c.text);
     if (c.do === 'events' || c.do === 'go') { endStory(); arm(null); select(null); }
-    if (c.do === 'events') { addEvents(c.events); say(c.text); if (c.at) getGlobe()?.ctl.fly({ lon: c.at.lon, lat: c.at.lat, dist: 2.3 }); }
+    if (c.do === 'events') { const guided = addEvents(c.events); if (!guided) say(c.text); if (!guided && c.at) getGlobe()?.ctl.fly({ lon: c.at.lon, lat: c.at.lat, dist: 2.3 }); }
     else if (c.do === 'go') { if (c.area != null) select({ kind: 'area', area: c.area, iso: w.areas[c.area].id, name: w.areas[c.area].name }); else if (c.passage != null) select({ kind: 'passage', passage: c.passage }); else { const i = w.gateways.findIndex((g) => g.lon === c.lon && g.lat === c.lat); if (i >= 0) select({ kind: 'port', port: i }); } }
     else if (c.do === 'reset') reset(); else setPlaying(c.do === 'play'); setV(''); setOpen(false); setK(-1); ref.current?.blur();
   };

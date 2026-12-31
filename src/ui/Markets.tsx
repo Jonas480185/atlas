@@ -29,8 +29,8 @@ export function Markets({ items }: { items: Bulletin[] }) {
   const source = useAtlas(s => s.marketSource);
   const untouched = useAtlas(s => !s.marks.length);
   const [hover, setHover] = useState<number | null>(null);
-  const position = useAtlas(s => s.suez?.shot);
-  const travelling = useAtlas(s => !!s.riding || !!s.suez);
+  const position = useAtlas(s => s.scene?.shot);
+  const travelling = useAtlas(s => !!s.riding || !!s.scene);
   const obscured = useAtlas(s => s.drawer || s.tray || s.overlay === 'log' || s.bare || !!s.caption);
   useEffect(() => {
     const globe = getGlobe(), node = panel.current;
@@ -146,7 +146,7 @@ export function MarketMove({ items }: { items: Bulletin[] }) {
   const history = useAtlas(s => s.history), busy = useAtlas(s => s.busy);
   const watching = useAtlas(s => s.indicator);
   const hidden = useAtlas(s => !!(s.bare || s.caption || s.intro || s.overlay || s.riding || s.tool || s.tray ||
-    s.drawer || s.model || s.review != null || s.suez));
+    s.drawer || s.model || s.review != null || s.scene));
   const [move, setMove] = useState<Move | null>(null);
   const [hold, setHold] = useState(false);
   const now = history[history.length - 1].day;

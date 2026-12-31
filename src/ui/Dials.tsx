@@ -31,16 +31,18 @@ export function Dials() {
       if (!nodes?.length) return;
       const s = useAtlas.getState();
       const short = shortView(), phone = innerWidth < 860 && !short, wide = innerWidth >= 980 && !short;
-      const rails = wide && !s.suez;
-      const left = phone || s.suez && short ? 6 : short ? 135 : rails ? Math.max(196, Math.min(260, innerWidth * .163)) + 14 : 170;
+      const rails = wide && !s.scene;
+      const left = phone || s.scene && short ? 6 : short ? 135 : rails ? Math.max(196, Math.min(260, innerWidth * .163)) + 14 : 170;
       const right = innerWidth - (phone ? 6 : s.drawer || s.overlay === 'log' ? 390 : short ? 225
         : rails ? Math.max(330, Math.min(508, innerWidth * .295))
-        : s.suez ? Math.max(250, Math.min(360, innerWidth * .217)) : 8);
+        : s.scene ? Math.max(250, Math.min(360, innerWidth * .217)) : 8);
       const top = short ? 44 : phone ? 152 : wide ? 96 : 104;
-      const bottom = innerHeight - (short ? 64 : phone ? s.suez ? 228 : 171 : 102);
+      const bottom = innerHeight - (short ? 64 : phone ? s.scene ? 228 : 171 : 102);
       for (let i = nodes.length - 1; i >= 0; i--) {
         const el = nodes[i] as HTMLElement, p = g.screen(+el.dataset.lon!, +el.dataset.lat!);
-        if (!p || g.ctl.ride || s.tool || p.x < left + 35 || p.x > right - 35 || p.y < 48 || p.y > innerHeight - 80) {
+        const hidden = phone && (s.drawer || s.overlay === 'log') || s.scene &&
+          (s.scene.shot !== 'map' || s.scene.detour && (short || nodes.length > 1 || phone && innerHeight < 750));
+        if (!p || g.ctl.ride || s.tool || hidden || p.x < left + 35 || p.x > right - 35 || p.y < 48 || p.y > innerHeight - 80) {
           el.classList.remove('on');
           continue;
         }
@@ -62,7 +64,7 @@ export function Dials() {
           const y = p.y + offset;
           if (y - 35 < top || y + 35 > bottom) continue;
           // Keep the control away from the highlighted ship east of Suez.
-          const west = !!s.suez && offset > 0;
+          const west = !!s.scene && offset > 0;
           for (const flip of [west, !west]) {
             const l = p.x - (flip ? width : 36), r = p.x + (flip ? 36 : width);
             if (l < left || r > right || !g.reserveDial(l, y - 38, r, y + 38)) continue;
@@ -96,7 +98,7 @@ function Dial({ e, lon, lat, locked, multi }: { e: SimEvent; lon: number; lat: n
   const ref = useRef<HTMLDivElement>(null), held = useRef(false), last = useRef(0);
   const day = useAtlas(s => s.snap!.day), left = daysLeft(e, day);
   useEffect(() => { if (!held.current) setV(e.severity); }, [e.severity]);
-  const reopen = useAtlas(s => s.suez?.shot === 'map' && e.passage != null && s.world?.net.passages[e.passage]?.id === 'suez');
+  const reopen = useAtlas(s => s.scene?.shot === 'map' && s.scene.id === e.id);
   const at = (x: PE) => {
     const r = ref.current!.getBoundingClientRect();
     const a = (Math.atan2(x.clientX - r.left - r.width / 2, -(x.clientY - r.top - r.height / 2)) / (2 * Math.PI) + 1) % 1;
@@ -119,8 +121,9 @@ function Dial({ e, lon, lat, locked, multi }: { e: SimEvent; lon: number; lat: n
   };
   const width = multi ? 210 : e.kind === 'passage' || e.kind === 'port' ? 148 : 60 + Math.max(76, caption.length * 6.35);
   return <div className={`dial ${locked ? 'locked' : ''}`} data-reopen={reopen} data-lon={lon} data-lat={lat} data-width={width}>
-    <div className="ring" ref={ref} role="slider" tabIndex={locked ? -1 : 0} aria-disabled={locked} aria-label={`${name}: ${measure}`}
-      aria-valuemin={5} aria-valuemax={max * 100} aria-valuenow={Math.round(v * 100)} aria-valuetext={`${Math.round(v * 100)}%`}
+    <div className="ring" ref={ref} role={locked ? "img" : "slider"} tabIndex={locked ? -1 : 0} aria-disabled={locked} aria-label={`${name}: ${measure}${locked ? ' ' + Math.round(v * 100) + '%' : ''}`}
+      aria-valuemin={locked ? undefined : 5} aria-valuemax={locked ? undefined : max * 100}
+      aria-valuenow={locked ? undefined : Math.round(v * 100)} aria-valuetext={locked ? undefined : `${Math.round(v * 100)}%`}
       title={locked ? 'Recorded strength' : 'Turn to change the strength'}
       onPointerDown={x => {
         if (locked || !x.isPrimary || x.button !== 0) return;
@@ -148,7 +151,7 @@ function Dial({ e, lon, lat, locked, multi }: { e: SimEvent; lon: number; lat: n
     <div className="cap">
       <button onClick={go} aria-label={`Inspect ${name}`} title={name}>{caption}</button>
       {locked ? <span>{left == null ? 'Open-ended' : `${left} days left`}</span>
-        : <button className="end" onClick={() => removeEvent(e.id)} aria-label={reopen ? 'Reopen Suez' : `End ${name}`}>{end}</button>}
+        : <button className="end" onClick={() => removeEvent(e.id)} aria-label={reopen && e.passage != null ? `Reopen ${w.net.passages[e.passage].name}` : `End ${name}`}>{end}</button>}
     </div>
   </div>;
 }

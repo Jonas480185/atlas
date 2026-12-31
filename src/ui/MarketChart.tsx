@@ -59,7 +59,7 @@ export function Chart({ metric, data: history, expanded, signal, hover, setHover
   const [windowDays, setWindow] = useState(0);
   const marks = useAtlas(s => s.marks);
   const [map, setMap] = useState<boolean | null>(null);
-  const travelling = useAtlas(s => !!s.suez || s.riding);
+  const travelling = useAtlas(s => !!s.scene || s.riding);
   const weights = isBasket(metric) && (expanded || !travelling) && (map ?? (!marks.length && picked == null));
   useEffect(() => { setMap(null); }, [metric, marks.length, picked]);
   const start = windowStart(history, windowDays);

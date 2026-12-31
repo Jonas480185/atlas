@@ -5,6 +5,7 @@ import { dailyImports, formatGap, importGap } from './imports';
 import { marketTitle } from './market-analysis';
 import { inspectMarket } from './MarketChart';
 import { getGlobe, openWorld, sample, select, setCartography, setLayer, SIGHTS, showOverlay, useAtlas, type Indicator } from './store';
+import { observedName } from './terminal';
 import { Icon } from './Symbols';
 
 const series: Indicator[] = ['us500', 'de40', 'eurUsd', 'usdJpy', 'box', 'cpi', 'arrivals', 'energy', 'gdp'];
@@ -48,6 +49,55 @@ const countries = new Map(`AGOAO AREAE ARGAR AUSAU AUTAT BELBE BGDBD BGRBG BLRBY
   .split(/\s+/).map(code => [code.slice(0, 3), String.fromCodePoint(...[...code.slice(3)].map(c => 0x1f1e6 + c.charCodeAt(0) - 65))]));
 
 export function Exposure() {
+  const available = useAtlas(s => !s.marks.length && s.marketSource !== 'scenario'
+    ? s.world!.net.passages.findIndex(p => observedName(p) === s.observed) : -1);
+  const [global, setGlobal] = useState(false);
+  if (!global && available >= 0) return <Ports key={available} gate={available} onWorld={() => setGlobal(true)}/>;
+  return <Goods onPorts={available >= 0 ? () => setGlobal(false) : undefined}/>;
+}
+
+function Ports({ gate, onWorld }: { gate: number; onWorld: () => void }) {
+  const world = useAtlas(s => s.world)!;
+  const { links, total } = useAtlas(s => s.destinations[gate]);
+  const enabled = useAtlas(s => !s.intro && !s.scene && !s.riding && !s.sel && !s.bare && !s.drawer &&
+    !s.overlay && !s.tray && !s.tool && !s.caption && s.fleet < 0 && s.review == null);
+  const [focus, highlight] = useState<number | null>(null);
+  const place = world.net.passages[gate];
+  useEffect(() => {
+    const g = getGlobe(), wide = matchMedia('(min-width: 980px) and (min-height: 641px)');
+    if (!g || !enabled) return;
+    const update = () => g.showLinks(gate, wide.matches ? links : [], focus);
+    wide.addEventListener('change', update);
+    update();
+    return () => {
+      wide.removeEventListener('change', update);
+      g.showLinks(gate, [], null);
+    };
+  }, [links, enabled, gate, focus]);
+  return <section className="exposure ports" aria-label="Baseline port links">
+    <div className="module-head">
+      <button onClick={() => select({kind: 'passage', passage: gate})} title={place.name}><span>{place.name}</span><Icon name="external"/></button>
+      <button className="basis" onClick={onWorld} title="Switch to global goods imports">Global</button>
+    </div>
+    <div className="flow-value"><strong>{(total / 365e6).toFixed(2)}</strong><span>Mt per day</span></div>
+    <p>Model baseline · {world.year} cargo</p>
+    <div className="flow-head"><span>Top destinations</span><span>Share</span></div>
+    {links.map(({ port, tonnes }) => {
+      const g = world.gateways[port], share = (100 * tonnes / total).toFixed(1);
+      return <button key={port} className="import-row" title={`${g.name} · ${share}% of cargo through ${place.name}. Visit port`}
+        onPointerEnter={() => highlight(port)} onPointerLeave={() => highlight(null)}
+        onFocus={() => highlight(port)} onBlur={() => highlight(null)}
+        onClick={() => { highlight(null); select({kind: 'port', port}); }}>
+        <span><em aria-hidden="true">{countries.get(g.iso)}</em>{g.name === 'Mumbai-Jawaharlal Nehru' ? 'Jawaharlal Nehru' : g.name}</span>
+        <i><u style={{width: 100 * tonnes / links[0].tonnes + '%'}}/></i>
+        <b>{share}%</b>
+      </button>;
+    })}
+    <button className="flow-source" onClick={() => useAtlas.setState({ model: true })}>Arcs link ports directly <Icon name="about"/></button>
+  </section>;
+}
+
+function Goods({ onPorts }: { onPorts?: () => void }) {
   const w = useAtlas(s => s.world)!;
   const snap = useAtlas(s => s.snap)!;
   const active = useAtlas(s => s.marks.some(m => m.start <= s.snap!.day));
@@ -65,6 +115,7 @@ export function Exposure() {
   return <section className="exposure" aria-label="Goods imports">
     <div className="module-head">
       <button onClick={openWorld} title="Open world figures">Goods imports <Icon name="external"/></button>
+      {onPorts && <button className="basis" onClick={onPorts}>Ports</button>}
       {active && <button className="basis" onClick={() => setBasis(!baseline)}>{baseline ? 'Show gap' : 'Baseline'}</button>}
     </div>
     <div className="flow-value">

@@ -13,8 +13,8 @@ import { Timeline } from './Timeline';
 import { Tools, ViewMenu, toggleScenarios } from './Tools';
 import { WorldPanel } from './WorldPanel';
 import { Compass, Icon } from './Symbols';
-import { stepOff } from './suez';
-import { SuezCallout } from './SuezCallout';
+import { focusClosure, stepOff } from './focus';
+import { FlightDeck } from './FlightDeck';
 import { Tape, Exposure, Legend, MapControls, Context } from './Workspace';
 import { inspectMarket } from './MarketChart';
 import { observedName } from './terminal';
@@ -27,7 +27,7 @@ function keys(e: KeyboardEvent) {
   if (key === 'escape') {
     if (s.bare) bare(false);
     else if (s.overlay) showOverlay(null);
-    else if (s.caption || s.suez) endStory();
+    else if (s.caption || s.scene) endStory();
     else if (s.tool) arm(null);
     else if (s.tray) toggleScenarios();
     else if (s.riding) stepOff();
@@ -81,7 +81,7 @@ function Instruments() {
     <Legend />
     <MapControls />
     <Tools />
-    <SuezCallout />
+    <FlightDeck />
     <div className="inspection">
       <Markets items={items} />
       {(drawer || log) && <aside key={log ? 'log' : sel?.kind ?? 'world'} aria-label={log ? 'Activity' : sel ? 'Selection' : 'World'}>
@@ -103,20 +103,21 @@ export function App() {
   const caption = useAtlas(s => !!s.caption), tool = useAtlas(s => s.tool), riding = useAtlas(s => s.riding);
   const intro = useAtlas(s => s.intro), hidden = useAtlas(s => s.bare);
   const tray = useAtlas(s => s.tray), overlay = useAtlas(s => s.overlay);
-  const comparing = useAtlas(s => !!s.suez);
-  const atPort = useAtlas(s => s.suez?.shot === 'arrival' || s.suez?.shot === 'impact');
+  const comparing = useAtlas(s => !!s.scene);
+  const route = useAtlas(s => s.scene?.shot === 'map' && !!s.scene.detour);
+  const atPort = useAtlas(s => s.scene?.shot === 'arrival' || s.scene?.shot === 'impact');
   const ready = status === 'ready';
-  useEffect(() => { if (!started.current) { started.current = true; void boot(canvas.current!, labels.current!); } }, []);
+  useEffect(() => { if (!started.current) { started.current = true; void boot(canvas.current!, labels.current!, focusClosure); } }, []);
   useEffect(() => {
     const fit = () => {
       const narrow = innerWidth < 860, panel = drawer && !caption;
       if (hidden || caption) {
         getGlobe()?.setInset(0, 0, 0, caption ? innerHeight * .2 : 0);
       } else if (shortView()) {
-        getGlobe()?.setInset(comparing || riding ? 0 : tool ? 205 : 130, comparing ? 225 : 0, 46, riding ? 88 : 62);
+        getGlobe()?.setInset(comparing || riding ? 0 : tool ? 205 : 130, comparing ? 225 : 0, 46, riding ? 88 : route ? 102 : 62);
       } else if (narrow) {
-        const bottom = panel ? innerHeight * .46 : comparing ? atPort ? 250 : 206 : riding ? 120 : 150;
-        getGlobe()?.setInset(0, 0, 100, bottom);
+        const bottom = panel ? innerHeight * .46 : comparing ? atPort ? 260 : route ? 280 : 150 : riding ? 120 : 150;
+        getGlobe()?.setInset(0, 0, comparing ? 140 : 100, bottom);
       } else {
         const wide = innerWidth >= 980 && innerHeight > 640;
         const edge = wide ? 14 : Math.min(46, Math.max(16, innerWidth * .022));
@@ -129,7 +130,10 @@ export function App() {
           getGlobe()?.setInset(0, (columns?.offsetWidth ?? watch) + edge, 94, 96);
           return;
         }
-        const left = riding ? 0 : (tool ? 245 : actions?.offsetWidth ?? 168) + edge;
+        const station = Math.min(270, Math.max(210, innerWidth * .17));
+        const left = riding ? (wide ? 252 + edge : 0)
+          : comparing ? (atPort ? 0 : station + edge)
+          : (tool ? 245 : actions?.offsetWidth ?? 168) + edge;
         const right = panel ? 372 + edge : comparing || wide ? watch + edge + 6 : 0;
         getGlobe()?.setInset(left, right, wide ? 94 : 102, 96);
       }
@@ -137,7 +141,7 @@ export function App() {
     fit();
     addEventListener('resize', fit);
     return () => removeEventListener('resize', fit);
-  }, [ready, drawer, caption, comparing, atPort, riding, tool, hidden, intro, overlay]);
+  }, [ready, drawer, caption, comparing, route, atPort, riding, tool, hidden, intro, overlay]);
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       const el = e.target as Element;

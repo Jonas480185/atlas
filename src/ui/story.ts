@@ -9,7 +9,7 @@ const suez = () => S().world!.net.passages.findIndex((p) => p.id === 'suez');
 const BEATS: Beat[] = [
   { text: () => `These ships follow ${fmt.n(S().world!.nFlows)} modelled trade flows. What if one canal closes?`, view: { lon: 70, lat: 12, dist: 3.9 }, go: () => { setLayer('output'); setSpeed(1); }, hold: 6.5, fly: 3 },
   { text: () => `${S().pass0[suez()].toFixed(1)} million tonnes pass through the Suez Canal each day in Atlas.`, view: { lon: 33.2, lat: 29.2, dist: 1.17, tilt: 1.02, heading: -18 }, hold: 7, fly: 4.2, spin: 1.6 },
-  { text: () => 'Now it closes.', go: () => addEvents([closePassage(S().world!, 'suez', 1, null, 'Suez Canal closed')]), hold: 5, spin: 1.6 },
+  { text: () => 'Now it closes.', go: () => addEvents([closePassage(S().world!, 'suez', 1, null, 'Suez Canal closed')], false), hold: 5, spin: 1.6 },
   { text: () => 'Ships bound for the canal change course. Watch the route south along Africa.', view: { lon: 42, lat: 14, dist: 1.75, tilt: 0.72, heading: 24 }, go: () => setSpeed(3), hold: 7, fly: 3.2 },
   { text: () => `Rounding the Cape takes the Shanghai to Rotterdam trip from ${fmt.days(lane().days0)} to ${fmt.days(lane().days)} days.`, view: { lon: 20, lat: -30, dist: 1.8, tilt: 0.8, heading: -10 }, hold: 8, fly: 4 },
   { text: () => { const s = S().snap!; return `The longer trip ties up ships. Container rates reach ${fmt.x(s.rate[0])} normal.`; }, go: () => { const g = getGlobe()!, left = (t: (typeof g.ships.tracks)[0]) => t.cum[t.cum.length - 1] - (g.day - t.v.t0) * t.v.speed, P = g.ships.pos, // laden ships off southern Africa; those that set out after the closure count as ordinary voyages

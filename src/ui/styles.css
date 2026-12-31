@@ -89,15 +89,6 @@ button:focus-visible, select:focus-visible, [role=slider]:focus-visible { outlin
     linear-gradient(to right, #01070ef7, #030a12de 61%, transparent) left / calc(var(--actions) + var(--edge) + 86px) 100% no-repeat,
     linear-gradient(to left, #01070ef7, #030c15e8 72%, transparent) right / calc(var(--watch) + var(--edge) + 92px) 100% no-repeat;
 }
-@media (min-width: 980px) and (min-height: 641px) {
-  /* No action rail while aboard. Keep the horizon and wake in view. */
-  .riding .chrome::before {
-    background:
-      linear-gradient(#03080ef7, #040b13b8 38%, transparent) top / 100% 126px no-repeat,
-      radial-gradient(ellipse at top right, #020a12fa 28%, #030c15e8 51%, transparent 76%)
-        top right / calc(1.7 * var(--watch) + 99px) 605px no-repeat;
-  }
-}
 .labels { z-index: 2; }
 .bare :is(.dials,.labels,.chrome),.intro :is(.dials,.labels,.chrome),.cinema :is(.dials,.chrome) { display: none; }
 .chrome > .topline {

@@ -12,7 +12,7 @@ export const Traffic = memo(function Traffic({ expanded, close }: { expanded: bo
   const w = useAtlas(s => s.world)!;
   const { dates, locations } = useMemo(() => monthly(w.portwatch), [w]);
   const name = useAtlas(s => s.observed), other = useAtlas(s => s.comparison);
-  const canLocate = useAtlas(s => !s.riding && !s.suez);
+  const canLocate = useAtlas(s => !s.riding && !s.scene);
   const [length, setLength] = useState(0);
   const [pin, setPin] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);

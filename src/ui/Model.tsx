@@ -16,8 +16,11 @@ export function Model() {
       <p>The daily import gap compares goods cleared today with an average day in 2023 at baseline prices, across all modes of transport. A backlog can clear later. The global total includes regional groups, while the ranking lists individual economies.</p>
       <h3>From a closed strait to a dearer car</h3>
       <ol><li><b>Ships.</b> Every cargo flow takes its cheapest sea route. When a passage shuts, the captain compares waiting with going round, and ships already at sea turn off where the new route leaves the old one.</li><li><b>Freight.</b> Longer routes use up ships. Rates climb steeply once the fleet is short.</li><li><b>Inventories.</b> Firms use their reserves when deliveries run late, then ration supplies.</li><li><b>Output.</b> A factory short of an essential input slows down, which leaves its own customers short.</li><li><b>Prices.</b> Scarcity and freight costs pass through to buyers, who spend less or buy elsewhere.</li></ol>
-      <h3>Following a ship around the Cape</h3>
-      <p>The extra days compare arrival times for one simulated ship just before and after the canal closes. The ship count estimates how many vessels changed course at sea and are still on that voyage.</p>
+      <h3>From a passage to its ports</h3>
+      <p>Port shares use tonnes assigned to each destination through the selected passage in the 2023 baseline. Each flow counts once per passage. The arcs connect ports directly. Ships follow the sea network below. Choose Global to see all goods imports.</p>
+      <p>The inset shows model ships near the selected site. Barriers and cranes illustrate restrictions. The count of ships due to stop refers to the displayed sample. Ports and signals are schematic and the camera light is illustrative.</p>
+      <h3>Following a diversion</h3>
+      <p>Extra days and kilometres compare the same simulated cargo just before and after a course change. On short voyages the clock can pause while the camera frames the comparison. The ship count estimates how many vessels changed course at sea and are still on that voyage.</p>
       <p>“Visit port” pauses the run 21 days later. The figures cover the destination economy across all routes. Imports count goods that cleared the queue that day, by value. The chart marks the low since the diversion. Firms can draw on inventories while deliveries fall, so output may change much later.</p>
       <h3>Stocks and currencies</h3>
       <p>Imagine one company per industry in each economy. Sales follow production at fixed selling prices. Each company starts with a {Math.round(P.equityMargin * 100)}% profit margin. An extra dollar of input costs takes a dollar off earnings. Freight and tariffs already enter through those costs.</p>

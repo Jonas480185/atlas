@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react';
 import type { Target, Tool } from '../globe/Globe';
 import { SCENARIOS } from './scenarios';
-import { closeSuez } from './suez';
+import { closeSuez } from './focus';
 import { playStory } from './story';
 import { planScenario, TOOLS, targets, type Settings } from './interventions';
 import { ActionIcon, Icon } from './Symbols';
@@ -251,8 +251,7 @@ function Tray() {
             if (s.id === 'suez' && review == null) { closeSuez(); return; }
             useAtlas.setState({ tray: false });
             select(null);
-            getGlobe()?.ctl.fly(s.view, 2.6);
-            addEvents(missing);
+            if (!addEvents(missing)) getGlobe()?.ctl.fly(s.view, 2.6);
           }}>
           <i className="case-map" style={images[s.id]} />
           {passage != null && review == null && <span className="case-cargo" title="Baseline cargo in million tonnes per day">

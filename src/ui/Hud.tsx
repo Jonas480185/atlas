@@ -4,7 +4,7 @@ import { inspectItem } from './Events';
 import type { Bulletin } from './impact';
 import { reviewDay } from './Markets';
 
-import { stepOff } from './suez';
+import { stepOff } from './focus';
 import { branch, endStory, getGlobe, live, useAtlas } from './store';
 import { ActionIcon, Icon } from './Symbols';
 
@@ -17,7 +17,7 @@ export function Banner() {
     const detour = rideDetour && rideDetour.track === track ? rideDetour : null;
     return <div className="banner voyage">
       <strong>{v ? `${w!.gateways[v.from].name} → ${w!.gateways[v.to].name}` : 'Riding along'}
-        <span>Simulation{detour && ` · +${detour.extraDays.toFixed(1)} days via the Cape`}</span>
+        <span>Simulation{detour && ` · +${detour.extraDays.toFixed(1)} days`}</span>
       </strong>
       <em>Drag to look around, scroll to move closer</em>
       <button className="solid" onClick={stepOff}><Icon name="back" />{detour ? 'Back to route' : 'Step off'}</button>
@@ -41,7 +41,7 @@ export function Status() {
     <ActionIcon kind={action} />
     <b>{name}</b>
     <span>{left == null ? `${Math.round(current.severity * 100)}%` : <>
-      <span className="strength-readout">{Math.round(current.severity * 100)}%</span>
+      {current.passage == null && current.gateway == null && <span className="strength-readout">{Math.round(current.severity * 100)}%</span>}
       {left} {left === 1 ? 'day' : 'days'} left
     </>}</span>
     {snap.events.length > 1 && <em>+{snap.events.length - 1}</em>}
