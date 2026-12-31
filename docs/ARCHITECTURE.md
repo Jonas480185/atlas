@@ -38,9 +38,13 @@ The clock hand follows the interpolated ship clock. React updates the charts on 
 
 ## Following a diversion
 
-The optional Suez shortcut keeps the current run. On reaching the canal it issues the same event as the 90-day scenario. [The comparison](../src/globe/detour.ts) matches the same laden voyage across the change, checks the old route for Suez and the new one for the Cape and measures the change in estimated arrival time. A single instanced mesh draws the two courses. If no voyage qualifies, Atlas shows a lane or canal reading instead.
+The [worker](../src/sim/worker.ts) uses a bit mask for the passages on each undisturbed route. [Destination shares](../src/sim/destinations.ts) sum annual tonnes by receiving port once per passage and divide by all cargo assigned to that passage. The six largest destinations appear as direct arcs. These links show exposure. Ship positions follow the underlying ocean graph.
 
-Boarding reuses that ship's track. A single detailed container ship model is built on demand and reused. Nearby hulls and wakes fade if they would block the camera. The fleet model is unchanged. The optional port visit advances the current run by 21 days and pauses at the destination, where the figures cover the [whole destination economy](MODEL.md#3-production).
+[Camera control](../src/ui/focus.ts) distinguishes a preview from a direct intervention. A preview waits for the camera before committing a closure. A tool, command or inspector action applies immediately. The close-up aligns with a tagged network segment. The inset reuses the loaded globe texture and projects nearby vessel markers. Signal colours and openings reflect the restriction. A closed terminal stops its cranes and cargo vehicles.
+
+[Route comparison](../src/globe/detour.ts) matches the same laden voyage across the change. It checks that the original plan still crossed the passage and the revised plan avoids it. Extra days compare arrival estimates and extra kilometres compare remaining distances from the turn. One instanced mesh draws both courses. A vessel with a hold order can still be sailing towards its anchorage. If no qualifying diversion exists, the view stays on the disruption. The camera can briefly pause fast runs to keep a short-lived comparison visible. Dragging or zooming releases control.
+
+Boarding reuses the selected track. Camera presets rotate relative to the bow. Nearby hulls and wakes fade when they would block the view. Ship detail and terminal motion are visual. The optional port visit advances the current run by 21 days and pauses at the destination, where the figures cover the [whole destination economy](MODEL.md#3-production). This horizon is independent of the vessel's ETA.
 
 ## Drawn, not measured
 

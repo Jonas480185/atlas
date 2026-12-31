@@ -54,10 +54,12 @@ Was ändert sich, wenn China seinen Zoll nach zehn Tagen wieder aufhebt? Auf der
   <a href="docs/media/rotterdam.webp"><img src="docs/media/rotterdam.webp" width="49%" alt="Containerkräne am Kai von Rotterdam und die Entwicklung der niederländischen Importe"></a>
 </p>
 
-Wird eine Meerenge gesperrt, warten manche Schiffe vor der Einfahrt. Andere ändern mitten auf See ihren Kurs. Du kannst an Bord eines Frachters gehen, ihn bis Rotterdam begleiten und dort nachsehen, welche Vorräte in den Niederlanden knapp werden.
+Wird eine Meerenge gesperrt, warten manche Schiffe vor der Einfahrt. Andere ändern mitten auf See ihren Kurs. Atlas legt für denselben Frachter beide Routen übereinander und berechnet ab dem Wendepunkt, wie viele Kilometer und Tage der Umweg kostet. Am Zielhafen zeigt die Simulation, welche Vorräte im Land knapp werden.
 
 <details>
 <summary>Wie Atlas bis zu 4.200 Schiffe bewegt</summary>
+
+Für jede der 17 Passagen ermittelt Atlas aus den [Frachtströmen](src/sim/destinations.ts), welche Zielhäfen im Normalbetrieb die meisten Tonnen über diesen Seeweg erhalten. Die Bögen auf dem Globus verbinden die Passage direkt mit diesen Häfen. Die Schiffe selbst folgen dem Seewegenetz.
 
 Die Simulation läuft in einem [Web Worker](src/sim/worker.ts). Er meldet der 3D-Ansicht Abfahrten, Kurswechsel und Ankünfte. Dazwischen berechnet der [Renderer](src/globe/vessels.ts) die Position jedes Schiffs aus seiner Route und der Simulationszeit.
 
