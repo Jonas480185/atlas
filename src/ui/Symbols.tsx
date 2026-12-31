@@ -2,6 +2,7 @@ import { memo } from 'react';
 import type { Tool } from '../globe/Globe';
 
 const lines = {
+  passage: 'M3 3h6v5l-3 4 3 4v5H3M21 3h-6v5l3 4-3 4v5h6M10 12h4',
   sectors: 'M3 4h18v16H3zM12 4v16m0-7h9',
   currency: 'M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4',
   economy: 'M4 20v-6h3v6H4Zm7 0V9h3v11h-3Zm7 0V4h3v16h-3Z',

@@ -15,7 +15,7 @@
   font-family: Figtree, 'Archivo Variable', sans-serif;
 }
 .exposure,.origin-tag,.tape,.map-scale,.input-heading,.topline small,.map-style,.map-nav,
-.card .case-cargo,.tray-heading .cargo-note,.tools .case-preview,.tools button .brief { display: none; }
+.tray-heading .cargo-note,.tools button .brief { display: none; }
 .chrome .topline h1 {
   font: 680 clamp(16px,4vw,20px)/1 'Archivo Variable', sans-serif; font-stretch: 115%; color: var(--ink); letter-spacing: .14em; gap: 10px;
 }
@@ -167,22 +167,8 @@
     overflow: hidden; isolation: isolate; height: calc(var(--entry) + 10px); color: var(--ink);
     border-top: 1px solid #2a4357; border-radius: 0 0 9px 9px; background: #142638;
   }
-  .tools .more img.case-preview {
-    display: block; position: absolute; z-index: -1; right: 0; top: 0; width: 73%; height: 100%; pointer-events: none;
-    object-fit: cover; object-position: 50% 50%; opacity: .68; mask-image: linear-gradient(90deg,transparent,#000);
-  }
-  .tools .more:hover .case-preview { opacity: 1; }
   .chrome .tools button:focus-visible { outline-offset: -2px; }
   .chrome .tools .tool-piece sup { right: -5px; top: -6px; }
-  .chrome .feed {
-    left: var(--gap); width: var(--actions); top: calc(var(--head) + var(--imports) + var(--gap) * 3 + 50px + var(--entry) * 6);
-    bottom: calc(var(--dock) + var(--gap)); padding-inline: var(--edge); overflow: auto; pointer-events: auto;
-    border-radius: 9px; background: #0a1623ed; border: var(--rim); text-shadow: none; scrollbar-width: thin;
-  }
-  .chrome .feed::before { display: none; }
-  .chrome .feed .headline { font-size: 13px; }
-  .chrome .feed li { grid-template-columns: 35px minmax(0,1fr); padding: 5px 0; }
-  .chrome .feed li:nth-child(n+3) { display: none; }
   main:is(.comparing,.riding,.choosing,.placing,.show-market) .exposure,
   main:is(.comparing,.riding,.choosing,.show-market) :is(.feed,.tools) { display: none; }
   .chrome .launch {
@@ -258,47 +244,8 @@
 }
 
 @media (min-width: 980px) and (min-height: 641px) {
-  .chrome .tray {
-    left: 50%; top: calc((100% + var(--head) - var(--dock)) / 2);
-    translate: -50% -50%; width: min(880px, 94vw); padding: 18px;
-  }
-  .chrome .cases { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
-  .chrome .card { min-height: clamp(95px, 15dvh, 156px); border-radius: 6px; }
-  .chrome .card.story {
-    order: 1; grid-column: 1/-1; grid-row: auto; flex-direction: row; align-items: center;
-    justify-content: flex-start; gap: 10px; min-height: 41px; padding: 4px 12px; color: var(--chart);
-  }
-  .chrome .card.story::after,.chrome .card.story .case-map { display: none; }
-  .chrome .card.story:hover { background: var(--raise); }
-  .chrome .card.story strong { font-size: 14px; font-weight: 520; }
-  .chrome .card.story span { margin: 0; font-size: 13px; color: var(--ink3); }
-  .chrome .story-play { position: static; width: 23px; margin: 0; box-shadow: none; }
-  .chrome .tray-heading h2 { font-size: 19px; }
-  .chrome .card strong { font-size: 15px; }
-  .chrome .card > .symbol { width: 19px; height: 19px; }
-  .chrome .card .case-map { filter: saturate(.82); background-position: center 62%; }
-  .chrome .card[data-id=evergiven] .case-map { background-size: 198%; background-position: 45% 21%; }
-  .chrome .card .case-cargo {
-    position: absolute; top: 10px; left: 10px; background: #081522de; border: 1px solid #b0d7e838;
-    display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 23px;
-    color: #e3eff7; padding-inline: 7px; border-radius: 5px; text-shadow: none;
-  }
-  .case-cargo .symbol { width: 14px; color: var(--chart); }
-  .chrome .tray-heading { display: flex; align-items: baseline; gap: 14px; }
-  .tray-heading .cargo-note { display: block; color: var(--ink3); font-size: 13px; }
-  .chrome .card:is(:hover,:focus-visible):not(:disabled) { outline-color: var(--chart); color: var(--ink); }
-  .chrome .card:is(:hover,:focus-visible):not(:disabled) > .symbol { background: var(--chart); }
-  .chrome .card::after { background: linear-gradient(0deg,#060d18f7,#081422ca 27%,#06162821 69%,#060d183d); }
-  .chrome .tray .dismiss { margin-left: auto; }
-  .chrome .tray:focus { outline: none; }
-  .chrome .tray { border-radius: 12px; background: var(--surface); box-shadow: var(--lift),0 0 0 100vmax #02070f66; }
   .chrome .tools button .tool-hint { z-index: 3; }
 }
-@media (min-width: 980px) and (min-height: 641px) and (max-height: 692px) {
-  .chrome .tray { padding: 10px; }
-  .chrome .tray-heading { margin-bottom: 6px; }
-}
-
 @media (min-width: 1230px) and (min-height: 641px) {
   .chrome .topline h1 small {
     display: block; font: 495 14px/20px Figtree, sans-serif; letter-spacing: 0; text-transform: none;

@@ -62,7 +62,7 @@ function Instruments() {
   };
   return <>
     <header className="topline">
-      <h1><Compass />Atlas<small>Trade intelligence</small></h1>
+      <h1><Compass />Atlas<small>Trade analysis</small></h1>
       <CommandBar />
       <Status />
       <Context />
@@ -120,22 +120,22 @@ export function App() {
         getGlobe()?.setInset(0, 0, comparing ? 140 : 100, bottom);
       } else {
         const wide = innerWidth >= 980 && innerHeight > 640;
-        const edge = wide ? 14 : Math.min(46, Math.max(16, innerWidth * .022));
+        const edge = wide ? 6 : Math.min(46, Math.max(16, innerWidth * .022));
         const actions = document.querySelector<HTMLElement>('.tools');
         const watch = wide && !comparing && !riding
           ? Math.min(508, Math.max(330, innerWidth * .295)) : Math.min(314, Math.max(238, innerWidth * .193));
         const desk = wide && overlay === 'market' && innerWidth >= 1220;
         if (desk && !riding && !comparing) {
           const columns = document.querySelector<HTMLElement>('.markets.expanded');
-          getGlobe()?.setInset(0, (columns?.offsetWidth ?? watch) + edge, 94, 96);
+          getGlobe()?.setInset(0, (columns?.offsetWidth ?? watch) + edge, 84, 80);
           return;
         }
         const station = Math.min(270, Math.max(210, innerWidth * .17));
         const left = riding ? (wide ? 252 + edge : 0)
           : comparing ? (atPort ? 0 : station + edge)
-          : (tool ? 245 : actions?.offsetWidth ?? 168) + edge;
+          : (tool ? (wide ? Math.max(252, Math.min(312, innerWidth * .195)) : 245) : actions?.offsetWidth ?? 168) + edge;
         const right = panel ? 372 + edge : comparing || wide ? watch + edge + 6 : 0;
-        getGlobe()?.setInset(left, right, wide ? 94 : 102, 96);
+        getGlobe()?.setInset(left, right, wide ? 84 : 102, wide ? 80 : 96);
       }
     };
     fit();

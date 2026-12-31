@@ -10,22 +10,6 @@
 .chrome .launch { gap: 7px; background: #0c202a; border-color: #35666c; }
 .launch-place { font-weight: 660; }
 .launch-action { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--chart); }
-.launch .locator { display: none; }
-.launch em { color: #b6d6dd; }
-@media (min-width: 1160px) and (min-height: 705px) {
-  .chrome .launch {
-    height: 80px; padding: 0 15px 0 13px; min-width: 227px; max-width: 260px; gap: 5px; isolation: isolate;
-    overflow: hidden; flex-direction: column; justify-content: center; align-items: flex-start;
-    background: linear-gradient(110deg,#0b2630,#113040); border: 1px solid #42727a;
-    box-shadow: inset 0 1px #b4faff18, 0 4px 18px #02091388;
-  }
-  .launch .locator { display: block; position: absolute; z-index: -1; width: 156px; right: -40px; inset-block: 0; color: var(--chart); mask-image: linear-gradient(90deg, transparent 15%, #000 81%); }
-  .launch .locator svg { stroke-width: 1.6; }
-  .launch-place { font-size: 17px; letter-spacing: -.025em; text-shadow: 0 1px 5px #020c18; }
-  .launch-action { font-weight: 610; }
-  .launch-action em { font-size: 13px; font-weight: 470; }
-  .launch-action .symbol { width: 15px; }
-}
 .station,.return-globe {
   position: absolute; top: calc(var(--head) + 12px); left: var(--edge);
   background: #091522f5; color: var(--ink); box-shadow: 0 5px 22px #0004; border: 1px solid #3c5266;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PortRanking } from './PortRanking';
 import { Vessels } from '../globe/vessels';
 import type { Pick } from '../globe/Globe';
 import { Diverge, fmt, Line } from './charts';
@@ -40,7 +41,8 @@ function PassageView({ i }: { i: number }) {
   return (<>
     <Head t={p.name} sub={`${b.toFixed(1)} million tonnes of cargo a day in normal times`} />
     <section><dl className="pair"><div><dt>Cargo now</dt><dd className={n < b * 0.95 ? 'bad' : ''}>{n.toFixed(1)} Mt a day</dd></div><div><dt>Against normal</dt><dd>{b > 0.02 ? fmt.pct(n / b, 0) : 'little traffic'}</dd></div></dl></section>
-    <section><h3>Restrict it</h3><div className="form"><label><span>Traffic stopped</span><input type="range" min={0.1} max={1} step={0.05} value={sev} onChange={(e) => setSev(+e.target.value)} /><b>{Math.round(sev * 100)}%</b></label><label><span>For</span><input type="range" min={5} max={365} step={5} value={days} onChange={(e) => setDays(+e.target.value)} /><b>{days >= 365 ? 'no end' : `${days} days`}</b></label><button className="solid" onClick={() => addEvents([closePassage(w, p.id, sev, days >= 365 ? null : days)])}>{sev >= 0.97 ? 'Close it' : 'Restrict it'}</button></div></section>
+    <section><h3>Simulate a restriction</h3><div className="form"><label><span>Traffic stopped</span><input type="range" min={0.1} max={1} step={0.05} value={sev} onChange={(e) => setSev(+e.target.value)} /><b>{Math.round(sev * 100)}%</b></label><label><span>For</span><input type="range" min={5} max={365} step={5} value={days} onChange={(e) => setDays(+e.target.value)} /><b>{days >= 365 ? 'no end' : `${days} days`}</b></label><button className="solid" onClick={() => addEvents([closePassage(w, p.id, sev, days >= 365 ? null : days)])}>{sev >= 0.97 ? 'Close passage' : 'Apply restriction'}</button></div></section>
+    <section className="inspect-ports"><h3>{p.name} · Destinations</h3><PortRanking gate={i}/></section>
     {obs && <section>
       <h3>Observed traffic · {p.pw}</h3>
       {p.id === 'horn' && <p className="hint">The Magellan Strait is a separate route north of Cape Horn. The simulation above covers Cape Horn.</p>}

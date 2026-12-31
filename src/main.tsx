@@ -11,6 +11,10 @@ import './ui/compact.css';
 import './ui/terminal.css';
 import './ui/workspace.css';
 import './ui/flight.css';
+import './ui/research.css';
+import './ui/desk.css';
+import './ui/cartography.css';
+import './ui/scenarios.css';
 import * as store from './ui/store';
 
 createRoot(document.getElementById('root')!).render(<App />);

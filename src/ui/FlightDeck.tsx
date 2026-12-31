@@ -53,29 +53,26 @@ function Destination({ port, since }: { port: number; since: number }) {
 }
 
 /** Draw a single projected leader without reconciling the HUD every frame. */
-function Leader({ gate, vessel }: { gate: number; vessel?: number }) {
+function Leader({ vessel }: { vessel: number }) {
   const ref = useRef<SVGSVGElement>(null);
   useEffect(() => {
     const g = getGlobe(), node = ref.current;
     if (!g || !node) return;
     const label = node.parentElement!.querySelector<HTMLElement>('.callout')!;
     const path = node.querySelector('path')!, pin = node.querySelector('g')!;
-    const at = g.marks.gates[gate];
     let box = label.getBoundingClientRect();
     const measure = () => { box = label.getBoundingClientRect(); };
     const draw = () => {
-      const p = vessel != null ? g.shipScreen(vessel) : g.screen(at.lon, at.lat);
-      const invite = vessel == null, phone = innerWidth < 860 && !shortView();
+      const p = g.shipScreen(vessel);
+      const phone = innerWidth < 860 && !shortView();
       const visible = p && box.width && p.y > (shortView() ? 52 : 100) && p.y < innerHeight - (phone ? 206 : 96)
-        && p.x >= 20 && p.x < innerWidth - 16 && (invite ? g.ctl.cur.dist >= 2.8 && p.y > box.bottom + 5 : phone || p.x < box.left - 10);
+        && p.x >= 20 && p.x < innerWidth - 16 && (phone || p.x < box.left - 10);
       node.style.visibility = visible ? '' : 'hidden';
       if (!visible || !p) return;
       const x = Math.round(p.x), y = Math.round(p.y);
       pin.setAttribute('transform', `translate(${x} ${y})`);
       const sy = box.y + box.height * .5;
-      path.setAttribute('d', phone || shortView() ? '' : invite
-        ? `M${box.right - 28} ${box.bottom}v14L${x} ${y}`
-        : `M${box.left} ${sy}H${box.left - Math.min(80, (box.left - x) / 2)}L${x} ${y}`);
+      path.setAttribute('d', phone || shortView() ? '' : `M${box.left} ${sy}H${box.left - Math.min(80, (box.left - x) / 2)}L${x} ${y}`);
     };
     const resize = new ResizeObserver(measure);
     resize.observe(label);
@@ -83,7 +80,7 @@ function Leader({ gate, vessel }: { gate: number; vessel?: number }) {
     g.overlays.add(draw);
     addEventListener('resize', measure);
     return () => { g.overlays.delete(draw); resize.disconnect(); removeEventListener('resize', measure); };
-  }, [gate, vessel]);
+  }, [vessel]);
   return <svg ref={ref} className="leader" aria-hidden="true">
     <path/><g><circle r="13"/><circle r="9"/></g>
   </svg>;
@@ -96,11 +93,23 @@ function PassageData({ gate }: { gate: number }) {
     n + Number(track.v.held === gate && track.v.nodes.length > 0 && track.v.resume > snap.day), 0);
   const max = Math.max(.001, value, normal);
   return <div className="cargo-flow">
-    <div>Model cargo <span>Mt/day</span></div>
+    <div>Cargo flow <span>Mt/day</span></div>
     {[normal, value].map((n, i) => <div key={i}>
-      {i ? 'Now' : 'Base'}<i><u style={{ width: `${100 * n / max}%` }}/></i><b>{n.toFixed(2)}</b>
+      {i ? 'Current' : 'Baseline'}<i><u style={{ width: `${100 * n / max}%` }}/></i><b>{n.toFixed(2)}</b>
     </div>)}
     {held > 0 && <p className="holds">{held} model {held === 1 ? 'ship' : 'ships'} waiting or due to stop</p>}
+  </div>;
+}
+
+function VoyageTime({ detour }: { detour: NonNullable<Scene['detour']> }) {
+  const { eta, t0 } = detour.track.v;
+  const revised = eta - t0, original = Math.max(0, revised - detour.extraDays);
+  if (!(revised > 0)) return null;
+  return <div className="voyage-time">
+    <span>Sailing time from diversion point</span>
+    {[original, revised].map((days, index) => <div key={index}>
+      {index ? 'Revised' : 'Original'}<i style={{ width: `${100 * days / revised}%` }}/><b>{days.toFixed(1)} d</b>
+    </div>)}
   </div>;
 }
 
@@ -129,6 +138,7 @@ function Station({ scene }: { scene: Scene }) {
       {world.areas[region].name} vs normal
       <div>Imports <b>{fmt.pct(imports!)}</b></div><div>Consumer prices <b>{fmt.pct(prices!, 2)}</b></div>
     </div>}
+    {map && detour && <VoyageTime detour={detour}/>}
     <div className="perspectives">
       {!pending && (gate || port != null) && <>
         <button aria-pressed={!map} onClick={() => scene.move('gate')} title="Hold the close-up"><Icon name="view"/>{gate ? 'Passage' : 'Port'}</button>
@@ -149,10 +159,18 @@ export function FlightDeck() {
     if (gate < 0) return null;
     const p = world.net.passages[gate], days = p.id === 'suez' ? 90 : 60;
     return <div className="suez visible invite">
-      <Leader gate={gate}/>
+      <button className="port-shortcut" title={`Inspect ${p.name} and its ports`}
+        onClick={() => {
+          select({ kind: 'passage', passage: gate });
+          requestAnimationFrame(() => {
+            const panel = document.querySelector<HTMLElement>('.inspect-ports');
+            panel?.scrollIntoView({ block: 'start' });
+            panel?.querySelector('button')?.focus({ preventScroll: true });
+          });
+        }}><Icon name="ship"/>Ports</button>
       <button className="callout launch" disabled={busy} onClick={() => launchClosure(p.id, days)}
         aria-label={`Simulate closing ${p.name} for ${days} days`}>
-        <Locator lon={p.lon} lat={p.lat}/>
+        <Icon name="passage"/>
         <span className="launch-place">Simulate closure</span>
         <span className="launch-action"><span>{p.name}</span><em>· {days} days</em><Icon name="arrow"/></span>
       </button>
@@ -164,7 +182,7 @@ export function FlightDeck() {
   return <div className="suez visible detour">
     <Station scene={scene}/>
     {scene.shot === 'map' && v && detour && <>
-      <Leader gate={detour.passage} vessel={v.id}/>
+      <Leader vessel={v.id}/>
       <div className="callout course voyage">
         <button className="dismiss" onClick={endStory} aria-label="Hide route comparison"><Icon name="close"/></button>
         <span className="ship-class"><Icon name="ship"/>{world.classes[v.cls]} · Simulation</span>
@@ -172,7 +190,7 @@ export function FlightDeck() {
         <p role="status"><b>+{detour.extraDays.toFixed(1)} days</b> · +{Math.round(detour.extraKm).toLocaleString('en-US')} km</p>
         <div className="route-key"><i/>New course<i/>Old route</div>
         <div className="voyage-actions">
-          <button className="board" onClick={() => ride(v.id, detour)}>Ride along <Icon name="external"/></button>
+          <button className="board" onClick={() => ride(v.id, detour)}>Track ship <Icon name="external"/></button>
           <button className="visit" disabled={busy} onClick={visitDestination}
             aria-label={`Skip 21 days and visit ${portTitle(world.gateways[v.to].name)}`}>Visit port<span>Skip 21 days</span></button>
         </div>

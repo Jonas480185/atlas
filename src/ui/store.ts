@@ -9,6 +9,7 @@ import { intervention, TOOLS, type Place, type Settings } from './interventions'
 import type { Globe, Layer, Pick, Tool } from '../globe/Globe';
 import type { Detour } from '../globe/detour';
 import { sampleCadence } from '../globe/frame-budget';
+import { observedName } from './terminal';
 import { altitude, setSound, strike } from './sound';
 
 export interface Sample extends MarketValues { day: number; scheduledEnd?: number; equity: number; gdp: number; cpi: number; arrivals: number; energy: number; box: number; tanker: number; bulk: number; waiting: number; rerouted: number }
@@ -413,6 +414,11 @@ export function setFleet(fleet: number) { set({ fleet }); globe?.setFilter(fleet
 export function select(sel: Pick, fly = true) {
   const { world: w, riding, sel: old } = get();
   if (riding && (sel?.kind !== 'ship' || old?.kind !== 'ship' || sel.id !== old.id)) leave();
+  if (sel?.kind === 'passage' && w) {
+    // Update the linked archive selection without changing market tabs.
+    const name = observedName(w.net.passages[sel.passage]);
+    if (name && w.portwatch[name] && get().observed !== name) observePassage(name);
+  }
   set({ sel, overlay: null, marketDay: null, tray: false, detail: null, drawer: !!sel || (get().drawer && !sel && old == null) });
   globe?.select(null); globe?.selectShip(sel?.kind === 'ship' ? sel.id : -1); if (globe) globe.ctl.drift = false;
   if (sel?.kind === 'area') globe?.select(sel.area); send({ type: 'select', area: get().review == null && sel?.kind === 'area' ? sel.area : null }); if (!w || !sel || !globe) return; const d = globe.ctl.to.dist;

@@ -7,6 +7,9 @@ import { inspectMarket } from './MarketChart';
 import { getGlobe, openWorld, sample, select, setCartography, setLayer, SIGHTS, showOverlay, useAtlas, type Indicator } from './store';
 import { observedName } from './terminal';
 import { Icon } from './Symbols';
+import { Locator } from './Locator';
+import { PortRanking } from './PortRanking';
+import type { PortLink } from '../sim/destinations';
 
 const series: Indicator[] = ['us500', 'de40', 'eurUsd', 'usdJpy', 'box', 'cpi', 'arrivals', 'energy', 'gdp'];
 
@@ -40,60 +43,39 @@ export function Context() {
   return <span className="origin-tag">Baseline <b>2023</b></span>;
 }
 
-// Regional indicator pairs use ISO 3166-1 alpha-2, while the model uses alpha-3.
-const countries = new Map(`AGOAO AREAE ARGAR AUSAU AUTAT BELBE BGDBD BGRBG BLRBY BRABR BRNBN CANCA CHECH CHLCL CHNCN
-  CIVCI CMRCM CODCD COLCO CRICR CYPCY CZECZ DEUDE DNKDK EGYEG ESPES ESTEE FINFI FRAFR GBRGB GRCGR HKGHK HRVHR
-  HUNHU IDNID INDIN IRLIE ISLIS ISRIL ITAIT JORJO JPNJP KAZKZ KENKE KHMKH KORKR LAOLA LTULT LUXLU LVALV MARMA
-  MEXMX MLTMT MMRMM MUSMU MYSMY NGANG NLDNL NORNO NZLNZ PAKPK PERPE PHLPH POLPL PRTPT ROURO RUSRU SAUSA SENSN
-  SGPSG STPST SVKSK SVNSI SWESE THATH TUNTN TURTR TWNTW UKRUA USAUS VNMVN ZAFZA ZMBZM`
-  .split(/\s+/).map(code => [code.slice(0, 3), String.fromCodePoint(...[...code.slice(3)].map(c => 0x1f1e6 + c.charCodeAt(0) - 65))]));
-
 export function Exposure() {
-  const available = useAtlas(s => !s.marks.length && s.marketSource !== 'scenario'
-    ? s.world!.net.passages.findIndex(p => observedName(p) === s.observed) : -1);
+  const available = useAtlas(s => s.sel?.kind === 'passage' ? s.sel.passage
+    : s.marketSource === 'traffic' || (!s.marks.length && s.marketSource !== 'scenario')
+      ? s.world!.net.passages.findIndex(p => observedName(p) === s.observed) : -1);
   const [global, setGlobal] = useState(false);
+  const selection = useAtlas(s => s.sel?.kind === 'passage');
+  useEffect(() => { if (selection || available < 0) setGlobal(false); }, [selection, available]);
   if (!global && available >= 0) return <Ports key={available} gate={available} onWorld={() => setGlobal(true)}/>;
   return <Goods onPorts={available >= 0 ? () => setGlobal(false) : undefined}/>;
 }
 
 function Ports({ gate, onWorld }: { gate: number; onWorld: () => void }) {
   const world = useAtlas(s => s.world)!;
-  const { links, total } = useAtlas(s => s.destinations[gate]);
-  const enabled = useAtlas(s => !s.intro && !s.scene && !s.riding && !s.sel && !s.bare && !s.drawer &&
-    !s.overlay && !s.tray && !s.tool && !s.caption && s.fleet < 0 && s.review == null);
-  const [focus, highlight] = useState<number | null>(null);
+  const { count, total } = useAtlas(s => s.destinations[gate]);
   const place = world.net.passages[gate];
-  useEffect(() => {
-    const g = getGlobe(), wide = matchMedia('(min-width: 980px) and (min-height: 641px)');
-    if (!g || !enabled) return;
-    const update = () => g.showLinks(gate, wide.matches ? links : [], focus);
-    wide.addEventListener('change', update);
-    update();
-    return () => {
-      wide.removeEventListener('change', update);
-      g.showLinks(gate, [], null);
-    };
-  }, [links, enabled, gate, focus]);
+  const [detail, preview] = useState<PortLink | null>(null);
+  const target = detail ? world.gateways[detail.port] : place;
   return <section className="exposure ports" aria-label="Baseline port links">
     <div className="module-head">
       <button onClick={() => select({kind: 'passage', passage: gate})} title={place.name}><span>{place.name}</span><Icon name="external"/></button>
-      <button className="basis" onClick={onWorld} title="Switch to global goods imports">Global</button>
+      <button className="basis" onClick={onWorld} title="Switch to global goods imports">Global<Icon name="world"/></button>
     </div>
-    <div className="flow-value"><strong>{(total / 365e6).toFixed(2)}</strong><span>Mt per day</span></div>
-    <p>Model baseline · {world.year} cargo</p>
-    <div className="flow-head"><span>Top destinations</span><span>Share</span></div>
-    {links.map(({ port, tonnes }) => {
-      const g = world.gateways[port], share = (100 * tonnes / total).toFixed(1);
-      return <button key={port} className="import-row" title={`${g.name} · ${share}% of cargo through ${place.name}. Visit port`}
-        onPointerEnter={() => highlight(port)} onPointerLeave={() => highlight(null)}
-        onFocus={() => highlight(port)} onBlur={() => highlight(null)}
-        onClick={() => { highlight(null); select({kind: 'port', port}); }}>
-        <span><em aria-hidden="true">{countries.get(g.iso)}</em>{g.name === 'Mumbai-Jawaharlal Nehru' ? 'Jawaharlal Nehru' : g.name}</span>
-        <i><u style={{width: 100 * tonnes / links[0].tonnes + '%'}}/></i>
-        <b>{share}%</b>
-      </button>;
-    })}
-    <button className="flow-source" onClick={() => useAtlas.setState({ model: true })}>Arcs link ports directly <Icon name="about"/></button>
+    <button className="inset-map" title="Inspect this passage" onClick={() => select({kind: 'passage', passage: gate})}>
+      <Locator lon={target.lon} lat={target.lat}/>
+      {detail
+        ? <span className="port-detail"><b>{target.name}</b> {Math.round(detail.tonnes / 365).toLocaleString('en-US')} t/day via {place.name}</span>
+        : <span>{Math.abs(place.lat).toFixed(2)}°{place.lat < 0 ? 'S' : 'N'}　{Math.abs(place.lon).toFixed(2)}°{place.lon < 0 ? 'W' : 'E'}</span>}
+    </button>
+    <dl className="port-stats">
+      <div><dt>Daily cargo</dt><dd>{(total / 365e6).toFixed(2)} <small>Mt</small></dd></div>
+      <div><dt>Ports served</dt><dd>{count}</dd></div>
+    </dl>
+    <PortRanking gate={gate} preview={preview}/>
   </section>;
 }
 
@@ -126,7 +108,7 @@ function Goods({ onPorts }: { onPorts?: () => void }) {
     <div className="flow-head"><span>{baseline ? 'Largest importers' : 'Largest gaps'}</span><span>USD</span></div>
     {rows.map(({ area, value, i }) => <button key={i} className="import-row" title={`${area.name} · ${baseline ? 'Inspect model imports' : fmt.pct(snap.arrivals[i]) + ' vs normal'}`}
       onClick={() => {setLayer('imports'); select({kind: 'area', area: i, iso: area.id, name: area.name});}}>
-      <span><em aria-hidden="true">{countries.get(area.id)}</em>{area.name}</span>
+      <span><em aria-hidden="true">{area.id}</em>{area.name}</span>
       <i className={baseline ? '' : value < 0 ? 'negative' : 'positive'}>
         <u style={{ width: Math.abs(value) / top * (baseline ? 100 : 50) + '%' }} />
       </i>
@@ -186,7 +168,7 @@ export function MapControls() {
   }, []);
   return <>
     <div ref={style} role="group" aria-label="Map style" className="map-style">
-      <button aria-pressed={mode === 'atlas'} onClick={() => setCartography('atlas')}><Icon name="world"/>Atlas</button>
+      <button aria-pressed={mode === 'atlas'} onClick={() => setCartography('atlas')}><Icon name="world"/>Relief</button>
       <button aria-pressed={mode === 'satellite'} onClick={() => setCartography('satellite')}><Icon name="satellite"/>Satellite</button>
     </div>
     <div ref={navigation} role="group" aria-label="Globe navigation" className="map-nav">
