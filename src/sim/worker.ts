@@ -1,7 +1,8 @@
 /// <reference lib="webworker" />
+import { destinations, type Catchment } from './destinations';
 import { fetchWorld } from './data';
 import { Engine, type AreaDetail, type Lane, type NewsItem, type Snapshot, type Voyage } from './engine';
-import type { NewEvent } from './events';
+import { nextExpiry, type NewEvent } from './events';
 
 export type ToWorker =
   | { type: 'init'; base: string; ships: number }
@@ -10,7 +11,7 @@ export type ToWorker =
   | { type: 'select'; area: number | null } | { type: 'reset' } | { type: 'skip'; days: number }
   /** goes back to a day and carries on from there, dropping everything after it */ | { type: 'branch'; day: number };
 export type FromWorker =
-  | { type: 'ready'; snapshot: Snapshot; voyages: Voyage[]; lanes: Lane[]; perMarker: number; edge0: Float32Array; edge: Float32Array; pass0: Float32Array }
+  | { type: 'ready'; snapshot: Snapshot; voyages: Voyage[]; lanes: Lane[]; perMarker: number; edge0: Float32Array; edge: Float32Array; pass0: Float32Array; destinations: Catchment[] }
   | { type: 'clock'; day: number; rate: number }
   | { type: 'tick'; snapshot: Snapshot; news: NewsItem[] }
   | { type: 'voyages'; voyages: Voyage[]; day: number }
@@ -26,7 +27,7 @@ let sentNetwork = 0;
 function start() {
   eng = new Engine(world, ships); sentNetwork = eng.networkVersion; told = 0; lastTick = -1; eng.fleet.dirty.clear();
   const e0 = eng.freight.edgeLoad0.slice(), e = eng.freight.edgeLoad.slice();
-  post({ type: 'ready', snapshot: eng.snapshot(), voyages: eng.fleet.ships.map((s) => eng!.fleet.voyage(s.id)), lanes: eng.lanes(), perMarker: eng.fleet.perMarker, edge0: e0, edge: e, pass0: Float32Array.from(eng.freight.passMt0) });
+  post({ type: 'ready', snapshot: eng.snapshot(), voyages: eng.fleet.ships.map((s) => eng!.fleet.voyage(s.id)), lanes: eng.lanes(), perMarker: eng.fleet.perMarker, edge0: e0, edge: e, pass0: Float32Array.from(eng.freight.passMt0), destinations: destinations(world, eng.freight.mask0) });
 }
 function flush(force = false) {
   if (!eng) return;
@@ -51,8 +52,12 @@ function branch(day: number) {
 function catchUp(day: number) {
   while (eng!.time < day - 1e-6) {
     const next = Math.floor(eng!.time + 1e-9) + 1;
-    eng!.advance(Math.min(day, next) - eng!.time);
-    flush();
+    // A closure can end between daily ticks. Record the change at the
+    // same instant as its news, route change and fleet rerouting.
+    const expiry = nextExpiry(eng!.events, eng!.time);
+    const target = Math.min(day, next, expiry);
+    eng!.advance(target - eng!.time);
+    flush(target === expiry);
   }
 }
 let timer: ReturnType<typeof setTimeout> | undefined;

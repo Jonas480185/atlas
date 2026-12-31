@@ -1,0 +1,280 @@
+/* One clock for stock baskets, buying power and the underlying economy. */
+.markets {
+  position: absolute; z-index: 4; width: var(--watch); right: var(--edge);
+  top: calc((100% + var(--head) - var(--dock)) / 2);
+  translate: 0 -50%; font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px #010811;
+}
+.world-link { height: 40px; margin-bottom: 8px; }
+.world-link .symbol { color: var(--gold); }
+.world-link .symbol:last-child { transition: transform .18s var(--ease); }
+.world-link:hover .symbol:last-child { transform: translateX(3px); }
+.adverse { --signal: var(--alarm); }
+.relief { --signal: var(--gain); }
+.flat { --signal: #c3d6df; }
+.market-switch {
+  display: grid; grid-template-columns: 1fr .74fr 1.24fr; gap: 1px; border-radius: 4px;
+  background: #04111b; border: 1px solid #51697994; overflow: hidden;
+  box-shadow: inset 0 2px 6px #0006, 0 4px 12px #02050840;
+}
+.market-switch button {
+  position: relative; min-height: 36px; text-align: center; font-weight: 580; font-size: 13px;
+  background: linear-gradient(#1a3344, #0d1b27); color: var(--ink2); box-shadow: inset 0 1px #a0bec71f;
+  transition: color .18s, filter .18s;
+}
+.market-switch button[aria-pressed=true] {
+  background: linear-gradient(#53422c, #2d251c); color: var(--bright);
+  box-shadow: inset 0 1px #ffe4a6ad, inset 0 -2px #e6b066;
+}
+.market-switch button:hover { color: white; filter: brightness(1.28); }
+.market-switch button:active { filter: brightness(.88); box-shadow: inset 0 2px 6px #0007; }
+.market-switch button:focus-visible { outline-offset: -3px; }
+.chart-detail { margin: 13px 0 8px; }
+.chart-name button { display: flex; align-items: center; gap: 9px; width: 100%; color: var(--ink); min-height: 29px; }
+.chart-name b { font-size: clamp(16px,1.22vw,19px); font-weight: 600; font-stretch: 105%; }
+.chart-name span { font-size: 12px; color: var(--gold); font-weight: 490; }
+.chart-name .symbol { margin-left: auto; width: 18px; color: var(--ink3); transition: transform .24s var(--ease); }
+.markets:not(.expanded) .chart-name .symbol {
+  color: var(--ink2); width: 26px; height: 26px; padding: 3px; border-radius: 2px;
+  background: var(--raise); border: 1px solid var(--line);
+}
+.chart-name button:hover,.chart-name button:hover .symbol { color: var(--chart); }
+.market-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.quote-pulse {
+  pointer-events: none; position: absolute; inset: 0; background: var(--signal);
+  opacity: 0; animation: indicate .8s var(--ease);
+}
+@keyframes indicate { from { opacity: .14; } }
+.quote { position: relative; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; margin: 1px 0 12px; }
+.quote strong { font-size: clamp(32px, 2.85vw, 46px); font-weight: 570; line-height: 1.14; color: var(--ink); letter-spacing: -.025em; }
+.quote span { font-size: 15px; font-weight: 600; color: var(--signal); }
+.chart-detail:not(.flat) .quote span {
+  padding: 2px 6px; border-radius: 3px; background: color-mix(in srgb, var(--signal) 12%, transparent);
+}
+.compare {
+  display: flex; margin-left: auto; gap: 5px; align-items: center; min-height: 34px;
+  padding-inline: 8px; color: var(--ink2); font-size: 13px; font-weight: 550; border: 1px solid #354c5a; border-radius: 3px;
+}
+.compare svg { width: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.compare[aria-pressed=true] {
+  color: var(--bright); border-color: #bb955d; background: linear-gradient(#4c3b25, #30291f);
+  box-shadow: inset 0 1px #ffecb23d, 0 2px 6px #0003;
+}
+.compare:hover { border-color: var(--gold); }
+.financial-plot { position: relative; color: var(--signal); }
+.financial-plot.paired { padding-right: 104px; }
+.market-chart { position: relative; cursor: crosshair; touch-action: pan-y; }
+.market-chart svg { display: block; width: 100%; height: clamp(46px, 9.5vh, 108px); overflow: visible; }
+.market-chart path:not([fill]) { fill: none; stroke: currentColor; vector-effect: non-scaling-stroke; }
+.market-chart path.guides { stroke: #66839342; }
+.market-chart path.normal { stroke-dasharray: 4 4; stroke: #b4cde18c; }
+.market-chart .curve { stroke-width: 2.5; stroke-linejoin: round; }
+.market-chart path.probe { stroke: #ddecf2a6; }
+.market-chart path.peer { stroke: var(--ink3); stroke-width: 1.65; stroke-linejoin: round; }
+.market-chart .record { opacity: .68; stroke-dasharray: 2 3; }
+.market-chart .cursor,.market-chart .turn {
+  position: absolute; width: 9px; height: 9px; translate: -50% -50%;
+  border-radius: 50%; background: currentColor; border: 1px solid var(--ink); pointer-events: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 12%, transparent), 0 0 7px #02060877;
+}
+.market-chart .turn,.market-chart .peer.cursor { width: 6px; height: 6px; border: 0; box-shadow: none; }
+.market-chart .peer.cursor { color: var(--ink3); }
+.market-chart .turn { border-radius: 0; rotate: 45deg; }
+.plot-labels { position: absolute; inset: 0 0 22px auto; width: 98px; pointer-events: none; }
+.plot-labels > * { position: absolute; right: 0; font-size: 12px; translate: 0 -50%; }
+.plot-labels span { color: var(--ink2); }
+.chart-ends,.chart-jump,.extreme { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+.chart-ends { font-size: 12px; color: var(--ink3); margin-top: 6px; }
+.chart-ends b { color: var(--bright); }
+.chart-ends em { font-weight: 570; color: var(--signal); }
+.chart-ends > * { white-space: nowrap; }
+@media (max-width: 430px) {
+  .paired .chart-ends { margin-right: -104px; }
+}
+.chart-jump,.extreme { width: 100%; min-height: 33px; font-size: 13px; }
+.extreme { justify-content: flex-start; color: var(--ink2); }
+.extreme b { color: var(--signal); font-weight: 620; }
+.extreme .symbol:last-child { margin-left: auto; }
+.chart-jump button { min-height: 33px; display: flex; align-items: center; gap: 5px; }
+.chart-jump button:last-child { color: var(--gold); padding-inline: 8px; }
+.chart-jump .symbol,.extreme .symbol { width: 15px; }
+.chart-jump button:hover,.extreme:hover { color: var(--gold); }
+.ticker {
+  width: 100%; position: relative; min-height: clamp(36px, 4.9vh, 51px); display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(36px, 3.8vw, 72px) 67px;
+  align-items: center; gap: 4px; border-top: 1px solid #86a6b432;
+  color: var(--ink2); font-weight: 470; font-size: clamp(14px, 1.04vw, 17px);
+}
+.ticker.instrument { min-height: clamp(42px, 5.7vh, 59px); }
+.ticker.instrument span { font-weight: 580; color: var(--ink); }
+.ticker::before {
+  content: ''; position: absolute; z-index: -1; inset: 0;
+  background: linear-gradient(90deg, transparent, var(--signal)); opacity: 0; transition: opacity .25s;
+}
+.ticker:hover::before { opacity: .14; }
+.ticker:hover { color: var(--bright); }
+.ticker[aria-pressed=true],.ticker em { display: none; }
+.ticker b { text-align: right; color: var(--signal); font-weight: 620; font-size: clamp(15px, 1.12vw, 18px); white-space: nowrap; line-height: 1.25; }
+.ticker.flat b,.ticker.instrument b { color: var(--ink); }
+.ticker b small { display: block; color: var(--signal); font-size: 12px; font-weight: 520; }
+.spark { width: 100%; height: 24px; color: var(--signal); }
+.spark path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.flat .spark { opacity: .46; }
+.markets.expanded {
+  z-index: 6; width: min(432px, 100vw - 24px); padding: 12px 22px 18px;
+  max-height: calc(100dvh - var(--head) - var(--dock)); overflow: auto; overscroll-behavior: contain;
+  background: linear-gradient(130deg, #162e3dfc, #08141dfc 60%);
+  border: 1px solid #506e83; border-radius: 6px; box-shadow: 0 16px 42px #0009;
+  animation: instrument .3s var(--ease); scrollbar-color: #567283 #0c1a25; scrollbar-width: thin;
+}
+.expanded .world-link { display: none; }
+.expanded .market-chart svg { height: clamp(90px, 13vh, 155px); }
+.expanded .chart-name .symbol { width: 22px; height: 22px; color: var(--ink); }
+.expanded .chart-name { display: flex; align-items: center; gap: 9px; }
+.expanded .chart-name small { font-size: inherit; }
+.expanded .chart-name button { min-height: 34px; width: 36px; margin-left: auto; }
+.instrument-picker {
+  position: relative; display: flex; align-items: center; gap: 8px; padding: 3px 8px; min-height: 32px;
+  background: linear-gradient(#1b3444, #10232f); border: 1px solid #496273; border-radius: 4px;
+  box-shadow: inset 0 1px #98cfde30, 0 1px 5px #0004;
+}
+.instrument-picker:hover { border-color: var(--gold); }
+.instrument-picker:focus-within { outline: 2px solid var(--bright); outline-offset: 2px; }
+.instrument-picker select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.expanded .instrument-picker .symbol { color: var(--gold); width: 14px; height: 14px; }
+@media (max-width: 375px) {
+  .expanded .chart-name small { display: none; }
+  .instrument-picker b { font-size: 15px; }
+  .instrument-picker { gap: 4px; padding-inline: 5px; }
+}
+@media (min-height: 461px) and (max-height: 925px) {
+  .expanded .chart-detail { margin: 7px 0 4px; }
+  .expanded .quote { margin: 3px 0 7px; }
+  .expanded .market-chart svg { height: clamp(72px, 10.5dvh, 105px); }
+  .markets.expanded .ticker { min-height: 38px; }
+  .markets.expanded .ticker.instrument { min-height: 42px; }
+  .expanded :is(.drivers,.currency) { padding-top: 8px; margin-top: 2px; }
+  .expanded .method summary { min-height: 32px; }
+}
+.expanded .ticker { min-height: 44px; }
+.open .markets,.show-market .course,.show-market .leader,.show-log .course,.show-log .leader { display: none; }
+main.comparing .markets:not(.expanded),main.riding .markets:not(.expanded) { top: calc(var(--head) + 10px); translate: none; }
+:is(.comparing,.riding) .markets:not(.expanded) :is(.world-link,.market-switch,.financial-plot,.extreme,.chart-jump) { display: none; }
+:is(.comparing,.riding) .markets:not(.expanded) .ticker { min-height: 33px; }
+:is(.comparing,.riding) .markets:not(.expanded) .chart-detail { margin-top: 0; }
+:is(.comparing,.riding) .markets:not(.expanded) .quote { margin-bottom: 4px; }
+:is(.comparing,.riding) .markets:not(.expanded) .quote strong { font-size: 28px; }
+@media (min-height: 850px) and (min-width: 1100px) {
+  main.comparing:not(.destination) .markets:not(.expanded) .financial-plot { display: block; }
+  main.comparing:not(.destination) .markets:not(.expanded) :is(.extreme,.chart-jump) { display: flex; }
+}
+@media (min-height: 641px) and (min-width: 980px) and (max-height: 785px) {
+  .markets:not(.expanded) .chart-detail { margin-block: 6px; }
+  .markets:not(.expanded) .quote { margin-bottom: 5px; }
+  .markets:not(.expanded) .market-chart svg { height: 48px; }
+  .markets:not(.expanded) .world-link { margin: 0; min-height: 33px; height: 33px; }
+}
+@media (min-width: 980px) and (min-height: 641px) and (max-height: 690px) {
+  .markets:not(.expanded) .ticker:not(.instrument) { min-height: 32px; }
+  .markets:not(.expanded) .quote strong { font-size: 30px; }
+  .markets:not(.expanded) .market-switch button { min-height: 32px; }
+  .markets:not(.expanded) :is(.extreme,.chart-jump,.chart-jump button) { min-height: 30px; }
+  .markets:not(.expanded) .chart-ends { margin-top: 4px; }
+}
+@media (max-width: 360px) {
+  .compare { padding-inline: 5px; font-size: 12px; }
+  .compare svg { display: none; }
+  .quote { column-gap: 6px; }
+  .quote strong { font-size: 27px; }
+  .quote span { font-size: 13px; }
+  .paired .chart-ends { margin-right: -94px; }
+  .financial-plot.paired { padding-right: 94px; }
+  .plot-labels { width: 90px; }
+  .plot-labels > * { font-size: 11px; }
+}
+
+.measure-info,.drivers p,.currency p { color: var(--ink2); font-size: 13px; padding: 8px 0 6px; line-height: 1.43; }
+.drivers,.currency { border-top: 1px solid #7998a35c; margin-top: 6px; padding: 12px 0 2px; }
+.drivers h3,.currency h3 { margin: 0; font-size: 14px; color: var(--ink); }
+.driver-head,.drivers button:not(.all-drivers) {
+  display: grid; width: 100%; gap: 6px; grid-template-columns: minmax(0, 1fr) 52px 57px; text-align: right; align-items: center;
+}
+.driver-head { font-size: 12px; color: var(--ink3); margin-bottom: 5px; }
+.driver-head h3 { text-align: left; }
+.drivers button:not(.all-drivers) { font-size: 13px; min-height: 34px; color: var(--ink2); }
+.drivers button b { color: var(--signal); }
+.drivers button span:first-child { display: flex; gap: 5px; text-align: left; align-items: center; position: relative; }
+.drivers button span i { position: absolute; bottom: -3px; height: 2px; background: var(--signal); opacity: .8; }
+.drivers .symbol { width: 14px; height: 14px; flex: none; }
+.all-drivers { display: flex; align-items: center; gap: 4px; color: var(--gold); font-size: 13px; font-weight: 580; min-height: 33px; }
+.all-drivers[aria-expanded=true] svg { transform: rotate(180deg); }
+.drivers button:hover span,.all-drivers:hover { color: var(--bright); }
+.method summary {
+  display: flex; gap: 5px; align-items: center; min-height: 34px; cursor: pointer; list-style: none;
+  color: var(--gold); font-weight: 560; font-size: 13px;
+}
+.method summary::-webkit-details-marker { display: none; }
+.method summary:hover { color: var(--bright); }
+.method summary span { color: var(--ink2); font-weight: 430; margin-right: auto; }
+.method summary .symbol { width: 14px; }
+.method[open] .symbol { rotate: 180deg; }
+.method p { padding-top: 1px; }
+.convert { display: grid; align-items: end; grid-template-columns: minmax(0,1fr) 37px minmax(0,1.15fr); gap: 5px; margin-top: 10px; }
+.convert label,.convert > div { color: var(--ink2); font-size: 12px; }
+.convert > div { text-align: right; min-width: 0; }
+.convert input,.convert strong {
+  display: block; width: 100%; min-width: 0; color: var(--ink); margin-top: 2px;
+  font: inherit; font-size: 17px; font-weight: 570; line-height: 38px; height: 39px;
+}
+.convert input { background: #04111be0; border: 1px solid #607988; padding: 0 7px; border-radius: 3px; appearance: textfield; }
+.convert strong { display: flex; justify-content: flex-end; align-items: center; overflow-wrap: anywhere; line-height: 1.12; color: var(--bright); }
+.convert input::-webkit-inner-spin-button { appearance: none; }
+.convert button { height: 39px; color: var(--ink2); display: grid; place-items: center; }
+.convert button:hover { color: var(--bright); }
+.convert button svg { width: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.currency p.difference { padding-block: 4px 10px; color: var(--ink); text-align: right; }
+.fx-prices { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; font-size: 13px; border-block: 1px solid #64839752; padding-block: 8px; }
+.fx-prices span { color: var(--ink2); }
+.fx-prices b { color: var(--ink); }
+@media (min-width: 460px) and (min-height: 461px) and (max-height: 760px) {
+  .markets.expanded { padding-block: 7px; }
+  .expanded .market-switch button { min-height: 32px; }
+  .expanded .quote strong { font-size: 30px; }
+  .expanded .chart-detail { margin-block: 4px; }
+  .expanded .market-chart svg { height: 72px; }
+  .expanded .drivers button { min-height: 30px; }
+  .expanded .driver-head { margin-bottom: 2px; }
+  .expanded :is(.extreme,.chart-jump button,.chart-jump) { min-height: 30px; }
+}
+@media (max-width: 390px) {
+  .driver-head,.drivers button:not(.all-drivers) { grid-template-columns: minmax(0,1fr) 46px 45px; }
+  .convert strong { font-size: 15px; }
+}
+
+/* Stop on the day the threshold was crossed. The live chart keeps moving. */
+.market-move {
+  position: absolute; z-index: 4; left: 50%; translate: -50% 0;
+  bottom: calc(var(--dock) + clamp(13px, 3.8vh, 60px));
+  display: flex; align-items: center; padding: 0 7px 0 0;
+  background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--signal);
+  border-radius: 2px; box-shadow: var(--lift);
+}
+.read-move { display: flex; align-items: center; gap: 14px; padding: 10px 12px; }
+.read-move > svg { width: 96px; color: var(--signal); overflow: visible; }
+.read-move .normal { stroke: #f0c1a085; stroke-dasharray: 3 3; }
+.read-move .sweep {
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round;
+}
+.read-move > span { display: block; font-size: 15px; font-weight: 580; white-space: nowrap; }
+.read-move em { font-size: 13px; font-weight: 480; color: var(--ink2); margin-right: 6px; }
+.read-move span span { display: flex; gap: 8px; align-items: baseline; font-size: 13px; color: var(--ink2); }
+.read-move strong { color: var(--signal); font-size: 23px; font-weight: 575; line-height: 1.18; }
+.read-move .symbol { color: var(--chart); height: 17px; align-self: center; margin-left: auto; }
+.read-move:hover > span { color: var(--chart); }
+.market-move .dismiss { width: 34px; min-height: 44px; }
+@media (max-width: 1140px) {
+  .read-move { gap: 12px; padding: 10px 12px; }
+  .read-move > span { font-size: 14px; }
+  .read-move > svg { width: 70px; }
+  .read-move strong { font-size: 22px; }
+}

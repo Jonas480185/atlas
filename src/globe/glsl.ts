@@ -2,7 +2,7 @@
 export const COMMON = /* glsl */ `
 precision highp float; precision highp int;
 uniform sampler2D uColour,uCoast,uSurf,uNight,uIds,uLut,uRelief,uClouds,uPatchC,uPatchF;
-uniform vec3 uSun,uCam,uDeck; uniform float uHover,uSel,uAlt,uTime,uEx,uPatchK,uCloudK,uCloudT,uTint; uniform vec2 uIdRes; uniform vec4 uPatch; uniform vec4 uWave[4];
+uniform vec3 uSun,uCam,uDeck; uniform float uHover,uSel,uAlt,uTime,uEx,uPatchK,uCloudK,uCloudT,uTint,uAtlas; uniform vec2 uIdRes; uniform vec4 uPatch; uniform vec4 uWave[4];
 const float PI=3.14159265;
 vec3 srgb(vec3 c){ return pow(c,vec3(2.2)); }
 float sq(float x){ return x*x; }
@@ -67,6 +67,14 @@ float bed(vec3 n,float h) {
 }`;
 
 export const LAND = /* glsl */ `
+// Shared by the ground and the raised data layer, so illumination never
+// changes the sign or hides an effect on the night side.
+float chartSlope(vec3 n,vec3 N){ return dot(n-N,normalize(vec3(-.6,.8,.45))); }
+vec3 chartLand(float slopeLight,float sun,float high,vec3 tint,float coverage,float emphasis){
+  float light=clamp(1.+slopeLight*2.55,.37,1.85)*(.68+.32*smoothstep(-.4,.65,sun));
+  vec3 rock=mix(vec3(.013,.031,.053),vec3(.093,.155,.194),clamp(high,0.,1.));
+  return mix(rock,tint*.42,coverage)*light+vec3(.07,.12,.17)*emphasis;
+}
 float idAt(vec2 c){ return floor(texelFetch(uIds,ivec2(int(mod(c.x,uIdRes.x)),int(clamp(c.y,0.,uIdRes.y-1.))),0).r*255.+.5); }
 vec3 landColour(vec2 uv,vec3 p,float land){
   vec3 c=texture2D(uColour,uv).rgb; vec2 q=inPatch(uv); float k=patchK(q); if(k>0.) c=mix(c,texture2D(uPatchC,q).rgb,k);

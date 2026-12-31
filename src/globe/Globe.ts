@@ -2,6 +2,7 @@ import { Color, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from
 import { toXYZ, type World } from '../sim/data';
 import type { AreaDetail, Snapshot, Voyage } from '../sim/engine';
 import { Controller } from './controller';
+import { FrameBudget } from './frame-budget';
 import { Harbours } from './harbours';
 import { Heavens } from './heavens';
 import { Markers } from './markers';
@@ -9,10 +10,11 @@ import { Planet, type Country } from './planet';
 import { Post } from './post';
 import { Solids } from './solids';
 import { Arcs, Courses, Lanes } from './ribbons';
+import type { PortLink } from '../sim/destinations';
 import type { Detour } from './detour';
 import { Vessels } from './vessels';
 
-export type Layer = 'none' | 'output' | 'prices' | 'stocks';
+export type Layer = 'none' | 'output' | 'prices' | 'stocks' | 'imports';
 export type Pick = { kind: 'area'; area: number; iso: string; name: string } | { kind: 'ship'; id: number } | { kind: 'passage'; passage: number } | { kind: 'port'; port: number } | null;
 interface Label { el: HTMLElement; p: Vector3; prio: number; kind: 'passage' | 'land' | 'port'; min: number; w: number; hot: boolean }
 export type Tool = 'passage' | 'port' | 'blockade' | 'lockdown' | 'tariff';
@@ -26,33 +28,93 @@ export function initialScale(width: number, height: number, device: number, hi: 
   return Math.min(device, hi ? 2 : 1.5, Math.max(0.6, Math.sqrt(budget / (width * height))));
 }
 
+type Bounds = [left: number, top: number, right: number, bottom: number];
+
+/** Only claim a free rectangle. A rejected candidate can still flip to the
+ * other side of its anchor, sharing the same space around the anchor. */
+export function reserveArea(used: Bounds[], l: number, t: number, r: number, b: number) {
+  if (used.some(q => l < q[2] && r > q[0] && t < q[3] && b > q[1])) return false;
+  used.push([l, t, r, b]);
+  return true;
+}
+
 export class Globe {
   private gl: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(32, 1, 0.01, 20); ctl: Controller; planet: Planet; private solids: Solids; marks: Markers; ports: Harbours; private heavens: Heavens; private post: Post; private lanes: Lanes; private arcs: Arcs; private policy: Arcs; private route: Arcs; ships: Vessels;
   private res = new Vector2(); private camPos = new Vector3(); private last = performance.now(); private raf = 0; private labels: Label[] = []; private countries: Country[] = []; private dirty = true; private lastCam = new Vector3(); private labelClock = 0;
-  day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private slow = 0; private fast = 0; fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
+  day = 0; private target = 0; private rate = 0; private dpr = Math.min(devicePixelRatio, 2); private budget = new FrameBudget(); fps = 60; private mean = 1 / 60; private inset = { l: 0, r: 0, t: 0, b: 0 }; private selShip = -1;
+  private cartography: 'atlas' | 'satellite' = 'atlas';
+  private atlasMix = 1;
+  private readonly backdrop = new Color();
   readonly overlays = new Set<() => void>();
-  readonly dialBounds: [number, number, number, number][] = [];
+  private readonly overlayBounds: Bounds[] = [];
+  private marketBounds: Bounds | null = null;
+  private mapBounds: Bounds[] = [];
+  setMapBounds(rects: DOMRect[]) {
+    this.mapBounds = rects.filter(r => r.width && r.height)
+      .map(r => [r.left - 7, r.top - 5, r.right + 7, r.bottom + 5]);
+    this.dirty = true;
+  }
+  /** A small screen can have a floating quote strip instead of a side
+   * rail. Reserve exactly that area without shrinking the whole globe. */
+  setMarketBounds(rect: DOMRect | null) {
+    this.marketBounds = rect?.width && rect.height
+      ? [rect.left - 7, rect.top - 4, rect.right + 7, rect.bottom + 4] : null;
+    this.dirty = true;
+  }
+  /** Place the market panel first, then the intervention dials and finally
+   * the map labels. All three share the same screen-space exclusions. */
+  reserveDial(l: number, t: number, r: number, b: number) {
+    return l >= this.desiredInset.l + 4 && reserveArea(this.overlayBounds, l, t, r, b);
+  }
   private courses: Courses;
+  private links: Arcs;
+  /** Schematic connections to receiving ports. Actual sailing routes stay on the water. */
+  showLinks(passage: number, links: PortLink[], selected: number | null) {
+    const source = this.marks.gates[passage];
+    const largest = Math.max(1, ...links.map(l => l.tonnes));
+    this.links.set(links.map(({ port, tonnes }) => {
+      const destination = this.w.gateways[port], weight = Math.sqrt(tonnes / largest);
+      return {
+        a: [source.lon, source.lat], b: [destination.lon, destination.lat],
+        width: selected === port ? 3.6 : 1.2 + 1.25 * weight,
+        kind: 1, blocked: selected == null ? 0 : selected === port ? 1 : -1,
+        lift: .06 + .21 * weight,
+      };
+    }), (lo, la) => toXYZ(lo, la, [0, 0, 0]) as number[]);
+  }
   labelsOn = true; private replayDay: number | null = null; private routeOf: unknown = null; private armed = false; private leaning = 0;
   onPick: (p: Pick) => void = () => {}; onHover: (p: Pick, x: number, y: number) => void = () => {};
   constructor(readonly canvas: HTMLCanvasElement, readonly root: HTMLElement, readonly w: World, n: number, calm: boolean, readonly hi: boolean) {
-    this.gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); this.gl.setClearColor(0x000000); this.gl.info.autoReset = true; this.planet = new Planet(hi); this.post = new Post(this.gl, hi ? 4 : 2, hi ? 6 : 5); this.solids = new Solids(this.planet.u); this.marks = new Markers(w, this.planet.u); if (!hi) this.dpr = Math.min(this.dpr, 1.5);
-    this.lanes = new Lanes(w, this.res, this.camPos); this.arcs = new Arcs(this.res); this.policy = new Arcs(this.res); this.route = new Arcs(this.res); this.ships = new Vessels(w, this.res, this.camPos, n, this.planet.u);
-    const gate = this.marks.gates[w.net.passages.findIndex(p => p.id === 'suez')];
-    this.courses = new Courses(this.res, this.camPos, gate ? toXYZ(gate.lon, gate.lat, [0, 0, 0]) : [0, 0, 0]);
-    this.scene.add(this.courses.mesh);
+    this.gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); this.gl.setClearColor(0x000000); this.gl.info.autoReset = true; this.planet = new Planet(hi); this.post = new Post(this.gl, hi ? 4 : 2, hi ? 6 : 5); this.solids = new Solids(this.planet.u); this.marks = new Markers(w, this.planet.u, calm); if (!hi) this.dpr = Math.min(this.dpr, 1.5);
+    this.lanes = new Lanes(w, this.res, this.camPos, this.planet.u.uAtlas); this.arcs = new Arcs(this.res); this.policy = new Arcs(this.res); this.route = new Arcs(this.res); this.ships = new Vessels(w, this.res, this.camPos, n, this.planet.u);
+    this.courses = new Courses(this.res, this.camPos);
+    this.links = new Arcs(this.res, true);
+    this.scene.add(this.courses.mesh, this.links.mesh);
     this.ports = new Harbours(w, this.planet.u, hi ? 1 : 0.6, calm); this.ships.berth = (p, k, len, a, b) => this.ports.berth(p, k, len, a, b);
     this.heavens = new Heavens(this.planet.u); this.scene.add(this.heavens.group, this.planet.group, this.ports.group, this.solids.group, this.marks.group, this.lanes.mesh, this.route.mesh, this.ships.mesh, this.ships.hulls.group, this.arcs.mesh, this.policy.mesh); this.ctl = new Controller(this.cam, canvas, calm); this.ctl.ground = (x, y) => this.ground(x, y);
     this.ctl.onTap = (x, y) => this.onPick(this.pick(x, y)); this.ctl.onHover = (x, y) => this.hover(x, y);
     canvas.addEventListener('pointerleave', () => { this.setHover(255); this.onHover(null, 0, 0); });
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize(); this.makeLabels();
   }
-  async load(base: string) { await Promise.all([this.solids.load(base), this.ports.load(base), this.planet.load(base, this.hi && this.gl.capabilities.maxTextureSize >= 8192, this.gl, (iso) => this.w.areaOf[iso] ?? this.w.R - 1, (l) => { this.countries = l; this.landLabels(); })]); }
-  start() {
+  async load(base: string) {
+    await Promise.all([
+      this.solids.load(base), this.ports.load(base),
+      this.planet.load(base, this.hi && this.gl.capabilities.maxTextureSize >= 8192, this.gl,
+        iso => this.w.areaOf[iso] ?? this.w.R - 1, l => { this.countries = l; this.landLabels(); }),
+    ]);
+  }
+  start(cadence?: number[]) {
+    if (cadence) this.budget.calibrate(cadence);
     if (this.raf || document.hidden) return;
     this.last = performance.now();
-    const f = () => { this.raf = requestAnimationFrame(f); this.frame(); };
-    f();
+    let previous: number | undefined;
+    const tick = (time: number) => {
+      this.raf = requestAnimationFrame(tick);
+      this.frame(previous == null ? 0 : time - previous);
+      previous = time;
+    };
+    this.raf = requestAnimationFrame(tick);
+    this.frame(0);
   }
   suspend() { cancelAnimationFrame(this.raf); this.raf = 0; }
   dispose() { this.suspend(); this.gl.dispose(); }
@@ -82,7 +144,7 @@ export class Globe {
     if (changed) {
       this.nativeRatio = devicePixelRatio;
       this.dpr = initialScale(w, h, devicePixelRatio, this.hi);
-      this.fast = this.slow = 0;
+      this.budget.reset(this.dpr);
     }
     // Panel changes only move the camera. Reallocating the drawing buffers here
     // used to cause a hitch each time an inspector or a story caption changed.
@@ -92,7 +154,7 @@ export class Globe {
       this.res.set(w, h);
     }
     // narrow windows need a wider lens so the globe still fits
-    const { l, r, t, b } = this.inset, free = Math.max(0.36, Math.min(w - l - r, h - t - b) / h); this.cam.fov = free < 0.86 ? (2 * Math.atan((Math.tan((16 * Math.PI) / 180) * 0.86) / free) * 180) / Math.PI : 32;
+    const { l, r, t, b } = this.inset, free = Math.max(0.24, Math.min(w - l - r, h - t - b) / h); this.cam.fov = free < 0.86 ? (2 * Math.atan((Math.tan((16 * Math.PI) / 180) * 0.86) / free) * 180) / Math.PI : 32;
     this.cam.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h); this.dirty = true;
   }
   // --- data
@@ -111,16 +173,42 @@ export class Globe {
     this.ships.set(v, at);
     if (this.replayDay != null) this.ships.replay(this.replayDay);
   }
+  setCartography(mode: 'atlas' | 'satellite') {
+    this.cartography = mode;
+  }
+
+  // At harbour and deck scale both styles use the native, sunlit materials.
+  private updateCartography(alt: number, dt: number) {
+    const target = this.cartography === 'atlas' ? 1 : 0;
+    this.atlasMix += (target - this.atlasMix) * (this.ctl.calm ? 1 : Math.min(1, dt * 12));
+    if (Math.abs(target - this.atlasMix) < .002) this.atlasMix = target;
+    const k = Math.min(1, Math.max(0, (alt - .18) / .64));
+    const weight = this.atlasMix * k * k * (3 - 2 * k);
+    if (weight === this.planet.u.uAtlas.value) return;
+    this.planet.u.uAtlas.value = weight;
+    this.post.bloom = 1 - .6 * weight;
+    this.gl.setClearColor(this.backdrop.setRGB(.001, .003, .008).multiplyScalar(weight));
+  }
+
   setBase(b: Float32Array) { this.lanes.setBase(b); }
   setEdges(e: Float32Array, jump = false) { this.lanes.set(e, jump); }
   /** Colours countries on a scale that adapts to the size of the shock; returns the value at full colour. */
   paint(layer: Layer, s: Snapshot): number {
-    const val = (i: number) => (layer === 'output' ? s.gdp[i] - 1 : layer === 'prices' ? 1 - s.cpi[i] : Math.min(0, s.cover[i] - 1)); let top = 0;
+    const val = (i: number) => {
+      switch (layer) {
+        case 'output': return s.gdp[i] - 1;
+        case 'imports': return s.arrivals[i] - 1;
+        case 'prices': return 1 - s.cpi[i];
+        case 'stocks': return Math.min(0, s.cover[i] - 1);
+        case 'none': return 0;
+      }
+    };
+    let top = 0;
     for (let i = 0; i < this.w.R - 1; i++) if (this.w.areas[i].pop > 3e6) top = Math.max(top, Math.abs(val(i))); const span = layer === 'stocks' ? 1 : [0.005, 0.01, 0.02, 0.05, 0.1, 0.2].find((x) => x >= top * 0.8) ?? 0.4;
     const f = (i: number) => {
       if (layer === 'none' || i >= this.w.R) return NONE;
       const v = val(i) / span, m = Math.min(1, Math.abs(v)), k = Math.pow(m, 0.8); return { c: v < 0 ? LOSS : GAIN, a: m < 0.03 ? 0 : 0.12 + 0.8 * k, h: m < 0.06 ? 0 : k };
-    }; const rings = new Map(s.events.filter((e) => e.area != null && (e.kind === 'blockade' || e.kind === 'output')).map((e) => [e.area!, e.severity])); this.planet.setColors((i) => ({ ...f(i), ring: rings.has(i) ? 0.45 + 0.55 * rings.get(i)! : 0 })); this.marks.set(s.events);
+    }; const rings = new Map(s.events.filter((e) => e.area != null && (e.kind === 'blockade' || e.kind === 'output')).map((e) => [e.area!, e.severity])); this.planet.setColors((i) => ({ ...f(i), ring: rings.has(i) ? 0.45 + 0.55 * rings.get(i)! : 0 })); this.marks.set(s.events); this.ports.set(s.events);
     const at = (i: number): [number, number] => [this.w.areas[i].lon, this.w.areas[i].lat], pol = s.events.filter((e) => e.from && e.to).flatMap((e) => e.from!.flatMap((a) => e.to!.map((b) => ({ a: at(a), b: at(b), width: 3.2, kind: 0 as const, blocked: 1 })))); this.policy.set(pol, (lo, la) => toXYZ(lo, la, [0, 0, 0]) as number[]);
     for (const l of this.labels) if (l.kind === 'passage') {
       const hot = s.severity[+l.el.dataset.p!] > 0.02;
@@ -137,14 +225,25 @@ export class Globe {
     this.arcs.set(l.map((x) => ({ a: x.k ? at(area) : at(x.a), b: x.k ? at(x.a) : at(area), width: 0.9 + 3.4 * Math.sqrt(x.v / m), kind: x.k, blocked: x.b / x.v })), (lo, la) => toXYZ(lo, la, [0, 0, 0]) as number[]);
   }
   selectShip(id: number) { this.selShip = id; this.ships.sel = id; this.routeOf = null; if (id < 0) this.route.set([], () => []); this.ships.mat.uniforms.uSel.value = id; }
+  private comparison: Detour | null = null;
   showDetour(detour: Detour | null) {
-    this.courses.set(detour);
+    this.comparison = detour;
+    const gate = detour && this.marks.gates[detour.passage];
+    this.courses.set(detour, gate ? toXYZ(gate.lon, gate.lat, [0, 0, 0]) : null);
     this.dirty = true;
     this.ships.mat.uniforms.uFocus.value = detour ? 1 : 0;
     this.ships.mat.uniforms.uSel.value = detour?.track.v.id ?? this.selShip;
   }
   private marker = new Vector3();
-  private harbourLight: { up: Vector3; along: Vector3 } | null = null;
+  private harbourLight: { up: Vector3; along: Vector3; elevation?: number } | null = null;
+  passageLight(i: number) {
+    const { lon, lat, heading } = this.marks.closeup(i);
+    const up = new Vector3().fromArray(toXYZ(lon, lat, [0, 0, 0]));
+    const along = new Vector3().fromArray(toXYZ(lon, lat + 90, [0, 0, 0]))
+      .applyAxisAngle(up, -(heading - 7) * Math.PI / 180);
+    this.harbourLight = { up, along, elevation: 3 };
+    this.dirty = true;
+  }
   /** Frame the quay from offshore, with light behind the gantries. */
   destination(port: number | null) {
     this.dirty = true;
@@ -153,13 +252,13 @@ export class Globe {
     const view = this.ports.view(port);
     if (!view) return;
     const portrait = this.cam.aspect < .85;
-    const heading = (view.heading - (portrait ? 29 : 21) + 540) % 360 - 180;
+    const heading = (view.heading - (portrait ? 29 : 23) + 540) % 360 - 180;
     const offset = portrait ? 7 : Math.min(14, this.cam.aspect * 9.2);
     const up = new Vector3().fromArray(toXYZ(view.lon, view.lat, [0, 0, 0]));
     const along = new Vector3().fromArray(toXYZ(view.lon, view.lat + 90, [0, 0, 0]))
       .applyAxisAngle(up, -(heading - offset) * Math.PI / 180);
     this.harbourLight = { up, along };
-    return { ...view, heading, dist: portrait ? 1.0074 : 1.0066, tilt: 1.414 };
+    return { ...view, heading, dist: portrait ? 1.0074 : 1.0055, tilt: portrait ? 1.414 : 1.38 };
   }
   shipScreen(id: number) {
     const p = this.marker.fromArray(this.ships.pos, 3 * id);
@@ -184,7 +283,7 @@ export class Globe {
       h.fromArray(this.ships.dir, 3 * id);
       if (d.lengthSq() < 0.5) {
         d.copy(h);
-        const angle = -(this.ctl.ride?.yaw ?? 0) - Math.min(.25, this.cam.aspect * .16);
+        const angle = -(this.ctl.ride?.yaw ?? 0) - Math.min(.18, this.cam.aspect * .11);
         this.deckLight.crossVectors(d, p).normalize().multiplyScalar(Math.sin(angle)).addScaledVector(d, Math.cos(angle));
       } else {
         d.lerp(h, 0.06);
@@ -226,11 +325,24 @@ export class Globe {
   private hover(x: number, y: number) { if (this.armed) return; const p = this.pick(x, y); this.setHover(p?.kind === 'area' ? p.area : 255); this.canvas.style.cursor = p ? 'pointer' : 'grab'; this.onHover(p, x, y); }
   // --- labels
   private add(text: string, lon: number, lat: number, kind: Label['kind'], prio: number, min: number, el = document.createElement('span')) {
-    el.className = `lb ${kind}`; el.textContent = text; this.root.append(el); const p = toXYZ(lon, lat, [0, 0, 0]); this.labels.push({ el, p: new Vector3(p[0], p[1], p[2]).multiplyScalar(1.002), prio, kind, min, w: text.length * 6.2 + 16, hot: false }); return el;
+    el.className = `lb ${kind}`;
+    el.textContent = text;
+    if (kind === 'passage') el.append(document.createElement('i'));
+    this.root.append(el);
+    const p = toXYZ(lon, lat, [0, 0, 0]);
+    const w = text.length * 7 + (kind === 'passage' ? 28 : 18);
+    this.labels.push({ el, p: new Vector3(p[0], p[1], p[2]).multiplyScalar(1.002), prio, kind, min, w, hot: false });
+    return el;
   }
   private makeLabels() {
+    // A changed traffic selection can affect label priority on a static
+    // globe as well. Watch just the series assignment, never frame transforms.
+    const series = new MutationObserver(() => { this.dirty = true; });
+    series.observe(this.root, { subtree: true, attributes: true, attributeFilter: ['data-series'] });
     this.w.net.passages.forEach((p, i) => {
-      const b = document.createElement('button'), m = MAJOR.indexOf(p.id); this.add(p.name, this.marks.gates[i].lon, this.marks.gates[i].lat, 'passage', m >= 0 ? 100 - m : 40, m >= 0 ? 9 : 2.1, b); b.dataset.p = String(i); b.type = 'button'; b.addEventListener('click', () => this.onPick({ kind: 'passage', passage: i }));
+      const b = document.createElement('button'), m = MAJOR.indexOf(p.id); this.add(p.name, this.marks.gates[i].lon, this.marks.gates[i].lat, 'passage', m >= 0 ? 100 - m : 40, m >= 0 ? 9 : 2.1, b); b.dataset.p = String(i);
+      if (p.id === 'malacca') b.setAttribute('aria-label', p.name);
+      b.type = 'button'; b.addEventListener('click', () => this.onPick({ kind: 'passage', passage: i }));
       b.addEventListener('wheel', (e) => this.canvas.dispatchEvent(new WheelEvent('wheel', e)), { passive: true });
     });
     for (const g of [...this.w.gateways].sort((a, b) => b.calls - a.calls).slice(0, 110)) {
@@ -240,30 +352,60 @@ export class Globe {
   }
   private landLabels() { for (const [, n, lon, lat, rank] of this.countries) if (rank <= 5) this.add(n, lon, lat, 'land', 30 - rank * 2, rank <= 2 ? 3.6 : rank <= 3 ? 2.1 : 1.6); this.dirty = true; }
   private placeLabels() {
-    const { x: w, y: h } = this.res, v = new Vector3(), dist = this.ctl.cur.dist, used = this.dialBounds.slice(), { l, r, t, b } = this.inset;
-    if (this.dirty) this.labels.sort((a, c) => Number(c.hot) - Number(a.hot) || c.prio - a.prio);
+    const { x: w, y: h } = this.res, v = new Vector3(), dist = this.ctl.cur.dist, used = this.overlayBounds.slice(), { l, r, t, b } = this.inset;
+    if (this.dirty) {
+      // Active restrictions first, then the two chart locations. This also
+      // brings a selected minor strait into view at regional zoom.
+      const rank = (l: Label) => l.hot ? 3 : l.kind !== 'passage' ? 0
+        : l.el.dataset.series === 'primary' ? 2 : l.el.dataset.series === 'peer' ? 1 : 0;
+      this.labels.sort((a, c) => rank(c) - rank(a) || c.prio - a.prio);
+    }
     for (const L of this.labels) {
-      const focus = this.courses.mesh.visible;
-      const relevant = !this.harbourLight && (!focus || (L.kind === 'passage' && ['suez', 'good_hope'].includes(this.w.net.passages[+L.el.dataset.p!].id)));
-      let on = relevant && this.labelsOn && !this.ctl.ride && (dist < L.min || L.hot); if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
+      const focus = this.comparison, gate = L.kind === 'passage' ? Number(L.el.dataset.p) : -1;
+      const relevant = !this.harbourLight && !(L.hot && dist < 1.14)
+        && (!focus || gate === focus.passage || gate === focus.via);
+      if (gate >= 0) L.el.classList.toggle('via', focus?.via === gate);
+      const requested = gate >= 0 && (!!L.el.dataset.series || !!focus);
+      let on = relevant && this.labelsOn && !this.ctl.ride && (dist < L.min || L.hot || requested);
+      if (on) { v.copy(L.p); on = v.dot(this.camPos) > 1 + 0.12 * (dist - 1) * 0.6; }
       if (on) {
-        v.project(this.cam); const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, flip = L.kind !== 'land' && x + L.w > w - r, off = L.kind === 'land' ? -L.w / 2 : flip ? -L.w : 0, box: [number, number, number, number] = [x + off, y - 10, x + off + L.w, y + 10];
-        L.el.classList.toggle('flip', flip); on = x + Math.min(off, 0) > l + 4 && x < w - r - 8 && box[2] < w - r && y > Math.max(t, 64) + 8 && y < h - b - 20 && !used.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]); if (on) { used.push(box); L.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; }
-      } L.el.classList.toggle('on', on); if (L.el instanceof HTMLButtonElement && L.el.tabIndex !== (on ? 0 : -1)) L.el.tabIndex = on ? 0 : -1;
+        v.project(this.cam);
+        const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h;
+        on = false;
+        if (x > l + 4 && x < w - r - 8 && y > Math.max(t, 64) + 8 && y < h - b - 20) {
+          // A port or canal label can sit on either side of its anchor.
+          for (let side = 0; side < (L.kind === 'land' ? 1 : 2); side++) {
+            // The westbound trunk runs directly behind Malacca's left label.
+            // Try its short name to the east before covering that traffic.
+            const malacca = L.kind === 'passage' && this.w.net.passages[+L.el.dataset.p!].id === 'malacca';
+            const compact = malacca && side === 0 && x + L.w >= w - r;
+            const start = x - (L.kind === 'land' ? L.w / 2 : side * L.w);
+            const end = start + (compact ? 78 : L.w);
+            if (start <= l + 4 || end >= w - r || !reserveArea(used, start - 5, y - 13, end + 5, y + 13)) continue;
+            on = true;
+            if (malacca) {
+              const name = compact ? 'Malacca' : L.el.getAttribute('aria-label')!;
+              if (L.el.firstChild!.nodeValue !== name) L.el.firstChild!.nodeValue = name;
+            }
+            L.el.classList.toggle('flip', side === 1);
+            L.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+            break;
+          }
+        }
+      }
+      L.el.classList.toggle('on', on); if (L.el instanceof HTMLButtonElement && L.el.tabIndex !== (on ? 0 : -1)) L.el.tabIndex = on ? 0 : -1;
     }
   }
   // --- loop
-  private frame() {
+  private frame(frameMs: number) {
     const now = performance.now(), raw = (now - this.last) / 1000, dt = Math.min(0.1, raw); this.last = now; this.mean += (Math.min(raw, 2) - this.mean) * 0.08; this.fps = 1 / this.mean;
     // drop resolution when frames run long, restore it when there is headroom
     this.fitFrame(dt);
     const ceiling = Math.min(devicePixelRatio, this.hi ? 2 : 1.5);
-    if (raw > 0.024 && raw < 1.5) {
-      this.fast = 0;
-      if (++this.slow > 45 && this.dpr > 0.6) { this.dpr = Math.max(0.6, this.dpr * 0.85); this.slow = 0; this.resize(); }
-    } else {
-      this.slow = Math.max(0, this.slow - 2);
-      if (raw < 0.0175 && ++this.fast > 600 && this.dpr < ceiling) { this.dpr = Math.min(ceiling, this.dpr * 1.12); this.fast = 0; this.resize(); }
+    const scale = this.budget.next(frameMs, this.dpr, ceiling);
+    if (scale !== this.dpr) {
+      this.dpr = scale;
+      this.resize();
     }
     if (this.rate > 0) { this.day += this.rate * dt; this.target += this.rate * dt; const e = this.target - this.day; this.day += e * Math.min(1, dt * 3); }
     const S = this.ships, ride = !!this.ctl.ride || this.ctl.pullingAway;
@@ -274,6 +416,7 @@ export class Globe {
     this.camPos.copy(this.cam.position);
     this.cam.updateMatrixWorld();
     const alt = this.cam.position.length() - 1, u = this.planet.u;
+    this.updateCartography(alt, dt);
     // the sun hangs off to one side, so relief always throws shade and the night side stays in view
     const light = (this.sun - 0.5) * 240, deck: Vector3 = u.uDeck.value;
     if (this.ctl.ride || this.ctl.pullingAway) {
@@ -281,7 +424,7 @@ export class Globe {
       this.sunTo.copy(this.deckLight).addScaledVector(deck, -this.deckLight.dot(deck))
         .normalize().multiplyScalar(Math.cos(angle)).addScaledVector(deck, Math.sin(angle));
     } else if (this.harbourLight && alt < .17) {
-      const { up, along } = this.harbourLight, angle = (1 + light) * Math.PI / 180;
+      const { up, along, elevation = 1 } = this.harbourLight, angle = (elevation + light) * Math.PI / 180;
       deck.set(0, 0, 0);
       this.sunTo.copy(along).multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle));
     } else {
@@ -293,12 +436,16 @@ export class Globe {
     this.leaning += ((ride ? 1 : Math.max(0, Math.min(1, (0.62 - alt) / 0.22))) - this.leaning) * Math.min(1, dt * 5); S.model = this.leaning; const px = (2 * Math.tan((this.cam.fov * Math.PI) / 360)) / this.canvas.clientHeight; S.len = Math.max(0.0011, alt * px * (alt > 0.12 ? 24 : 24 + (0.12 - alt) * 160)); if (ride) S.len = Math.min(S.len, 0.0024);
     this.planet.update(dt, this.cam, this.ctl.cur.lon, this.ctl.cur.lat, alt); this.heavens.update(alt); S.mat.uniforms.uT.value = (now / 1000) % 2000; this.ports.update(dt, this.camPos, alt, S.len, this.ctl.cur); this.marks.update(dt); this.lanes.update(dt, alt); this.arcs.update(dt, now / 1000); this.policy.update(dt, now / 1000); this.drawRoute(); this.route.update(dt, now / 1000); this.route.mesh.visible = !ride; this.lanes.mesh.visible = !ride && !this.harbourLight;
     if (this.courses.mesh.visible) this.courses.update(dt, this.ctl.calm);
+    this.links.update(this.ctl.calm ? 1 : dt, this.ctl.calm ? 0 : now / 1000);
+    if (alt < 1.1 || ride) this.links.mesh.visible = false;
     const m = S.mat.uniforms; m.uAlt.value = alt; m.uPx.value = px; m.uModel.value = S.model; m.uLen.value = S.len; this.lanes.mat.uniforms.uDim.value += ((ride ? 0.25 : this.courses.mesh.visible ? 0.13 : this.selArcs() ? 0.45 : 1) - this.lanes.mat.uniforms.uDim.value) * Math.min(1, dt * 4);
     this.info = this.post.render(this.scene, this.cam, now / 1000); this.labelClock += dt;
-    const previousDials = this.dialBounds.length;
-    this.dialBounds.length = 0;
+    const previousCount = this.overlayBounds.length;
+    this.overlayBounds.length = 0;
+    for (const rect of this.mapBounds) this.overlayBounds.push(rect);
+    if (this.marketBounds) this.overlayBounds.push(this.marketBounds);
     for (const draw of this.overlays) draw();
-    if (previousDials !== this.dialBounds.length) this.dirty = true;
+    if (previousCount !== this.overlayBounds.length) this.dirty = true;
     if (this.dirty || (this.lastCam.distanceToSquared(this.camPos) > 1e-9 && this.labelClock > 0)) { this.placeLabels(); this.lastCam.copy(this.camPos); this.dirty = false; this.labelClock = 0; }
   }
   sun = 0.5; private sunTo = new Vector3(); private info = { calls: 0, tris: 0 };

@@ -1,13 +1,17 @@
 import type { World } from './data';
 import type { NewEvent, SimEvent } from './events';
-import { Economy } from './economy';
+import { Economy, producerIndex } from './economy';
+import { marketReader, type MarketValues } from './markets';
 import { Fleet, type Voyage } from './ships';
 import { Freight } from './freight';
 import { P } from './params';
 
-export interface NewsItem { day: number; tone: 'event' | 'bad' | 'good' | 'info'; text: string; area?: number; passage?: number }
+export interface NewsItem { day: number; tone: 'event' | 'bad' | 'good' | 'info'; text: string; area?: number; passage?: number; gateway?: number;
+  metric?: 'box' | 'energy';
+}
 export interface Snapshot {
-  day: number; gdp: Float32Array; cpi: Float32Array; world: { gdp: number; cpi: number; trade: number; arrivals: number; queue: number };
+  markets: MarketValues;
+  day: number; gdp: Float32Array; cpi: Float32Array; world: { equity: number; gdp: number; cpi: number; trade: number; arrivals: number; queue: number };
   rate: number[]; price: number[]; passMt: Float32Array; passLoad: Float32Array; severity: Float32Array; waiting: number; rerouted: number; events: SimEvent[];
   /** Cleared goods imports by area, relative to a normal day. */
   arrivals: Float32Array;
@@ -34,16 +38,22 @@ export class Engine {
   /** A passage can reopen between two ticks with the same aggregate flow. */
   networkVersion = 0;
   time = 0; events: SimEvent[] = []; news: NewsItem[] = []; private nextId = 1; private lastNet = -99; private told = new Map<string, number>();
-  constructor(readonly w: World, ships = 4200) { this.freight = new Freight(w); this.eco = new Economy(w, this.freight); this.fleet = new Fleet(w, this.freight, ships); }
+  private readonly readMarkets: () => MarketValues;
+  constructor(readonly w: World, ships = 4200) {
+    this.freight = new Freight(w);
+    this.eco = new Economy(w, this.freight);
+    this.fleet = new Fleet(w, this.freight, ships);
+    this.readMarkets = marketReader(w, this.eco);
+  }
 
   add(e: NewEvent): SimEvent {
     const ev = { start: this.time, ...e, id: this.nextId++ } as SimEvent; this.events.push(ev);
-    this.news.push({ day: this.time, tone: 'event', text: ev.label, passage: ev.passage, area: ev.area }); this.apply(); return ev;
+    this.news.push({ day: this.time, tone: 'event', text: ev.label, passage: ev.passage, area: ev.area ?? ev.to?.[0], gateway: ev.gateway }); this.apply(); return ev;
   }
   edit(id: number, patch: Partial<Pick<SimEvent, 'severity' | 'duration'>>) { const e = this.events.find((x) => x.id === id); if (e) { Object.assign(e, patch); this.apply(); } }
   remove(id: number) {
     const e = this.events.find((x) => x.id === id); if (!e) return;
-    this.events = this.events.filter((x) => x.id !== id); this.news.push({ day: this.time, tone: 'good', text: `Ended: ${e.label}`, passage: e.passage, area: e.area }); this.apply();
+    this.events = this.events.filter((x) => x.id !== id); this.news.push({ day: this.time, tone: 'good', text: `Ended: ${e.label}`, passage: e.passage, area: e.area ?? e.to?.[0], gateway: e.gateway }); this.apply();
   }
   private apply() {
     const caught = this.freight.update(this.events, this.time); this.eco.onNetwork(caught); this.eco.onPolicy(this.events); this.fleet.reroute(this.time); this.lastNet = this.time; this.networkVersion++;
@@ -68,13 +78,13 @@ export class Engine {
   private report() {
     const { w, eco, freight: f } = this, pc = (v: number, k = 0) => (Math.abs(v - 1) * 100).toFixed(k);
     if (!this.events.length && !this.told.size) return;
-    for (let c = 0; c < 5; c++) this.say('rate' + c, eco.rate[c], [1.25, 1.6, 2.2, 3.5], 'bad', `${w.classes[c]} freight rates ${pc(eco.rate[c])}% above normal`);
-    for (const s of [0, 1, 4, 8]) this.say('price' + s, eco.worldPrice[s], [1.08, 1.2, 1.4, 2], 'bad', `World price of ${w.sectors[s].toLowerCase()} up ${pc(eco.worldPrice[s])}%`);
+    for (let c = 0; c < 5; c++) this.say('rate' + c, eco.rate[c], [1.25, 1.6, 2.2, 3.5], 'bad', `${w.classes[c]} freight rates ${pc(eco.rate[c])}% above normal`, { metric: c === 0 ? 'box' : undefined });
+    for (const s of [0, 1, 4, 8]) this.say('price' + s, eco.worldPrice[s], [1.08, 1.2, 1.4, 2], 'bad', `World price of ${w.sectors[s].toLowerCase()} up ${pc(eco.worldPrice[s])}%`, { metric: s === 1 ? 'energy' : undefined });
     f.passMt.forEach((v, p) => { if (f.passMt0[p] > 0.25) { const r = v / f.passMt0[p]; this.say('pass' + p, r, [1.3, 1.8], 'info', `Cargo past ${w.net.passages[p].name} up ${pc(r)}%`, { passage: p }); } });
     for (let d = 0; d < w.R - 1; d++) {
       if (eco.gdp0[d] * 365 < 6e4) continue; const n = w.areas[d].name;
       this.say('gdp' + d, 1 - eco.gdp[d], [0.01, 0.03, 0.08, 0.2], 'bad', `${n}: output ${pc(eco.gdp[d], 1)}% below normal`, { area: d });
-      for (let s = 1; s < w.G; s++) { const k = d * w.S + s; if (eco.q0[k] * 365 < 4000) continue; const r = eco.cover(d, s); this.say(`st${k}`, 1 - r, [0.4, 0.7], 'bad', `${n}: ${w.sectors[s].toLowerCase()} stocks at ${Math.round(r * 100)}% of normal`, { area: d }); }
+      for (let s = 1; s < w.G; s++) { const k = d * w.S + s; if (eco.q0[k] * 365 < 4000) continue; const r = eco.cover(d, s); this.say(`st${k}`, 1 - r, [0.4, 0.7], 'bad', `${n}: ${w.sectors[s].toLowerCase()} inventories at ${Math.round(r * 100)}% of normal`, { area: d }); }
       this.say('cpi' + d, eco.cpi[d], [1.03, 1.06, 1.12], 'bad', `${n}: consumer prices ${pc(eco.cpi[d], 1)}% above normal`, { area: d });
     }
   }
@@ -90,7 +100,7 @@ export class Engine {
       }
       cover[d] = minimum;
     }
-    return { day: this.time, gdp: Float32Array.from(eco.gdp), cpi: Float32Array.from(eco.cpi), world: { gdp: eco.worldGDP(), cpi: eco.worldCPI(), trade: eco.tradeIndex, arrivals: eco.arrivalsIndex, queue: eco.queueIndex }, rate: [...eco.rate], price: [...eco.worldPrice],
+    return { day: this.time, markets: this.readMarkets(), gdp: Float32Array.from(eco.gdp), cpi: Float32Array.from(eco.cpi), world: { equity: producerIndex(eco.x0, eco.x, eco.cost), gdp: eco.worldGDP(), cpi: eco.worldCPI(), trade: eco.tradeIndex, arrivals: eco.arrivalsIndex, queue: eco.queueIndex }, rate: [...eco.rate], price: [...eco.worldPrice],
       arrivals: Float32Array.from(eco.arrivalsByArea), cover, coverSector,
       passMt: Float32Array.from(f.passMt), passLoad: Float32Array.from(f.passLoad), severity: Float32Array.from(f.severity), ...this.fleet.atSea(this.time), events: this.events.map((e) => ({ ...e })) };
   }

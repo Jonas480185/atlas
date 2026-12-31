@@ -1,0 +1,189 @@
+/* Intervention controls support click, keyboard and drag placement. */
+.tools,.targeting {
+  position: absolute; z-index: 4; left: var(--edge);
+  top: calc((100% + var(--head) - var(--dock)) / 2 - 20px);
+  translate: 0 -50%; width: var(--actions);
+}
+.tools button {
+  position: relative; display: flex; align-items: center; gap: clamp(8px, .75vw, 14px); width: 100%;
+  height: clamp(56px, 8.3vh, 85px); padding: 3px 9px 3px 6px; isolation: isolate;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: color .16s, transform .2s var(--ease);
+}
+.tools button:not(.more) { cursor: grab; }
+.tools button[aria-pressed=true] { cursor: grabbing; }
+.tools button span { display: grid; gap: 2px; min-width: 0; }
+.tools b,.tools strong,.tools .more span {
+  font-size: clamp(15px, 1.09vw, 18px); line-height: 1.2; font-weight: 610; text-shadow: 0 1px 3px #011321;
+}
+.tools strong { display: none; }
+.tools em { font-size: 13px; line-height: 1.28; color: #b1c6d3; font-weight: 430; }
+.tools kbd {
+  margin-left: auto; font: 520 12px/17px 'Archivo Variable', sans-serif; color: #c1d0d5;
+  min-width: 17px; text-align: center; background: #05111c9c;
+  box-shadow: inset 0 1px 2px #01070abf, 0 1px #819aaf4a; border-radius: 3px;
+}
+.tools .more {
+  height: clamp(54px, 6.85vh, 72px); margin-top: clamp(7px, 1.4vh, 18px); color: var(--gold);
+}
+.tools .more .symbol { width: 16px; margin-left: auto; transition: transform .24s var(--ease); }
+.tools .more kbd { display: none; }
+@media (min-width: 1330px) and (min-height: 641px) {
+  .tools .more:not(:hover,:focus-visible,[aria-expanded=true]) kbd { display: block; color: var(--gold); background: #1c170e; }
+  .tools .more:not(:hover,:focus-visible,[aria-expanded=true]) .symbol { display: none; }
+}
+.tools .more[aria-expanded=true] .symbol { transform: rotate(180deg); }
+.tools button:is(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true]) {
+  color: var(--bright);
+}
+.tools button:is(:hover,:focus-visible,[aria-pressed=true]) :is(em,kbd) { color: #ffda92; }
+.tools button:active { transform: translateY(1px); }
+.tools button:active::after { box-shadow: inset 0 3px 9px #0e0b07b0; }
+.tool-piece {
+  position: relative; flex: none; display: grid; place-items: center; aspect-ratio: 1;
+  width: min(clamp(40px, 3.8vw, 56px), clamp(46px, 6.4vh, 58px)); background: radial-gradient(ellipse at 42% 72%,#274357,#0a1925 72%);
+  border-radius: 50%; box-shadow: inset 0 2px 6px #01050cd9, 0 -1px #01040b, 0 1px #a0bbcf5c;
+}
+.tools .more .tool-piece { width: min(clamp(40px,3.8vw,56px),clamp(38px,5.45vh,56px)); }
+.tools .tool-piece .action-art { width: 84%; }
+.tool-piece sup {
+  position: absolute; top: -1px; right: -3px; min-width: 16px; padding: 0 3px;
+  font: normal 680 11px/16px 'Archivo Variable', sans-serif;
+  color: #30120a; background: #ff907a; text-align: center;
+  border-radius: 8px; box-shadow: 0 0 0 2px #0e1b25; animation: engage .24s var(--ease);
+}
+@keyframes engage { from { opacity: 0; transform: scale(.5); } }
+.tools .more .tool-piece,.tools button:is(:hover,:focus-visible,[aria-pressed=true]) .tool-piece {
+  background: radial-gradient(ellipse at 42% 72%,#5e452c,#231c13 72%); box-shadow: inset 0 2px 6px #100a04d9, 0 -1px #150f08, 0 1px #ffd38575;
+}
+.tool-hint {
+  position: absolute; width: 184px; left: calc(100% + 15px); padding: 10px 13px;
+  color: #ecf0ee; font-size: 14px; line-height: 1.35; background: #071622f7; border-radius: 4px;
+  box-shadow: 0 4px 17px #0007, inset 0 0 0 1px #889fb446;
+  display: none; pointer-events: none;
+}
+@media (min-width: 860px) and (min-height: 641px) and (hover: hover) {
+  @keyframes tool-tip { from { opacity: 0; transform: translateX(-6px); } }
+  main:not(.choosing,.placing) .tools button:not(:active):is(:hover,:focus-visible) .tool-hint {
+    display: block; animation: tool-tip .25s var(--ease) .5s backwards;
+  }
+}
+.action-art {
+  width: clamp(35px, 3.15vw, 47px); flex-shrink: 0; display: block;
+  filter: drop-shadow(0 2px 2px #010407ae); transition: transform .24s var(--ease);
+}
+button:is(:hover,:focus-visible) .action-art { transform: scale(1.09); }
+.tools button[aria-pressed=true] .action-art { opacity: .46; transform: scale(.86); }
+
+.targeting,.tray {
+  width: 245px; background: linear-gradient(122deg,#182f3dfc,#0d1d2afc 42%,#08131dfc);
+  padding: 16px; border-radius: 6px; box-shadow: 0 16px 40px #0008, inset 0 0 0 1px #8199ae54, inset 0 2px #8096a629;
+  max-height: calc(100dvh - var(--head) - var(--dock) - 30px); overflow: auto;
+  animation: instrument .32s var(--ease);
+}
+@keyframes instrument { from { opacity: .4; transform: translateY(10px); } }
+.tool-title,.tray-heading,.targeting label,.choose-target { display: flex; align-items: center; gap: 10px; }
+.tool-title .tool-piece { width: 44px; }
+.tool-title .action-art { width: 37px; }
+.tool-title .dismiss,.tray-heading .dismiss { margin: 0 -8px 0 auto; }
+.targeting p { color: var(--ink2); margin: 13px 0 16px; text-wrap: pretty; }
+.targeting .change-importer { margin-left: 6px; color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
+.targeting label { font-size: 14px; justify-content: space-between; }
+.targeting .strength { flex-wrap: wrap; gap: 2px; margin-bottom: 12px; }
+.targeting b { color: var(--gold); }
+.strength input[type=range] { --fill: linear-gradient(90deg, var(--gold) var(--strength), #40596c var(--strength)); }
+.strength input[type=range]::-webkit-slider-runnable-track { height: 4px; background: var(--fill); }
+.strength input[type=range]::-moz-range-track { height: 4px; background: var(--fill); }
+.strength input[type=range]::-webkit-slider-thumb {
+  margin-top: -6px; width: 16px; height: 16px; border: 2px solid #fff4d0; background: #ebac4a;
+  box-shadow: 0 0 0 2px #0d1c26, 0 2px 5px #0008;
+}
+.strength input[type=range]::-moz-range-thumb { border: 2px solid #fff4d0; background: #ebac4a; }
+.targeting select {
+  font: inherit; color: var(--ink); background: #0a1620; border: 1px solid #354d5e;
+  border-radius: 4px; min-width: 0; height: 38px; padding: 0 6px; cursor: pointer;
+}
+.targeting select:hover { border-color: #9fb6bf; }
+.targeting .duration select { width: 112px; }
+.choose-target { padding-top: 16px; margin-top: 17px; border-top: 1px solid var(--line); }
+.choose-target select { flex: 1; }
+.choose-target .solid { color: #211b13; background: linear-gradient(#ffe49e,#edb45e); height: 38px; text-align: center; font-size: 14px; }
+.choose-target .solid span:first-child { display: none; }
+.choose-target .solid:hover:not(:disabled) { background: var(--bright); }
+.choose-target .solid:disabled { background: #243846; color: var(--ink3); }
+@media (min-width: 860px) and (min-height: 641px) {
+  .choose-target { display: grid; grid-template-columns: minmax(0,1fr); }
+  .choose-target .solid span:first-child { display: inline; }
+  .choose-target .solid span:last-child { display: none; }
+  .tool-title h2 { font-size: 17px; }
+}
+.ghost {
+  position: fixed; z-index: 10; top: -76px; left: -28px; display: none;
+  padding: 7px; background: #0a1926f5; border-radius: 4px; pointer-events: none;
+  box-shadow: 0 7px 16px #020508a1, inset 0 0 0 1px #ffdb96ba;
+}
+.ghost.on { display: block; }
+.ghost .action-art { width: 42px; }
+.snap { position: fixed; z-index: 8; left: 0; top: 0; pointer-events: none; }
+.snap > i {
+  position: absolute; left: -14px; top: -14px; width: 28px; height: 28px;
+  border-radius: 50%; border: 2px solid #fff4bc; outline: 1px dashed #7b471e; outline-offset: -5px; animation: lock .23s var(--ease);
+  box-shadow: 0 0 5px #3f2816, inset 0 0 6px #381b0e;
+}
+@keyframes lock { from { scale: 1.65; opacity: .2; } }
+.snap .placement {
+  position: absolute; left: -14px; top: 21px; width: max-content; max-width: min(260px, 50vw);
+  display: flex; align-items: center; gap: 9px;
+  background: #161812f2; color: var(--bright); padding: 7px 11px; border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #f4c9858f, 0 5px 12px #0006; overflow-wrap: anywhere;
+}
+.snap.flip .placement { left: auto; right: -14px; }
+.snap.above .placement { top: auto; bottom: 21px; }
+.placement .action-art { width: 36px; }
+.placement small { display: block; color: var(--ink); font-size: 13px; }
+
+/* A guided run and the nine scenarios from the globe. */
+.tray {
+  position: absolute; left: calc(var(--edge) + var(--actions) + 10px); top: 50%; translate: 0 -50%;
+  z-index: 6; width: min(940px, calc(100% - var(--edge) * 2 - var(--actions) - 20px)); padding: 16px 20px 20px;
+}
+.choosing .markets { visibility: hidden; }
+@media (max-width: 1329px) {
+  .tools kbd { display: none; }
+}
+@media (min-width: 860px) and (max-width: 979px) and (min-height: 641px) {
+  .tools .more .tool-piece { width: 33px; }
+}
+@media (min-width: 860px) and (max-width: 1080px) and (min-height: 641px) {
+  .tools .tool-piece { margin-left: 6px; }
+  .tools .more .symbol { width: 14px; }
+}
+@media (max-width: 859px), (max-height: 640px) {
+  .tools { background: linear-gradient(#0e202dee,#07131df2); box-shadow: inset 0 1px #92afc040; }
+  .tools .tool-piece,.tools .more .tool-piece { width: 34px; box-shadow: none; background: transparent; }
+  .tools .tool-piece .action-art { width: 100%; }
+  .placement .action-art { width: 24px; }
+  .placement small { font-size: 12px; }
+  .tool-title .tool-piece { width: 28px; box-shadow: none; background: transparent; }
+  .tools .tool-piece sup { right: -4px; top: -1px; min-width: 14px; font-size: 10px; line-height: 14px; }
+  .tools button::before,.tools button::after { display: none; }
+  .tools button:not(:last-child) { box-shadow: inset -1px 0 #91c2dc2b; }
+  .tools .more { background: linear-gradient(150deg,#493520b3,#251a10b3); }
+  .tools button:focus-visible { outline-offset: -2px; }
+  .targeting p { line-height: 1.28; }
+  .tools .more .tool-piece,.tools button:is(:hover,:focus-visible,[aria-pressed=true]) .tool-piece { box-shadow: none; background: transparent; }
+
+  .tools .tool-hint { display: none; }
+}
+@media (min-width: 540px) and (max-height: 640px) {
+  .tools .tool-piece,.tools .more .tool-piece { width: 32px; }
+  .tools button:nth-child(even):not(:last-child) { box-shadow: none; }
+  .targeting .tool-title .tool-piece { width: 26px; }
+  .targeting .choose-target { gap: 5px; }
+}
+@media (min-width: 540px) and (max-height: 356px) {
+  .targeting .tool-title .dismiss { height: 29px; }
+  .targeting .tool-title + p { font-size: 12px; line-height: 1.2; margin-block: 3px; }
+  .targeting label.strength { margin-bottom: 4px; }
+  .targeting .choose-target { padding: 2px 0 0; border-top: 0; margin-top: 4px; }
+}

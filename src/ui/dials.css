@@ -1,0 +1,42 @@
+/* Each restriction stays anchored to its geographic location. */
+.dials { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.dial {
+  position: absolute; left: 0; top: -32px; height: 64px; display: grid; grid-template-rows: 1fr 1fr;
+  background: #101820f7; border: 1px solid #536274; border-radius: 2px;
+  visibility: hidden; opacity: 0; transition: opacity .16s;
+}
+.dial.on { visibility: visible; opacity: 1; }
+.dial::before {
+  content: ''; position: absolute; left: calc(var(--pin) - 1px); top: 100%; width: 1px;
+  height: var(--stem); background: var(--alarm);
+}
+.dial.below::before { top: auto; bottom: 100%; }
+.dial.side::before { left: 100%; width: 32px; height: 1px; top: 50%; }
+.dial .cap {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch;
+  border-bottom: 1px solid var(--line); font-size: 13px;
+}
+.dial .cap button,.dial .cap span {
+  display: block; color: var(--ink); padding: 0 9px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; font-weight: 560; text-align: left; pointer-events: auto;
+}
+.dial .cap button:hover { color: white; background: var(--raise); }
+.dial .cap .end { color: var(--chart); border-left: 1px solid var(--line); }
+.dial .cap span { color: var(--ink3); font-size: 12px; align-self: center; }
+.dial .ring {
+  display: grid; grid-template-columns: minmax(0, 1fr) 4ch; align-items: center; gap: 11px;
+  font: 13px/1 var(--mono, monospace); color: var(--ink); padding: 0 10px;
+  pointer-events: auto; cursor: ew-resize; touch-action: none; user-select: none;
+}
+.dial .ring svg { width: 100%; height: 18px; overflow: visible; }
+.dial .ring b { font-weight: 550; text-align: right; cursor: default; }
+.dial .rail,.dial .val { stroke-width: 3px; }
+.dial .rail { stroke: #536274; }
+.dial .val { stroke: var(--alarm); }
+.dial .calibration { stroke: #98afc4; stroke-width: 3px; }
+.dial .knob { stroke: var(--ink); stroke-width: 4px; }
+.dial .ring:is(:hover, :focus-visible) { background: var(--raise); }
+.dial .ring:is(:hover, :focus-visible) .knob { stroke: var(--chart); }
+.dial.locked .ring { pointer-events: none; }
+.dial.locked .knob { display: none; }
+.dial.locked .val { stroke: var(--ink3); }

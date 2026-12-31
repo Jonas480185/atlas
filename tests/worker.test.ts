@@ -38,3 +38,35 @@ it('restores journey times when a closure ends before the first fast clock tick'
   expect(route().days).toBe(route().days0);
   expect(messages.filter(m => m.type === 'network').map(m => m.day)).toEqual([0, 1]);
 });
+
+it('records the quarter-day a passage reopens in a skip and in a replay', async () => {
+  vi.resetModules();
+  const reloaded = await import('../src/sim/data');
+  const world = loadWorld(), messages: FromWorker[] = [];
+  const worker = {
+    postMessage: (message: FromWorker) => messages.push(message),
+    onmessage: async (_: { data: ToWorker }) => {},
+  };
+  vi.stubGlobal('self', worker);
+  vi.spyOn(reloaded, 'fetchWorld').mockResolvedValueOnce(world);
+  await import('../src/sim/worker');
+  const send = (data: ToWorker) => worker.onmessage({ data });
+  await send({ type: 'init', base: './', ships: 200 });
+  expect(messages.at(-1)?.type).toBe('ready');
+  await send({ type: 'skip', days: 2.1 });
+  await send({ type: 'add', events: [closePassage(world, 'suez', 1, 7)] });
+  const check = () => {
+    const ticks = messages.filter(m => m.type === 'tick');
+    const end = ticks.find(m => m.news.some(n => n.tone === 'good'))!;
+    expect(end.news.find(n => n.tone === 'good')!.day).toBe(9.25);
+    expect(end.snapshot.day).toBe(9.25);
+    expect(end.snapshot.events).toHaveLength(0);
+    expect(ticks.find(m => m.snapshot.day === 9)!.snapshot.events).toHaveLength(1);
+    expect(messages.some(m => m.type === 'network' && m.day === 9.25)).toBe(true);
+  };
+  await send({ type: 'skip', days: 9 });
+  check();
+  messages.length = 0;
+  await send({ type: 'branch', day: 9.5 });
+  check();
+});

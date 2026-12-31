@@ -1,0 +1,3 @@
+.area-readings { gap: 10px 12px; }
+.area-readings .below { color: var(--alarm); }
+.area-readings .above { color: var(--gain); }

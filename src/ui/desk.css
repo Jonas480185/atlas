@@ -1,0 +1,301 @@
+/* A single workspace. Docked panels share the map edges and time axis. */
+:root {
+  --deep: #080d13;
+  --panel: #111820;
+  --raise: #1d2935;
+  --line: #2b3642;
+  --ink: #eef3f8;
+  --ink2: #c3ceda;
+  --ink3: #99aabd;
+  --chart: #79bdff;
+  --gold: #efbb73;
+  --alarm: #ff897e;
+  --gain: #65c7a2;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --surface: var(--panel);
+  --lift: 0 4px 14px #0003;
+  --rim: 1px solid var(--line);
+  --glass: #101822f5;
+  --picked: #1b3045;
+  --blue-line: #385571;
+  font-weight: 450;
+}
+:focus-visible { outline-color: var(--chart); }
+.chrome :is(.links,.links button,.cmd input,.cmd kbd,.solid,select,.menu,.view-menu,.tray,.targeting,aside,.operation,.station,.vantage,.return-globe,.banner,.launch,.market-move),
+.model[open] { border-radius: 3px; }
+.chrome :is(.solid,.board,.story-play) { box-shadow: none; }
+.chrome button.solid:not(:disabled), .chrome .voyage-actions .board {
+  background: #254867; border: 1px solid #477199; color: #eff8ff; box-shadow: none;
+}
+.chrome button.solid:hover:not(:disabled), .chrome .voyage-actions .board:hover { background: #315d85; }
+.chrome .topline .links :is(.view,.key) > button,.chrome .topline .links > button { border-radius: 2px; color: var(--ink2); }
+.chrome .topline h1 { font-size: 17px; letter-spacing: .14em; font-weight: 635; }
+.chrome .topline .compass { color: #acd3ff; width: 26px; height: 26px; }
+.chrome .topline .cmd input { background: #0c1219; border-radius: 3px; border-color: #344250; }
+.chrome .topline .cmd input:focus { border-color: var(--chart); }
+.chrome .operation { background: #2c2124; border: 1px solid #563539; }
+.chrome .operation b { color: var(--ink); }
+.chrome .operation i { height: 2px; }
+.chrome .cmd .menu,.chrome .menu,.chrome .targeting,.chrome aside,.model { background: var(--panel); }
+.chrome .targeting .strength input[type=range] { --fill: linear-gradient(90deg, var(--chart) var(--strength), #40546b var(--strength)); }
+.chrome .targeting b,.chrome .targeting .tool-piece { color: var(--chart); }
+.chrome .targeting :is(.duration select,.choose-target select) { background: #101821; border: var(--rim); }
+.chrome :is(.targeting,aside,.model) input { accent-color: var(--chart); }
+.chrome .launch { background: #17314b; border-color: #3d6589; border-radius: 3px; }
+.chrome .launch .symbol { width: 16px; height: 16px; flex-shrink: 0; color: var(--chart); }
+.port-shortcut { display: none; }
+@media (max-width: 859px) and (min-height: 641px) {
+  .chrome .suez.invite .launch { max-width: calc(100vw - 3 * var(--edge) - 74px); }
+  .chrome .suez .port-shortcut {
+    position: absolute; top: calc(var(--head) + 56px); right: var(--edge); display: flex;
+    align-items: center; justify-content: center; gap: 5px;
+    height: 39px; width: 74px; background: var(--panel); color: var(--ink2); font-size: 13px;
+    border: var(--rim); border-radius: 3px;
+  }
+  .port-shortcut .symbol { width: 15px; color: var(--chart); }
+}
+@media (max-width: 345px) {
+  .chrome .suez .launch-action .symbol { display: none; }
+  .chrome .suez.invite .launch { padding-inline: 8px; gap: 6px; }
+}
+.chrome .launch-action > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chrome .launch-action { min-width: 0; color: var(--ink2); }
+.chrome .launch-place { color: #e2effd; font-weight: 600; }
+.chrome .launch-action em { color: var(--ink3); }
+.chrome .launch:hover { filter: none; background: #20415f; border-color: var(--chart); }
+.chrome .launch:hover .symbol { transform: none; }
+.chrome .banner,.chrome .station,.chrome .vantage,.chrome .return-globe,.chrome .suez .course::before {
+  background: #101821f7; border: 1px solid #384756; border-radius: 3px; box-shadow: var(--lift);
+}
+.chrome .station .perspectives .return { background: var(--raise); }
+.chrome .perspectives button[aria-pressed=true], .chrome .vantage button[aria-pressed=true] {
+  background: var(--picked); color: var(--chart);
+}
+.chrome .vantage b { font: 520 18px var(--mono); letter-spacing: -.04em; }
+.chrome .course .voyage-actions button,.chrome .banner button { border-radius: 3px; }
+.chrome .suez .course .voyage-actions .board { color: #e6f4ff; background: #244968; border-radius: 3px; box-shadow: none; }
+.chrome .suez .course .voyage-actions .board:hover { color: white; background: #315d85; }
+.chrome .banner strong,.chrome .station-title strong { font-weight: 580; }
+.chrome .suez .course strong { font-weight: 590; letter-spacing: -.02em; }
+.chrome .station .locator, .chrome .inset-map .locator { background: #153048; }
+.chrome .suez .station-map > span:last-child { font: 11px/1.5 var(--mono); }
+.chrome .station-map > span:last-child,.chrome .inset-map > span:last-child { color: #e2edf9; }
+
+/* Destination exposure is also available on the passage inspector for narrow screens. */
+.port-ranking { display: flex; flex-direction: column; min-height: 0; }
+.port-ranking [role=group] { display: flex; border-bottom: var(--rim); gap: 20px; }
+.port-ranking [role=group] button {
+  min-height: 32px; font-size: 13px; font-weight: 550; color: var(--ink3);
+}
+.port-ranking [role=group] button[aria-pressed=true] { color: var(--chart); box-shadow: inset 0 -2px var(--chart); }
+.port-ranking .rank-note { color: var(--ink3); font-size: 12px; margin: 8px 0 4px; }
+.port-ranking .port-rows { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0,1fr); overflow-y: auto; scrollbar-width: thin; }
+.port-ranking .port-rows .import-row {
+  display: grid; grid-template-columns: 28px minmax(0,1fr) clamp(24px, 8vw - 72px,52px) 45px;
+  position: relative; align-items: center; gap: 5px;
+  color: var(--ink2); height: 100%; padding: 0; width: 100%; font-size: 13px;
+}
+.port-ranking .import-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chrome .exposure .import-row em,.port-ranking .import-row em {
+  color: var(--ink3); font: 11px/1.2 var(--mono); vertical-align: 0; margin-right: 0;
+}
+.chrome .exposure:not(.ports) .import-row em { margin-right: 10px; }
+.port-ranking .import-row b,.chrome .exposure .import-row b { color: var(--ink); font: 12px/1.3 var(--mono); text-align: right; }
+.port-ranking .import-row i { position: relative; inset: auto; height: 5px; background: #25303d; }
+.port-ranking .import-row i u { position: absolute; inset: 0 auto 0 0; background: #709dca; }
+.chrome .exposure i,.chrome .exposure i u { border-radius: 0; }
+.chrome .import-row:is(:hover,:focus-visible) { background: var(--raise); color: #fff; outline-offset: -2px; }
+.port-ranking .import-row:is(:hover,:focus-visible) i u { background: var(--gold); }
+.port-ranking .flow-source,.chrome .exposure .flow-source {
+  position: static; display: flex; width: fit-content; align-items: center; gap: 6px;
+  margin: 0; height: 31px; font-size: 12px; color: var(--ink3);
+}
+.port-ranking .flow-source .symbol { width: 14px; height: 14px; }
+.port-ranking button:is(:hover,:focus-visible) { color: var(--chart); }
+.inspect-ports .port-ranking .import-row { min-height: 32px; }
+@media (min-width: 980px) and (min-height: 641px) {
+  :root {
+    --head: 84px; --dock: 80px; --actions: clamp(252px,19.5vw,312px);
+    --edge: 16px; --entry: clamp(31px,4.35vh,45px); --gap: 0px;
+    --tool-h: calc(6 * var(--entry) + 42px);
+    --rail-end: calc(var(--dock) + var(--tool-h));
+  }
+  .chrome > .topline { height: 48px; background: #10161e; border-bottom: var(--rim); gap: clamp(12px,1.35vw,22px); }
+  .chrome .topline h1 { width: calc(var(--actions) - 2 * var(--edge)); flex-shrink: 0; }
+  .chrome .topline h1 small { font-size: 13px; color: var(--ink3); font-weight: 490; padding-left: 11px; margin-left: 0; }
+  .chrome .topline .cmd { width: clamp(209px,23vw,435px); }
+  .chrome .topline .cmd input { height: 32px; font-size: 13px; }
+  .chrome .topline .cmd :is(.symbol,kbd) { top: 6px; }
+  .chrome .topline .origin-tag { color: var(--ink3); font-size: 12px; }
+  .chrome .topline .origin-tag b { color: var(--ink2); }
+  .chrome .tape { top: 48px; height: 36px; background: #111a24; }
+  .chrome .tape > div { background: #151f2a; color: var(--ink2); gap: 8px; }
+  .chrome .tape > div .symbol { color: var(--chart); }
+  .chrome .tape b,.chrome .tape small { font: 12px/1.2 var(--mono); }
+  .chrome .tape small { font-size: 11.5px; }
+  .chrome .tape button { color: var(--ink2); }
+  .chrome .tape button:hover,.chrome .tape button[aria-pressed=true] { color: var(--ink); background: var(--picked); }
+  .chrome .tape button::before { content: ''; position: absolute; left: 0; height: 15px; width: 1px; background: var(--line); }
+  .chrome .tape button.flat small { color: var(--ink3); }
+  .chrome .exposure,.chrome .tools,.chrome .targeting {
+    left: 0; border: 0; border-right: var(--rim); border-radius: 0; box-shadow: none;
+    width: var(--actions); background: var(--panel);
+  }
+  .chrome .exposure { top: var(--head); bottom: var(--rail-end); height: auto; padding: 0 var(--edge); }
+  .chrome .exposure.ports:not([hidden]) { flex-direction: column; }
+  main:not(.comparing,.riding,.choosing,.placing,.show-market) .exposure.ports { display: flex; }
+  .chrome .tools { top: auto; bottom: var(--dock); height: var(--tool-h); border-top: var(--rim); }
+  .chrome .tools[hidden] { display: none; }
+  .chrome .targeting { top: var(--head); bottom: var(--dock); translate: none; max-height: none; }
+  .chrome .tool-title .tool-piece { width: 24px; }
+  .chrome .tool-title .action-art { width: 22px; }
+  .chrome .exposure .module-head { min-height: 41px; margin-inline: calc(-1 * var(--edge)); padding: 0 var(--edge); border-bottom: var(--rim); }
+  .chrome .module-head button { gap: 7px; min-width: 0; font-size: 15px; font-weight: 610; }
+  .chrome .module-head button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .chrome .module-head button .symbol { flex-shrink: 0; }
+  .chrome .module-head button.basis { flex-shrink: 0; font-size: 12px; color: var(--ink3); gap: 5px; }
+  .chrome .exposure button:hover { color: var(--chart); }
+  .chrome .ports .inset-map {
+    position: relative; display: block; margin-inline: calc(-1 * var(--edge)); overflow: hidden;
+    height: clamp(58px,27vh - 147px,148px); flex-shrink: 0;
+    border-bottom: var(--rim); background: #0c1622;
+  }
+  .inset-map .locator { position: absolute; width: 100%; aspect-ratio: 2; top: 50%; translate: 0 -50%; color: #a9d8ff; }
+  .inset-map > span:last-child { position: absolute; left: 0; bottom: 0; padding: 16px var(--edge) 7px;
+    width: 100%; font: 11px var(--mono); background: linear-gradient(transparent, #071320d9 16px, #071320ed); }
+  .chrome .inset-map .port-detail {
+    font: 12px/1.3 Figtree, sans-serif; text-shadow: 0 1px 3px #000;
+  }
+  .inset-map .port-detail b { display: block; font-size: 13px; font-weight: 580; }
+  .chrome .inset-map:hover .locator { filter: brightness(1.18); }
+  .port-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 14px 0 6px; }
+  .port-stats div + div { border-left: var(--rim); padding-left: 16px; }
+  .port-stats dt { font-size: 12px; color: var(--ink3); }
+  .port-stats dd { font-size: 25px; line-height: 1.15; font-weight: 545; letter-spacing: -.025em; }
+  .port-stats dd small { font-size: 13px; color: var(--ink2); font-weight: 455; }
+  .ports .port-ranking { flex: 1; }
+  .chrome .exposure:not(.ports) { overflow: auto; }
+  main:not(.comparing,.riding,.choosing,.placing,.show-market) .exposure:not(.ports) {
+    display: flex; flex-direction: column;
+  }
+  .chrome .exposure:not(.ports) .flow-source { margin-top: auto; flex-shrink: 0; }
+  .chrome .exposure:not(.ports) .flow-head { margin: 8px 0 2px; }
+  .chrome .exposure:not(.ports) .flow-value { margin-top: 12px; }
+  .chrome .exposure:not(.ports) .import-row { display: flex; flex: 1 1 32px; min-height: 18px; max-height: 50px; }
+  .chrome .exposure:not(.ports) .import-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chrome .exposure:not(.ports) .import-row i { bottom: 2px; height: 2px; }
+  .chrome .exposure .import-row .negative { color: var(--alarm); }
+  .chrome .exposure .import-row .positive { color: var(--gain); }
+  .chrome .tools .input-heading { height: 36px; font-size: 13px; font-weight: 550; color: var(--ink3); }
+  .chrome .tools button { padding-inline: var(--edge); gap: 11px; }
+  .chrome .tools button .tool-piece { width: 17px; }
+  .chrome .tools button .action-art { stroke-width: 1.65; }
+  .chrome .tools button :is(b,span),.chrome .tools .more span { font-size: 13.5px; font-weight: 515; }
+  .chrome .tools button kbd,.chrome .tools button.more kbd { display: block; font: 11px/16px var(--mono); border: var(--rim); border-radius: 2px; background: transparent; color: var(--ink3); }
+  .chrome .tools .more { height: calc(var(--entry) + 5px); background: #182431; color: var(--chart); border-radius: 0; border-top: var(--rim); }
+  .chrome .tools .more > .symbol { display: none; }
+  .chrome .tools .more:hover { background: var(--picked); }
+  .chrome .feed { display: none; }
+  .chrome .map-style,.chrome .map-scale,.chrome .map-nav { border-radius: 2px; border-color: #394755; background: #0d1620e8; box-shadow: none; }
+  .chrome .map-style,.chrome .map-nav { right: calc(var(--watch) + 14px); padding: 0; gap: 0; }
+  .chrome .map-style { top: calc(var(--head) + 14px); }
+  .chrome .map-style button { padding: 0 11px; height: 32px; border-radius: 0; }
+  .chrome .map-style button[aria-pressed=true] { background: #22354a; }
+  .chrome .map-nav,.chrome .map-scale { bottom: calc(var(--dock) + 12px); height: 33px; }
+  .chrome .map-scale { left: calc(var(--actions) + 14px); }
+  .chrome .map-scale i { width: 55px; height: 4px; }
+  .chrome .map-nav span { font: 11px var(--mono); }
+  .chrome .map-nav button { border-radius: 0; }
+  .chrome .suez .launch {
+    position: absolute; left: calc(var(--actions) + 14px); top: calc(var(--head) + 14px);
+    display: flex; height: 34px; min-width: 0; max-width: calc(100vw - var(--watch) - var(--actions) - 220px);
+    padding: 0 11px; flex-direction: row; align-items: center; gap: 7px; font-size: 13px;
+    background: #17314bf5; border: 1px solid #42698e; box-shadow: none; color: var(--ink);
+  }
+  .chrome .suez .launch:hover { background: #264b72; }
+  .chrome .suez .launch-place { font-size: 13px; letter-spacing: 0; font-weight: 590; text-shadow: none; }
+  .chrome .suez .launch-action { font-weight: 475; font-size: 12px; overflow: hidden; }
+  .chrome .suez .launch-action span { max-width: none; }
+  .chrome .suez .launch-action .symbol { display: none; }
+  .chrome .inspection aside { top: var(--head); bottom: var(--dock); right: 0; max-height: none; border: 0; border-left: var(--rim); border-radius: 0; }
+  .chrome .inspect-ports { display: none; }
+}
+@media (min-width: 980px) and (max-width: 1200px) and (min-height: 641px) {
+  .chrome .topline h1 { width: auto; }
+  .chrome .suez .launch { max-width: calc(100vw - var(--watch) - var(--actions) - 180px); }
+  .chrome .suez .launch .symbol,.chrome .suez .launch-action em { display: none; }
+  .chrome .map-style button { padding-inline: 8px; }
+}
+@media (min-width:980px) and (min-height:641px) and (max-height:809px) {
+  .chrome .ports .inset-map { display:none; }
+  .chrome .port-stats { margin: 8px 0 2px; }
+  .chrome .port-stats dd { font-size: 21px; }
+  .chrome .exposure:not(.ports) .flow-value { margin-top: 5px; }
+  .chrome .port-ranking .rank-note { margin: 4px 0 2px; }
+  .chrome .exposure .flow-source { height: 24px; }
+  .chrome .exposure .flow-value strong { font-size: 22px; }
+  .chrome .import-row { font-size: 12.5px; }
+}
+@media (max-width:979px),(max-height:640px) {
+  .chrome .topline h1 { font-size: 15px; }
+  .chrome .topline .compass { width: 22px; height: 22px; }
+  .chrome .tools { box-shadow: none; border-radius: 0; background: #101923f5; }
+  .chrome .tools .more { color: var(--chart); border-radius: 0; }
+  .chrome .launch > .symbol { display: none; }
+  .chrome .launch .launch-place { font-size: 13px; }
+  .chrome .launch .launch-action { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chrome .launch,.chrome .station,.chrome .suez .course { animation: none; transition: none; }
+}
+
+.voyage-time { display: none; }
+@media (min-width: 980px) and (min-height: 750px) {
+  .voyage-time { display: block; padding: 11px 14px 14px; border-top: var(--rim); font-size: 12px; color: var(--ink2); }
+  .voyage-time span { display: block; margin-bottom: 5px; font-size: 12px; color: var(--ink3); }
+  .voyage-time > div { display: grid; align-items: center; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 7px; line-height: 2; }
+  .voyage-time i { background: #b7d2e7; height: 4px; }
+  .voyage-time > div:last-child i { background: var(--gold); }
+  .voyage-time b { font: 12px var(--mono); white-space: nowrap; text-align: right; }
+}
+@media (min-width: 980px) and (min-height: 641px) and (max-height: 721px) {
+  .chrome .exposure .module-head { min-height: 34px; }
+  .chrome .port-stats { margin: 4px 0 0; }
+  .chrome .port-stats div { display: flex; flex-direction: column; }
+  .chrome .port-stats dd { font-size: 19px; }
+  .chrome .port-ranking [role=group] button { min-height: 26px; }
+  .chrome .exposure .flow-head { margin: 3px 0 0; }
+  .chrome .port-ranking .rank-note { margin: 3px 0; font-size: 11.5px; }
+  .chrome .port-ranking .import-row { line-height: 1.15; font-size: 12px; }
+  .chrome .exposure:not(.ports) .import-row { font-size: 12px; line-height: 1.1; }
+  .chrome .exposure .flow-source { font-size: 11.5px; height: 20px; }
+}
+@media (min-width: 980px) and (min-height: 641px) {
+  .chrome .tools button .tool-piece { color: var(--ink3); filter: none; }
+  .chrome .tools button .tool-piece .action-art { color: inherit; filter: none; }
+  .chrome .tools .more .tool-piece { color: var(--chart); }
+  .chrome .tools button .brief { font-size: 12px; font-weight: 450; }
+  .chrome .suez .station { top: calc(var(--head) + 14px); }
+  .chrome .station b { font: 12px var(--mono); }
+  .chrome .station-title span { font-size: 12px; }
+  .chrome .station .cargo-flow i { height: 3px; }
+  .chrome .station .cargo-flow b { min-width: 44px; }
+  .chrome .station .cargo-flow > div:first-child { margin-bottom: 4px; }
+}
+
+/* When vertical space permits, keep recent reports alongside the tools. */
+@media (min-width: 980px) and (min-height: 1030px) {
+  main:not(.open,.show-market,.comparing,.riding,.placing,.choosing) .chrome:has(.feed) {
+    --reports: clamp(94px, 100vh - 947px, 164px);
+  }
+  .chrome:has(.feed) .exposure { bottom: calc(var(--rail-end) + var(--reports,0px)); }
+  .chrome:has(.feed) .tools { bottom: calc(var(--dock) + var(--reports,0px)); }
+  main:not(.open,.show-market,.comparing,.riding,.placing,.choosing) .chrome .feed {
+    display: block; top: auto; bottom: var(--dock); left: 0; width: var(--actions); height: var(--reports);
+    padding-inline: var(--edge); overflow-y: auto; background: var(--panel); text-shadow: none;
+    border: var(--rim); border-left: none; pointer-events: auto; scrollbar-width: thin;
+  }
+  .chrome .feed::before { display: none; }
+  .chrome .feed .headline { font-size: 13px; }
+  .chrome .feed li { grid-template-columns: 35px minmax(0,1fr); padding: 5px 0; }
+}

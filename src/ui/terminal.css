@@ -1,0 +1,277 @@
+/* The archive and the simulation use the same plotting surface. The two
+   calendars and their controls stay separate. */
+.mini .quote-table { display: contents; }
+.mini .periods { display: none; }
+.markets .market-switch {
+  grid-template-columns: 1fr 1fr .68fr 1.25fr; gap: 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; border-bottom: 1px solid var(--line);
+}
+.markets .market-switch button {
+  min-height: 41px; font-size: 13px; font-weight: 570;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  color: var(--ink3); background: transparent; box-shadow: none;
+}
+.markets .market-switch button:hover { color: var(--ink); background: var(--raise); }
+.markets .market-switch button[aria-pressed=true] {
+  box-shadow: inset 0 -2px var(--chart); color: var(--chart); background: var(--raise);
+}
+.markets.terminal {
+  --pad: clamp(12px,1.08vw,20px);
+  --plot: clamp(96px, 30vh - 88px, 305px);
+  --row: clamp(30px, 3.5vh, 38px);
+  position: absolute; top: var(--head); right: 0; bottom: var(--dock);
+  width: var(--watch); max-height: none; padding: 0; translate: none; overflow: hidden;
+  background: var(--panel); border: 0; border-left: 1px solid var(--line); box-shadow: none;
+  display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr);
+  border-radius: 0; text-shadow: none; animation: none;
+}
+main.open .markets.terminal { display: none; }
+.terminal:not(.expanded) .market-switch { margin-right: 42px; }
+.terminal:not(.expanded) .world-link {
+  position: absolute; top: 0; right: 0; justify-content: center;
+  font-size: 0; background: transparent; box-shadow: none; border: 0;
+  border-bottom: 1px solid var(--line); border-radius: 0;
+  height: 42px; width: 42px; gap: 0; padding: 0; margin: 0;
+}
+.terminal .world-link .symbol:first-child { color: var(--ink3); }
+.terminal .world-link:hover .symbol { color: var(--chart); }
+.terminal .world-link .symbol:last-child { display: none; }
+.markets.terminal :is(.traffic-chart,.chart-detail) { margin: 0; padding: 12px var(--pad) 9px; }
+.transit-reading label,.archive-source,
+.archive-source a,.archive-source button,.periods,.archive-axis,.desk-expand {
+  display: flex; align-items: center; gap: 6px;
+}
+.archive-axis,.archive-source { justify-content: space-between; }
+.transit-reading label { position: relative; cursor: pointer; min-width: 0; }
+.terminal .chart-name b { font-size: clamp(17px,1.28vw,21px); font-weight: 620; }
+.transit-reading label:focus-within { outline: 2px solid var(--chart); outline-offset: 3px; }
+.transit-reading select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.terminal .symbol { color: var(--ink3); width: 16px; height: 16px; }
+.terminal .transit-reading label:hover,.terminal :is(label,button,a):hover .symbol,
+.terminal .archive-source button:hover,.terminal .chart-name button:hover { color: var(--chart); }
+.markets.terminal:not(.expanded) .chart-name .symbol,.desk-expand {
+  width: 29px; height: 29px; border: none; padding: 5px; background: var(--raise);
+  color: var(--ink2); border-radius: 2px; justify-content: center;
+}
+.desk-expand:hover { background: var(--line); }
+.markets.terminal .quote { margin: 5px 0 6px; align-items: baseline; }
+.markets.terminal .quote strong {
+  font-size: clamp(26px,2.1vw,36px); line-height: 1.14; letter-spacing: -.025em; font-weight: 570;
+}
+.periods { min-height: 26px; font-size: 12.5px; color: var(--ink3); gap: 2px; margin: 0 0 9px; }
+.periods b { display: flex; gap: 5px; align-items: center; margin-right: auto; font-weight: 520; color: var(--ink2); }
+.periods button,.archive-axis button { min-width: 34px; min-height: 26px; padding-inline: 5px; text-align: center; border-radius: 2px; }
+.periods button:hover,.archive-axis button:hover { background: var(--raise); color: var(--ink); }
+.periods button[aria-pressed=true],.periods .extract { background: var(--raise); color: var(--chart); }
+.periods .extract { margin-left: 6px; background: transparent; border: 1px solid var(--line); }
+.traffic-chart figure { padding: 5px 36px 0 1px; }
+.traffic-plot { position: relative; color: var(--chart); touch-action: pan-y; cursor: crosshair; }
+.traffic-plot svg,.markets.terminal .market-chart svg { display: block; width: 100%; height: var(--plot); overflow: visible; }
+.traffic-plot :where(path:not([fill])),.archive-row path { stroke: currentColor; vector-effect: non-scaling-stroke; fill: none; stroke-linejoin: round; }
+.traffic-plot .guides,.terminal .market-chart path.guides { stroke: color-mix(in srgb, var(--ink3) 18%, transparent); stroke-width: 1; }
+.traffic-plot .curve,.terminal .market-chart .curve { stroke-width: 1.8; }
+.traffic-plot .peer { color: var(--gold); stroke-width: 1.5; }
+.traffic-plot .probe,.terminal .market-chart path.probe { stroke: #adc8dc99; stroke-dasharray: 3 3; }
+.traffic-plot .cursor {
+  position: absolute; width: 7px; height: 7px; translate: -50% -50%; border-radius: 50%;
+  background: currentColor; border: 1px solid var(--deep); pointer-events: none;
+}
+.plot-scale {
+  display: flex; flex-direction: column; justify-content: space-between; pointer-events: none;
+  position: absolute; inset: 0 auto 0 calc(100% + 10px); text-align: right;
+  font-size: 11.5px; line-height: 0; color: var(--ink3); white-space: nowrap;
+}
+.market-chart .plot-scale { top: 4.878%; bottom: 4.878%; }
+.archive-axis { height: 28px; margin-top: 3px; color: var(--ink3); font-size: 12px; }
+.archive-axis button { color: var(--chart); }
+.plot-labels { flex-wrap: wrap; column-gap: 15px; font-size: 12.5px; color: var(--ink2); }
+.plot-labels > *::before { content: ''; display: inline-block; flex: none; background: var(--chart); width: 12px; height: 2px; }
+.archive-source { font-size: 12px; color: var(--ink3); margin-top: 6px; min-height: 27px; justify-content: flex-start; gap: 12px; }
+.archive-source a { text-decoration: none; gap: 3px; }
+.archive-source a:hover { text-decoration: underline; }
+.archive-source button { margin-left: auto; color: var(--ink2); min-height: 27px; gap: 4px; }
+.archive-source .symbol { width: 14px; height: 14px; color: inherit; }
+.terminal .financial-plot { padding-right: 58px; }
+.terminal .paired .chart-ends { margin-right: 0; }
+.terminal .market-chart path.intervention-rule { stroke: var(--gold); stroke-dasharray: 4 3; }
+.terminal .plot-labels { position: static; width: auto; display: flex; margin-top: 7px; margin-right: -55px; }
+.terminal .plot-labels > * { position: static; translate: none; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.terminal .plot-labels b::before { background: var(--signal); }
+.terminal .instrument-picker,.terminal .compare { background: var(--raise); border-color: var(--line); box-shadow: none; }
+.terminal .chart-ends { margin-top: 4px; }
+
+/* Shared grid tracks keep the header still while the instrument list scrolls. */
+.terminal :is(.archive-list,.quote-table) {
+  display: flex; flex-direction: column; min-height: 0; min-width: 0; container-type: inline-size;
+}
+.terminal .archive-list { --columns: minmax(0,1fr) 20% 16% 18%; }
+.terminal .quote-table { --columns: minmax(0,1fr) 14% 18% 16% 18%; }
+.terminal .quotes { display: block; overflow: auto; overscroll-behavior: contain; flex: 1; }
+.markets.terminal :is(.list-head,.ticker,.archive-row) {
+  display: grid; grid-template-columns: var(--columns); gap: 5px; align-items: center;
+  width: 100%; min-height: var(--row); padding: 3px var(--pad); border: 0; border-bottom: 1px solid color-mix(in srgb,var(--line) 55%,transparent);
+  text-align: right; font-size: 13px; font-weight: 450; color: var(--ink2); line-height: 1.24;
+}
+.terminal :is(.list-head,.ticker,.archive-row) > :first-child,.terminal .ticker > span { text-align: left; }
+.terminal .ticker::before { display: none; }
+.terminal :is(.ticker,.archive-row) b { font-size: 13px; color: var(--ink); font-weight: 560; white-space: nowrap; }
+.terminal .ticker small,.archive-row > span:last-child { color: var(--signal); font-size: 12px; white-space: nowrap; }
+.terminal .ticker .daily { font-size: 12px; }
+.terminal :is(.archive-row svg,.ticker .spark) { width: 100%; height: 20px; }
+.archive-row svg { color: var(--ink3); stroke-width: 1.2; }
+.terminal .spark path { stroke-width: 1.3; }
+.terminal :is(.ticker,.archive-row):hover { background: var(--raise); color: var(--ink); }
+.terminal :is(.ticker,.archive-row)[aria-pressed=true] { background: color-mix(in srgb,var(--chart) 12%,var(--panel)); box-shadow: inset 2px 0 var(--chart); color: var(--ink); }
+.markets.terminal :is(.ticker,.archive-row):focus-visible { outline-offset: -2px; }
+.markets.terminal .list-head {
+  color: var(--ink3); font-size: 12px; min-height: 31px; background: var(--raise);
+  border-block: 1px solid var(--line); white-space: nowrap;
+}
+.list-head b { font-weight: 570; color: var(--ink2); }
+.list-head > span:first-of-type { text-align: center; }
+@container (max-width: 388px) {
+  .quote-table :is(.list-head,.ticker) { --columns: minmax(0,1fr) 20% 19% 21%; }
+  .quote-table .list-head span:first-of-type,.quote-table .ticker .spark { display: none; }
+  .archive-list :is(.list-head,.archive-row) { --columns: minmax(0,1fr) 20% 16% 20%; }
+}
+@container (max-width: 328px) {
+  .archive-list :is(.list-head,.archive-row) { --columns: minmax(0,1fr) 19% 21%; }
+  .archive-list .list-head span:first-of-type,.archive-list .archive-row svg { display: none; }
+}
+.markets.terminal.expanded {
+  --pad: clamp(14px,1.4vw,28px);
+  --plot: clamp(164px, 37vh - 54px, 420px);
+  width: min(1120px, 92vw, max(76vw, 940px)); grid-template-rows: auto minmax(0,1fr);
+  grid-template-columns: minmax(0,1fr) clamp(376px,39%,440px);
+}
+.terminal.expanded .market-switch { grid-column: 1/-1; display: flex; }
+.terminal.expanded .market-switch button { padding-inline: 24px; }
+.terminal.expanded :is(.archive-list,.quote-table) { border-left: 1px solid var(--line); --pad: 12px; }
+.terminal.expanded :is(.traffic-chart,.chart-detail) { padding-block: 18px; overflow: auto; overscroll-behavior: contain; }
+.terminal.expanded .measure-info { max-width: 70ch; line-height: 1.5; color: var(--ink3); margin-top: 12px; }
+.terminal.expanded .archive-source { padding-top: 8px; border-top: 1px solid var(--line); }
+@media (max-height: 766px) {
+  .markets.terminal:not(.expanded) :is(.traffic-chart,.chart-detail) { padding-block: 6px; }
+  .markets.terminal .quote { margin-block: 1px 3px; }
+  .terminal .archive-source { margin-top: 0; }
+}
+@media (max-width: 979px), (max-height: 640px) {
+  .show-market :is(.tools,.feed) { display: none; }
+  .show-market .inspection:has(.banner) .markets.terminal { inset: auto; height: 100%; max-height: 100%; }
+  .markets.terminal.expanded {
+    --pad: 13px; --plot: clamp(112px, 25vh, 240px); --row: 39px;
+    right: var(--edge); bottom: auto; width: min(620px, 100vw - var(--edge) * 2);
+    max-height: calc(100dvh - var(--head) - var(--dock)); display: block;
+    border: 1px solid var(--line); overflow: auto; scroll-padding-top: 42px;
+  }
+  .terminal.expanded .market-switch { display: grid; position: sticky; top: 0; z-index: 1; background: var(--panel); }
+  .terminal.expanded .market-switch button { padding-inline: 0; }
+  .terminal.expanded :is(.archive-list,.quote-table) { border: none; }
+  .terminal.expanded :is(.traffic-chart,.chart-detail) { padding-block: 9px; overflow: visible; }
+  .terminal.expanded .quotes { overflow: visible; }
+  .terminal .periods { gap: 0; font-size: 12px; }
+  .terminal .periods button { min-width: 29px; min-height: 33px; }
+  .terminal .periods .extract { margin-left: 0; }
+  .terminal .chart-name { gap: 4px; }
+  .terminal .archive-source { gap: 6px; }
+}
+
+.model-start {
+  display: flex; align-items: center; gap: 5px; width: 100%; color: var(--chart);
+  min-height: 34px; font-size: 13px;
+}
+.model-start span { margin-right: auto; color: var(--ink3); font-size: 12px; }
+.model-start:hover .symbol { transform: translateX(2px); }
+.mini .model-start { display: none; }
+@media (min-width: 980px) and (min-height: 641px) {
+  .markets.terminal.expanded { width: min(1190px,74vw); }
+  .terminal.expanded .market-switch { position: relative; }
+  .terminal.expanded .chart-detail,.terminal.expanded .traffic-chart { scrollbar-gutter: stable; }
+  .show-market .inspection:has(.banner) .markets.terminal { height: 100%; }
+  .show-market .inspection:has(.banner) { padding-inline: 0; }
+}
+@media (min-width: 980px) and (min-height: 641px) and (max-width: 1219px) {
+  .markets.terminal.expanded { width: 100%; }
+}
+@media (min-width: 980px) and (max-height: 690px) {
+  .terminal:not(.expanded) .world-link { height: 33px; }
+}
+
+.passage-link { padding-block: 9px; font-size: 13px; }
+.observed-range { display: flex; flex-wrap: wrap; column-gap: 22px; margin-top: 8px; }
+.observed-range button {
+  display: flex; align-items: center; gap: 7px; color: var(--ink2); font-size: 13px;
+  min-height: 34px; padding: 3px 0; border-bottom: 1px solid var(--line);
+}
+.observed-range b { font-weight: 580; color: var(--chart); }
+.observed-range button:is(:hover,[aria-pressed=true]) { border-color: var(--chart); color: var(--ink); }
+@media (max-width: 979px), (max-height: 640px) {
+  .observed-range { column-gap: 14px; }
+  .observed-range button { font-size: 12px; }
+  .observed-range .symbol { display: none; }
+}
+
+.terminal .market-switch button .symbol { color: currentColor; }
+.terminal .ticker[data-group-start] { border-top: 1px solid var(--line); }
+.terminal .archive-row[data-peer] { background: #ffbe720b; box-shadow: inset 2px 0 var(--gold); }
+.terminal .archive-row[data-peer] svg { color: var(--gold); }
+.terminal .archive-row[aria-pressed=true] svg { color: var(--chart); }
+.terminal :is(.quotes,.traffic-chart,.chart-detail) { scrollbar-width: thin; scrollbar-color: #3c5163 transparent; }
+.terminal .beyond { position: absolute; inset: 0 0 0 auto; pointer-events: none; background: #0c16228c; }
+.terminal .plot-actions { margin-left: auto; display: flex; align-items: center; gap: 5px; align-self: center; }
+.terminal .plot-actions button {
+  display: flex; align-items: center; gap: 5px; font-size: 12.5px; min-height: 31px; border-radius: 2px;
+  padding-inline: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink2);
+}
+.terminal .plot-actions button .symbol { color: inherit; }
+.terminal .plot-actions button:is(:hover,[aria-pressed=true]) {
+  color: var(--chart); border-color: var(--chart); background: var(--raise);
+}
+.terminal .market-chart path.peer { stroke: var(--gold); }
+.terminal .market-chart .peer.cursor { color: var(--gold); }
+.terminal .plot-labels span::before { background: var(--gold); }
+.terminal .plot-labels b { color: var(--signal); }
+.terminal .market-chart:focus-visible,.traffic-plot:focus-visible { outline-width: 1px; outline-offset: 4px; }
+
+/* Geometry comes from the fixed model basket. Select a tile to retain its
+   exact weight and contribution even when its label does not fit. */
+.sector-map { position: relative; height: var(--plot); }
+.sector-map button {
+  position: absolute; container-type: size; display: grid; align-content: center; gap: 2px;
+  text-align: center; overflow: hidden; border: 1px solid var(--panel); border-radius: 1px;
+}
+.sector-map button:is([aria-pressed=true],:hover,:focus-visible) { outline: 1px solid #f4fcff; outline-offset: -2px; }
+.sector-map button span {
+  min-width: 0; font-size: clamp(11px,10cqw,14px); font-weight: 525; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-inline: 3px;
+}
+.sector-map button b { font-size: clamp(11px,16cqw,22px); line-height: 1.1; font-weight: 590; letter-spacing: -.025em; }
+.sectors figcaption {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px;
+  color: var(--ink3); font-size: 12px;
+}
+.sectors figcaption b { color: var(--ink2); font-weight: 545; }
+.sectors figcaption span { white-space: nowrap; }
+@container (max-width: 62px) or (max-height: 38px) {
+  .sector-map button span { display: none; }
+  .sector-map button b { font-size: 11px; }
+}
+@container (max-width: 35px) or (max-height: 18px) {
+  .sector-map button b { display: none; }
+  .sector-map button::after {
+    content: ''; width: 4px; height: 4px; justify-self: center; border-radius: 50%; background: #dcedffa6;
+  }
+}
+@media (max-width: 1310px) {
+  .terminal:not(.expanded) .market-switch .symbol { display: none; }
+}
+@media (max-width: 510px) {
+  .terminal .market-switch .symbol,.terminal .compare svg { display: none; }
+  .terminal .plot-actions button { padding-inline: 5px; font-size: 12px; }
+  .terminal .quote { column-gap: 6px; }
+}
+@media (max-width: 375px) {
+  .terminal .plot-actions button .symbol { display: none; }
+}
+@media (min-width: 980px) and (min-height: 641px) {
+  .terminal:not(.expanded) :is(.traffic-chart,.chart-detail) { max-height: calc(100dvh - var(--head) - var(--dock) - 116px); overflow: auto; }
+}

@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, NormalBlending, RGBAFormat, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { AdditiveBlending, type IUniform, BufferAttribute, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, NormalBlending, RGBAFormat, ShaderMaterial, Vector2, Vector3 } from 'three';
 import type { World } from '../sim/data';
 import type { Detour } from './detour';
 
@@ -12,7 +12,7 @@ vec4 expand(vec3 a, vec3 b, float side, float along, float px, vec2 res){
 /** Sea lanes. Width and brightness follow traffic; magenta marks lanes that gained traffic. */
 export class Lanes {
   mesh: Mesh; mat: ShaderMaterial; private tex: DataTexture; private now: Float32Array; private to: Float32Array; private base: Float32Array; private moving = 0;
-  constructor(w: World, res: Vector2, cam: Vector3) {
+  constructor(w: World, res: Vector2, cam: Vector3, uAtlas: IUniform<number>) {
     const m = w.net.km.length, W = 128, H = Math.ceil(m / W), data = new Float32Array(W * H * 4); this.tex = new DataTexture(data, W, H, RGBAFormat, FloatType); this.tex.minFilter = this.tex.magFilter = NearestFilter;
     this.now = new Float32Array(m); this.to = new Float32Array(m); this.base = new Float32Array(m);
     const a: number[] = [], b: number[] = [], e: number[] = [], X = w.net.xyz;
@@ -22,16 +22,16 @@ export class Lanes {
       for (let k = 0; k < n; k++) { a.push(...at(k / n)); b.push(...at((k + 1) / n)); e.push(i); }
     }
     const g = quad(); g.setAttribute('a', new InstancedBufferAttribute(new Float32Array(a), 3)); g.setAttribute('b', new InstancedBufferAttribute(new Float32Array(b), 3)); g.setAttribute('e', new InstancedBufferAttribute(new Float32Array(e), 1)); g.instanceCount = e.length;
-    this.mat = new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTex: { value: this.tex }, uRes: { value: res }, uCam: { value: cam }, uAlt: { value: 1 }, uDim: { value: 1 } },
-      vertexShader: `attribute vec3 a,b; attribute float e; uniform sampler2D uTex; uniform vec2 uRes; uniform vec3 uCam; uniform float uAlt; varying float vS,vI,vG,vLoss,vDash; ${EXPAND}
+    this.mat = new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTex: { value: this.tex }, uRes: { value: res }, uCam: { value: cam }, uAlt: { value: 1 }, uDim: { value: 1 }, uAtlas },
+      vertexShader: `attribute vec3 a,b; attribute float e; uniform sampler2D uTex; uniform vec2 uRes; uniform vec3 uCam; uniform float uAlt,uAtlas; varying float vS,vI,vG,vLoss,vDash; ${EXPAND}
       void main(){ vec4 d=texelFetch(uTex,ivec2(int(mod(e,128.)),int(e/128.)),0); float v=d.x, s=pow(v,.55); vI=clamp(s*.115,0.,1.); float ref=max(d.y,1.2); vG=smoothstep(.18,1.1,(v-d.y)/ref)*smoothstep(.8,3.,v); vS=position.y; vI*=smoothstep(.0,.25,dot(normalize(a),normalize(uCam-a)));
       // Retain a faint, broken trace of the busiest abandoned lanes.
       vLoss=smoothstep(.72,1.,1.-v/ref)*smoothstep(4.,24.,d.y)*smoothstep(.05,.4,dot(normalize(a),normalize(uCam-a)));
       vDash=position.x*max(1.,floor(.5+length(a-b)*uRes.y/max(.05,length(uCam-a))*.15));
-      float px=(.7+min(s,14.)*.24+vG*1.3)*mix(1.1,1.,smoothstep(.1,1.4,uAlt)); if(v<.15) px=0.; px=max(px,1.6*vLoss); gl_Position=expand(a,b,position.y,position.x,px,uRes); }`,
-      fragmentShader: `varying float vS,vI,vG,vLoss,vDash; uniform float uDim; void main(){ float c=1.-abs(vS); c=c*c*(3.-2.*c); vec3 k=mix(vec3(.26,.72,.80),vec3(1.,.22,.60),vG);
+      float px=(.7+min(s,14.)*.24+vG*1.3)*mix(1.1,1.,smoothstep(.1,1.4,uAlt)); px*=1.-.25*uAtlas; if(v<.15) px=0.; px=max(px,1.6*vLoss); gl_Position=expand(a,b,position.y,position.x,px,uRes); }`,
+      fragmentShader: `varying float vS,vI,vG,vLoss,vDash; uniform float uDim,uAtlas; void main(){ float c=1.-abs(vS); c=c*c*(3.-2.*c); vec3 k=mix(mix(vec3(.26,.72,.80),vec3(.065,.61,.89),uAtlas),vec3(1.,.22,.60),vG);
       float ghost=vLoss*smoothstep(.20,.35,abs(fract(vDash)-.5));
-      gl_FragColor=vec4((k*(vI*.55+vG*.95)+vec3(.18,.30,.34)*ghost)*c*uDim,1.); }` });
+      gl_FragColor=vec4((k*(vI*.55+vG*(.95-.50*uAtlas))+vec3(.18,.30,.34)*ghost)*c*uDim,1.); }` });
     this.mesh = new Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2;
   }
   setBase(b: Float32Array) { this.base.set(b); }
@@ -48,10 +48,10 @@ export class Courses {
   private g = quad();
   private mat: ShaderMaterial;
   mesh: Mesh;
-  constructor(res: Vector2, cam: Vector3, gate: ArrayLike<number>) {
+  constructor(res: Vector2, cam: Vector3) {
     this.mat = new ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uRes: { value: res }, uCam: { value: cam }, uGate: { value: gate }, uT: { value: 0 } },
+      uniforms: { uRes: { value: res }, uCam: { value: cam }, uGate: { value: new Vector3() }, uT: { value: 0 } },
       vertexShader: /* glsl */ `
         attribute vec3 a,b,info;
         uniform vec2 uRes;
@@ -85,7 +85,8 @@ export class Courses {
     this.mesh.renderOrder = 7;
     this.mesh.visible = false;
   }
-  set(detour: Detour | null) {
+  set(detour: Detour | null, gate: ArrayLike<number> | null) {
+    if (gate) this.mat.uniforms.uGate.value.fromArray(gate);
     this.mesh.visible = !!detour;
     this.mat.uniforms.uT.value = 0;
     if (!detour) return;
@@ -124,12 +125,24 @@ export interface Arc { a: [number, number]; b: [number, number]; width: number; 
 /** Great-circle trade arcs for the selected economy. Dashes travel with the goods. */
 export class Arcs {
   mesh: Mesh; mat: ShaderMaterial; private g = quad(); private N = 40; private cap = 72; private A: InstancedBufferAttribute; private B: InstancedBufferAttribute; private C: InstancedBufferAttribute; private fade = 0; private show = 0;
-  constructor(res: Vector2) {
+  constructor(res: Vector2, portLinks = false) {
     const n = this.N * this.cap, mk = (k: number) => { const t = new InstancedBufferAttribute(new Float32Array(n * k), k); t.setUsage(DynamicDrawUsage); return t; };
     this.A = mk(3); this.B = mk(3); this.C = mk(4); this.g.setAttribute('a', this.A); this.g.setAttribute('b', this.B); this.g.setAttribute('c', this.C); this.g.instanceCount = 0;
     this.mat = new ShaderMaterial({ transparent: true, depthWrite: false, blending: NormalBlending, uniforms: { uRes: { value: res }, uT: { value: 0 }, uFade: { value: 0 } },
       vertexShader: `attribute vec3 a,b; attribute vec4 c; uniform vec2 uRes; varying float vS,vL,vK,vB; ${EXPAND} void main(){ vS=position.y; vL=c.x+position.x/40.; vK=c.z; vB=c.w; gl_Position=expand(a,b,position.y,position.x,c.y,uRes); }`,
-      fragmentShader: `varying float vS,vL,vK,vB; uniform float uT,uFade; void main(){ float c=1.-abs(vS); c=smoothstep(0.,.6,c); float dash=fract(vL*7.-uT*.55); float p=smoothstep(0.,.75,dash)*(1.-smoothstep(.75,.98,dash)); vec3 k=mix(vec3(.93,.87,.70),vec3(.42,.86,.80),vK); k=mix(k,vec3(1.,.24,.60),smoothstep(.15,.6,vB)); float ends=smoothstep(0.,.06,vL)*smoothstep(1.,.94,vL); float head=smoothstep(.62,.80,dash)*(1.-smoothstep(.80,.97,dash)); gl_FragColor=vec4(k*(1.+head*2.6),c*ends*(.22+.62*p)*uFade); }` });
+      fragmentShader: portLinks ? /* glsl */ `
+        varying float vS,vL,vB;
+        uniform float uT,uFade;
+        void main(){
+          float side=abs(vS);
+          float glow=1.-smoothstep(.0,.98,side);
+          float core=1.-smoothstep(.0,.46,side);
+          float packet=pow(fract(vL*2.-uT*.42),7.);
+          vec3 tone=vB>.5?vec3(1.,.56,.19):vec3(.22,.55,1.);
+          vec3 light=mix(tone,vec3(1.,1.4,1.3),packet*.85);
+          float power=(.27*glow+.57*core)+packet*glow;
+          gl_FragColor=vec4(light,uFade*power*(vB<-.5?.14:1.));
+        }` : `varying float vS,vL,vK,vB; uniform float uT,uFade; void main(){ float c=1.-abs(vS); c=smoothstep(0.,.6,c); float dash=fract(vL*7.-uT*.55); float p=smoothstep(0.,.75,dash)*(1.-smoothstep(.75,.98,dash)); vec3 k=mix(vec3(.93,.87,.70),vec3(.42,.86,.80),vK); k=mix(k,vec3(1.,.24,.60),smoothstep(.15,.6,vB)); float ends=smoothstep(0.,.06,vL)*smoothstep(1.,.94,vL); float head=smoothstep(.62,.80,dash)*(1.-smoothstep(.80,.97,dash)); gl_FragColor=vec4(k*(1.+head*2.6),c*ends*(.22+.62*p)*uFade); }` });
     this.mesh = new Mesh(this.g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
   }
   set(arcs: Arc[], xyz: (lon: number, lat: number) => number[]) {
