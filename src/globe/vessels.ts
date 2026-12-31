@@ -3,6 +3,7 @@ import type { World } from '../sim/data';
 import { toXYZ } from '../sim/data';
 import type { Voyage } from '../sim/ships';
 import { Hulls } from './hulls';
+import { Fairway } from './fairways';
 
 export interface Track { v: Voyage; xyz: Float32Array; cum: Float32Array; i: number; at: number }
 const KM = 6371;
@@ -10,6 +11,8 @@ const KM = 6371;
 export class Vessels {
   mesh: Mesh; mat: ShaderMaterial; tracks: Track[] = []; pos: Float32Array; dir: Float32Array; private inf: Float32Array; private P: InstancedBufferAttribute; private D: InstancedBufferAttribute; private I: InstancedBufferAttribute; private g: InstancedBufferGeometry; filter = -1; hulls: Hulls; sel = -1; model = 0; len = 0.001; private past: Track[][] = []; berth: ((port: number, slot: number, len: number, p: Vector3, d: Vector3) => boolean) | null = null; private slots = new Map<number, number>(); private bp = new Vector3(); private bd = new Vector3();
   aboard = false;
+  private fairway = new Fairway();
+  private beam: Vector3 | undefined;
   private sight = new Line3();
   private center = new Vector3();
   private closest = new Vector3();
@@ -87,7 +90,9 @@ export class Vessels {
           a=mix(a,opacity,uModel);
         }
         gl_FragColor=vec4(k,a*vA); }` });
-    this.hulls = new Hulls(shared, { uPx: this.mat.uniforms.uPx }); this.mesh = new Mesh(this.g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4;
+    this.beam = shared.uBeam?.value;
+    const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.hulls = new Hulls(shared, { uMotion: { value: calm ? 0 : 1 } }); this.mesh = new Mesh(this.g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4;
   }
   clear() { this.tracks = []; this.past = []; }
   /** `at` is the day the message was sent, which lets the timeline replay old courses */
@@ -122,7 +127,7 @@ export class Vessels {
         inf[4 * k + 3] = 0; if (!near || !this.berth) continue; const q = this.slots.get(v.to) ?? 0, y = Math.min(0.0026, this.len); if (!this.berth(v.to, q, y, this.bp, this.bd)) continue; this.slots.set(v.to, q + 1); const b = this.bp, d = this.bd; pos[3 * k] = b.x; pos[3 * k + 1] = b.y; pos[3 * k + 2] = b.z;
         if (b.distanceTo(cam) < (cl - 1) * 3.2 + 0.02) {
           const alpha = aboard && k !== this.sel ? this.opacity(b.x, b.y, b.z) : 1;
-          if (alpha > .02) this.hulls.push(v.cls, b.x * 1.00026, b.y * 1.00026, b.z * 1.00026, d.x, d.y, d.z, y * 0.96, model * alpha, 0.4, 0, 0, 0.5);
+          if (alpha > .02) this.hulls.push(v.cls, b.x * 1.00026, b.y * 1.00026, b.z * 1.00026, d.x, d.y, d.z, y * 0.96, model * alpha, 0.4, 0, 0, k*.61803%1, false, !this.aboard && b.distanceToSquared(cam) < .010 ** 2);
         }
         continue;
       }
@@ -131,8 +136,21 @@ export class Vessels {
       let x = a * xyz[A] + b * xyz[B], y = a * xyz[A + 1] + b * xyz[B + 1], z = a * xyz[A + 2] + b * xyz[B + 2];
       let dx = xyz[B] - xyz[A], dy = xyz[B + 1] - xyz[A + 1], dz = xyz[B + 2] - xyz[A + 2]; const q = dx * x + dy * y + dz * z; dx -= q * x; dy -= q * y; dz -= q * z; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
       // keep to starboard, spreading out in open water and closing up near turning points and straits
-      const room = Math.min(1, Math.min(s - cum[i - 1], cum[i] - s) / 420), h = ((k * 0.61803) % 1), off = (0.00025 + (0.0012 + h * h * 0.0115) * room); const rx = dy * z - dz * y, ry = dz * x - dx * z, rz = dx * y - dy * x;
-      x += rx * off; y += ry * off; z += rz * off; pos[3 * k] = x; pos[3 * k + 1] = y; pos[3 * k + 2] = z; dir[3 * k] = dx; dir[3 * k + 1] = dy; dir[3 * k + 2] = dz;
+      const h = (k * .61803) % 1;
+      if (this.fairway.align(x, y, z, dx, dy, dz)) {
+        const { position: p, forward: d } = this.fairway;
+        x = p.x; y = p.y; z = p.z; dx = d.x; dy = d.y; dz = d.z;
+      } else {
+        const room = Math.min(1, Math.min(s - cum[i - 1], cum[i] - s) / 420);
+        const open = Math.min(1, Math.max(0, (seg - 85) / 160));
+        const off = .00013 + open * (.00012 + (.0012 + h*h*.0115) * room);
+        x += (dy*z - dz*y)*off;
+        y += (dz*x - dx*z)*off;
+        z += (dx*y - dy*x)*off;
+      }
+      pos[3 * k] = x; pos[3 * k + 1] = y; pos[3 * k + 2] = z;
+      dir[3 * k] = dx; dir[3 * k + 1] = dy; dir[3 * k + 2] = dz;
+      if (this.aboard && k === this.sel) this.beam?.set(dy*z-dz*y, dz*x-dx*z, dx*y-dy*x);
       if (aboard && k === this.sel) {
         this.sight.start.sub(this.sight.end);
         this.sight.end.set(x, y, z).setLength(1.00026);

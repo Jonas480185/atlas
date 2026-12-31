@@ -1,4 +1,5 @@
 import { BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type IUniform } from 'three';
+import { outfit } from './ship-fittings';
 
 type RGB = [number, number, number];
 /** Builds a ship from boxes. x forward (length 1), y up, z to starboard. */
@@ -18,11 +19,10 @@ export class Kit {
     this.quad([midX, midY, -midZ], [lowX, -.01, -lowZ], [lowX, -.01, lowZ], [midX, midY, midZ], red);
   }
   dome(x: number, y: number, r: number, k: RGB) { const A = 8, B = 4, v = (i: number, j: number) => { const a = (i / A) * 6.2832, b = (j / B) * 1.5708; return [x + r * Math.cos(a) * Math.cos(b), y + r * Math.sin(b), r * Math.sin(a) * Math.cos(b)]; }; for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) this.quad(v(i + 1, j), v(i, j), v(i, j + 1), v(i + 1, j + 1), k); }
-  bridge(x: number, w: number, h: number, t: number) { const W: RGB = [0.78, 0.80, 0.80]; this.box(x - 0.03, x + 0.03, h, h + t, -w * 0.8, w * 0.8, W, 3); this.box(x - 0.004, x + 0.004, h + t + 0.018, h + t + 0.062, -0.004, 0.004, W); this.box(x - 0.003, x + 0.003, h + t + 0.048, h + t + 0.052, -0.022, 0.022, W); this.box(x - 0.001, x + 0.001, h + t + 0.062, h + t + 0.066, -0.002, 0.002, [1, 0.3, 0.2], 1); for (const s of [-1, 1]) this.box(x - 0.022, x + 0.012, h + 0.022, h + 0.034, s * w * 0.8 - 0.006, s * w * 0.8 + 0.006, [0.86, 0.30, 0.05]); this.box(x - 0.0605, x - 0.0345, h + t + 0.006, h + t + 0.018, -0.0125, 0.0125, [0.06, 0.10, 0.16]); this.box(x - 0.022, x + 0.034, h + t, h + t + 0.018, -w * 1.05, w * 1.05, W); this.box(x + 0.031, x + 0.0345, h + t + 0.004, h + t + 0.014, -w, w, [1, 0.8, 0.45], 1); this.box(x - 0.06, x - 0.035, h, h + t + 0.03, -0.012, 0.012, [0.85, 0.42, 0.08]); }
+  bridge(x: number, w: number, h: number, t: number) { const W: RGB = [0.78, 0.80, 0.80]; this.box(x - 0.03, x + 0.03, h, h + t, -w * 0.8, w * 0.8, W, 3); this.box(x - 0.004, x + 0.004, h + t + 0.018, h + t + 0.062, -0.004, 0.004, W); this.box(x - 0.003, x + 0.003, h + t + 0.048, h + t + 0.052, -0.022, 0.022, W); this.box(x - 0.001, x + 0.001, h + t + 0.062, h + t + 0.066, -0.002, 0.002, [1, 0.3, 0.2], 1); for (const s of [-1, 1]) this.box(x - 0.022, x + 0.012, h + 0.022, h + 0.034, s * w * 0.8 - 0.006, s * w * 0.8 + 0.006, [0.86, 0.30, 0.05]); this.box(x - 0.0605, x - 0.0345, h + t + 0.006, h + t + 0.018, -0.0125, 0.0125, [0.06, 0.10, 0.16]); this.box(x - 0.022, x + 0.034, h + t, h + t + 0.018, -w * 1.05, w * 1.05, W); this.box(x + 0.031, x + 0.0345, h + t + 0.004, h + t + 0.014, -w, w, [0.02, 0.08, 0.12], 6); this.box(x - 0.06, x - 0.035, h, h + t + 0.03, -0.012, 0.012, [0.85, 0.42, 0.08]); }
 }
 
-/** The one ship being followed can afford individual containers. Dimensions are
- * fractions of hull length, in the same frame and at the same waterline as the fleet. */
+/** At deck and berth scale, model the containers individually. */
 function containerShip() {
   const k = new Kit(), w = .074, deck = .047;
   const white: RGB = [.79,.81,.77], grey: RGB = [.26,.31,.34], navy: RGB = [.018,.062,.105];
@@ -52,15 +52,8 @@ function containerShip() {
     }
   }
   k.bridge(-.179, w, deck, .088);
-  // Wheelhouse windows, bridge wings and deck rails.
-  for (const sign of [-1, 1]) {
-    const z = sign * .077;
-    k.box(-.20, -.145, .139, .149, z - .001, z + .001, navy);
-    k.box(-.206, -.141, .153, .155, z - .001, z + .001, white);
-    for (let l = 0; l < 3; l++) {
-      const y = .095 + .014 * l;
-      k.box(-.208, -.15, y, y + .0018, sign * .062 - .002, sign * .062 + .002, white);
-    }
+  // Deck rails and mooring winches.
+  for (const sign of [-1,1]) {
     const edge = sign * .072;
     k.box(-.453, .301, deck, deck + .002, edge - .001, edge + .001, yellow);
     k.box(-.453, .301, deck + .006, deck + .007, edge - .0006, edge + .0006, white);
@@ -71,11 +64,7 @@ function containerShip() {
       k.box(x + .005, x + .01, deck + .006, deck + .009, z0 - .004, z0 + .004, steel);
     }
   }
-  // Forward mast, anchor winch and stern deck.
-  k.box(.42, .426, deck, .112, -.002, .002, white);
-  k.box(.421, .424, .10, .102, -.017, .017, white);
-  k.box(.421, .425, .112, .115, -.002, .002, [1,.75,.32], 1);
-  k.box(.397, .419, deck, deck + .009, -.012, .012, grey);
+  outfit(k, 0);
   k.box(-.485, -.449, deck, deck + .01, -.024, .024, yellow);
   return k;
 }
@@ -86,31 +75,120 @@ function build(cls: number) {
   else if (cls === 1) { k.hull(w * 1.05, 0.05, [0.07, 0.07, 0.08], [0.33, 0.09, 0.05]); k.bridge(-0.41, w, 0.05, 0.07); k.box(-0.35, 0.4, 0.05, 0.06, -0.006, 0.006, [0.6, 0.6, 0.55]); k.box(-0.35, 0.4, 0.05, 0.057, 0.018, 0.024, [0.55, 0.55, 0.5]); k.box(-0.02, 0.0, 0.05, 0.068, -w * 0.95, w * 0.95, [0.7, 0.7, 0.65]); for (let i = 0; i < 5; i++) k.box(-0.3 + i * 0.13, -0.27 + i * 0.13, 0.05, 0.056, -w * 0.7, w * 0.7, [0.45, 0.14, 0.08]); }
   else if (cls === 2) { k.hull(w, 0.062, [0.10, 0.26, 0.40], [0.36, 0.38, 0.38]); k.bridge(-0.41, w, 0.062, 0.075); for (let i = 0; i < 4; i++) { k.dome(-0.27 + i * 0.165, 0.062, 0.073, [0.80, 0.83, 0.82]); } }
   else if (cls === 3) { k.hull(w, 0.052, [0.30, 0.08, 0.05], [0.30, 0.31, 0.29]); k.bridge(-0.42, w, 0.052, 0.07); for (let i = 0; i < 7; i++) { const x = -0.34 + i * 0.104; k.box(x, x + 0.072, 0.052, 0.068, -w * 0.62, w * 0.62, [0.42, 0.36, 0.22]); if (i % 2 && i < 6) { k.box(x + 0.084, x + 0.092, 0.052, 0.125, -0.005, 0.005, [0.85, 0.65, 0.15]); k.box(x + 0.084, x + 0.15, 0.121, 0.127, -0.004, 0.004, [0.85, 0.65, 0.15]); } } }
-  else { k.hull(w, 0.06, [0.12, 0.20, 0.30], [0.7, 0.7, 0.7]); k.box(-0.49, 0.33, 0.06, 0.16, -w * 0.98, w * 0.98, [0.74, 0.77, 0.78]); k.box(-0.49, 0.331, 0.085, 0.1, -w * 0.985, w * 0.985, [0.06, 0.28, 0.42]); k.box(0.24, 0.36, 0.16, 0.178, -w * 1.02, w * 1.02, [0.8, 0.8, 0.8]); k.box(0.36, 0.3605, 0.164, 0.174, -w, w, [1, 0.8, 0.45], 1); }
+  else { k.hull(w, 0.06, [0.12, 0.20, 0.30], [0.7, 0.7, 0.7]); k.box(-0.49, 0.33, 0.06, 0.16, -w * 0.98, w * 0.98, [0.74, 0.77, 0.78]); k.box(-0.49, 0.331, 0.085, 0.1, -w * 0.985, w * 0.985, [0.06, 0.28, 0.42]); k.box(0.24, 0.36, 0.16, 0.178, -w * 1.02, w * 1.02, [0.8, 0.8, 0.8]); k.box(0.36, 0.3605, 0.164, 0.174, -w, w, [0.02, 0.08, 0.12], 6); }
   return k;
 }
-/** Solid ship models for close views; far away the fleet is drawn as glyphs. */
+// Surface tags are stored in the fourth colour component. At berth q.z is
+// negative, at anchor it is positive. Both suppress the bow wave.
+const vertexShader = /* glsl */ `
+attribute vec4 col,p,d,q;
+uniform vec3 uSun;
+uniform float uTime,uMotion;
+varying vec3 vN,vC,vO,vM,vEye;
+varying float vG,vA,vS,vW,vF;
+void main(){
+  vO=position; vM=normal;
+  vec3 n=normalize(p.xyz), f=normalize(d.xyz), r=cross(f,n);
+  float t=uTime*uMotion, phase=t*1.1+q.w*40.;
+  vec3 x=position;
+  vG=col.a; vA=q.x; vS=d.w; vW=max(q.z,0.);
+  if(vG>6.5){
+    if(abs(q.z)>.1){ gl_Position=vec4(2.,2.,2.,1.); return; }
+    float ripple=sin(x.x*185.+t*9.)*.33+sin(x.x*437.+t*4.)*.2;
+    x.y=x.y*(1.+ripple*.72)-.005;
+    x.z+=ripple*.007;
+  } else {
+    x.y-=q.y*.012;
+    x.y+=(x.z*sin(phase)*.022+x.x*cos(phase*.8)*.010)*step(-.5,q.z);
+  }
+  vec3 P=p.xyz+(f*x.x+n*x.y*1.25+r*x.z)*p.w;
+  vN=normalize(f*normal.x+n*normal.y+r*normal.z);
+  vEye=cameraPosition-P;
+  vC=col.rgb; vF=dot(n,uSun);
+  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+}`;
+const fragmentShader = /* glsl */ `
+varying vec3 vN,vC,vO,vM,vEye;
+varying float vG,vA,vS,vW,vF;
+uniform vec3 uSun;
+uniform float uTime,uMotion;
+void main(){
+  vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n;
+  float day=smoothstep(-.12,.2,vF), dusk=1.-smoothstep(-.035,.17,vF);
+  float l=max(dot(n,uSun),0.)*1.07*day+.064+.40*day*(.72+.28*vM.y);
+  vec3 k=vC;
+  float ax=abs(vM.x)>.5?vO.z:vO.x, fine=1.-smoothstep(.0014,.0060,fwidth(ax)+fwidth(vO.y));
+  float lamp=vG<1.5?vG:0.;
+  float side=step(abs(vM.y),.5);
+  if(vG>6.5){
+    vec2 p=floor((vO.xz+vec2(.07*uTime*uMotion,0.))*390.);
+    float fleck=fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5);
+    vec3 spray=mix(vec3(.16,.36,.44),vec3(.88,.96,1.),fleck);
+    float crest=smoothstep(.001,.010,vO.y);
+    gl_FragColor=vec4(spray*(.065+day*1.5),vA*crest*(.44+.56*fleck));
+    return;
+  }
+  if(vG>5.5){
+    float pillar=step(.84,fract(ax/.009));
+    k=mix(k,vec3(.24,.56,.67),.4*day);
+    lamp=(1.-pillar)*.55;
+    k=mix(k,vec3(.4),pillar*fine);
+  } else if(vG>4.5){
+    gl_FragColor=vec4(vC*(1.2+dusk*7.),vA); return;
+  } else if(vG>3.5){
+    float cell=fract((vO.y-.05)/.0095);
+    float seam=smoothstep(.0,.14,min(cell,1.-cell));
+    float rib=.90+.10*cos(ax*1730.);
+    k*=mix(1.,mix(.40,rib,seam),side*fine);
+    k*=mix(.60,1.,smoothstep(.046,.108,vO.y));
+  } else if(vG>2.5){
+    vec2 g=vec2(ax/.0105,(vO.y-.05)/.0145), f=fract(g);
+    float w=step(.22,f.x)*step(f.x,.78)*step(.42,f.y)*step(f.y,.78)*side;
+    k=mix(k,vec3(.06,.10,.14),w*fine);
+    lamp=w*fine*.55*step(.35,fract(sin(dot(floor(g),vec2(12.9,78.2)))*437.));
+  } else if(vG>1.5){
+    k*=mix(1.,.80+.20*sin(ax*2300.),fine*side);
+    float e=fract((vO.y-.06)/.0105);
+    k*=mix(1.,mix(.45,1.,smoothstep(.0,.10,e)*(1.-smoothstep(.90,1.,e))),fine*side);
+    k*=mix(1.,.62+.38*step(.03,abs(fract(vO.x/.0275+.5)-.5)),fine*(1.-side));
+  } else {
+    k*=mix(1.,.90+.10*smoothstep(.0,.03,abs(fract(ax*11.)-.5)),fine*step(vO.y,.05));
+    // Draft scales at the bow and stern and a fine boot stripe.
+    float mark=step(.022,vO.y)*step(vO.y,.042)*step(.41,fract(vO.y/.005));
+    float band=step(abs(vO.y-.023),.0014);
+    float scale=step(min(abs(vO.x-.319),abs(vO.x+.422)),.0038)*mark;
+    k=mix(k,vec3(.65,.71,.64),max(scale,band*.42)*side*fine);
+  }
+  vec3 warm=mix(vec3(1.,.62,.36),vec3(1.),smoothstep(.02,.42,vF));
+  vec3 c=k*(l*mix(vec3(1.),warm,.49));
+  c*=.46+.54*smoothstep(.003,.04,vO.y);
+  c+=vec3(.006,.013,.024)*day*(1.-smoothstep(.02,.045,vO.y));
+  // A cool steel edge against the warm, low sun.
+  float rim=pow(1.-clamp(dot(n,normalize(vEye)),.0,1.),4.);
+  c+=vec3(.14,.21,.27)*rim*(.12+day)*smoothstep(.01,.05,vO.y);
+  c+=vec3(1.,.70,.34)*lamp*dusk*3.1;
+  c=mix(c,vec3(1.,.10,.42)*(.35+l*.5),vW*.42);
+  gl_FragColor=vec4(c*(1.+vS*.045),vA);
+}`;
+
+interface Batch { mesh: Mesh<InstancedBufferGeometry>; attrs: InstancedBufferAttribute[] }
+
+/** Solid ship models for close views. The distant fleet is drawn as glyphs. */
 export class Hulls {
-  group = new Group(); private g: InstancedBufferGeometry[] = []; private a: InstancedBufferAttribute[][] = []; readonly cap = 420; n: number[] = []; mat: ShaderMaterial;
+  group = new Group();
+  readonly cap = 420;
+  n: number[] = [];
+  mat: ShaderMaterial;
+  private models: Batch[] = [];
+  private detail = new Map<number, Batch>();
   constructor(u: Record<string, IUniform>, own: Record<string, IUniform>) {
-    this.mat = new ShaderMaterial({ side: DoubleSide, transparent: true, uniforms: { ...u, ...own }, vertexShader: /* glsl */ `attribute vec4 col; attribute vec4 p,d,q; uniform vec3 uCam,uSun; uniform float uPx,uTime; varying vec3 vN,vC; varying float vG,vA,vS,vW,vF; varying vec3 vO,vM; void main(){ vO=position; vM=normal; vec3 n=normalize(p.xyz), f=normalize(d.xyz), r=cross(f,n); float L=p.w; float t=uTime*1.1+q.w*40.; vec3 x=position; x.y-=q.y*.012; float ro=sin(t)*.022,pi=cos(t*.8)*.010; x.y+=x.z*ro+x.x*pi; vec3 P=p.xyz+(f*x.x+n*x.y*1.25+r*x.z)*L; vN=normalize(f*normal.x+n*normal.y+r*normal.z); vC=col.rgb; vG=col.a; vA=q.x; vS=d.w; vW=q.z; vF=max(dot(n,uSun),-1.); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`,
-      fragmentShader: /* glsl */ `varying vec3 vN,vC; varying float vG,vA,vS,vW,vF; varying vec3 vO,vM; uniform vec3 uSun; void main(){ float box=step(1.5,vG)*step(vG,2.5), house=step(2.5,vG), lamp=vG<1.5?vG:0.; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; float day=smoothstep(-.12,.2,vF); float l=max(dot(n,uSun),0.)*1.07*day+.05+.34*day*(.72+.28*vM.y); vec3 k=vC; float ax=abs(vM.x)>.5?vO.z:vO.x, fine=1.-smoothstep(.0014,.0060,fwidth(ax)+fwidth(vO.y));
-        if(vG>3.5){
-          float side=step(abs(vM.y),.5), cell=fract((vO.y-.05)/.0095);
-          float seam=smoothstep(.0,.14,min(cell,1.-cell));
-          float rib=.90+.10*cos(ax*1730.);
-          k*=mix(1.,mix(.40,rib,seam),side*fine);
-          k*=mix(.60,1.,smoothstep(.046,.108,vO.y));
-        }
-        else if(box>.5){ k*=mix(1.,.80+.20*sin(ax*2300.),fine*step(abs(vM.y),.5)); float e=fract((vO.y-.06)/.0105); k*=mix(1.,mix(.45,1.,smoothstep(0.,.10,e)*(1.-smoothstep(.90,1.,e))),fine*step(abs(vM.y),.5)); k*=mix(1.,.62+.38*step(.03,abs(fract(vO.x/.0275+.5)-.5)),fine*step(.5,abs(vM.y))); }
-        else if(house>.5){ vec2 g=vec2(ax/.0105,(vO.y-.05)/.0145), f=fract(g); float w=step(.22,f.x)*step(f.x,.78)*step(.42,f.y)*step(f.y,.78)*step(abs(vM.y),.5); k=mix(k,vec3(.06,.10,.14),w*fine); lamp=w*fine*.55*step(.35,fract(sin(dot(floor(g),vec2(12.9,78.2)))*437.)); }
-        else k*=mix(1.,.90+.10*smoothstep(.0,.03,abs(fract(ax*11.)-.5)),fine*step(vO.y,.05));
-        vec3 warm=mix(vec3(1.,.62,.36),vec3(1.),smoothstep(.02,.42,vF)); vec3 c=k*(l*mix(vec3(1.),warm,.49));
-        c*=.46+.54*smoothstep(.003,.04,vO.y);
-        c+=vec3(.006,.013,.024)*day*(1.-smoothstep(.02,.045,vO.y)); c+=vec3(1.,.66,.30)*lamp*(1.-day)*3.5; c=mix(c,vec3(1.,.10,.42)*(.35+l*.5),vW*.42); c*=1.+vS*.045; gl_FragColor=vec4(c,vA); }` });
+    this.mat = new ShaderMaterial({
+      side: DoubleSide, transparent: true, forceSinglePass: true,
+      uniforms: { ...u, ...own }, vertexShader, fragmentShader,
+    });
     for (let c = 0; c < 5; c++) this.add(build(c), this.cap);
   }
-  private add(k: Kit, capacity: number) {
+  private batch(k: Kit, capacity: number): Batch {
     const g = new InstancedBufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(k.p), 3));
     g.setAttribute('normal', new BufferAttribute(new Float32Array(k.n), 3));
@@ -121,33 +199,63 @@ export class Hulls {
       g.setAttribute(name, t);
       return t;
     };
-    this.a.push([mk('p'), mk('d'), mk('q')]);
+    const attrs = [mk('p'), mk('d'), mk('q')];
     g.instanceCount = 0;
     const m = new Mesh(g, this.mat);
     m.frustumCulled = false;
     m.renderOrder = 4;
-    this.g.push(g);
-    this.group.add(m);
+    return { mesh: m, attrs };
+  }
+  private add(k: Kit, capacity: number) {
+    const batch = this.batch(k, capacity);
+    this.models.push(batch);
+    this.group.add(batch.mesh);
     this.n.push(0);
   }
-  begin() { this.n.fill(0); }
-  push(c: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, len: number, a: number, laden: number, wait: number, sel: number, seed: number, aboard = false) {
-    // Only the tracked vessel gets a detailed model. Share it across successive voyages.
-    if (aboard && sel && c === 0) {
-      c = 5;
-      if (!this.g[c]) this.add(containerShip(), 1);
+  begin() {
+    this.n.fill(0);
+    for (const { mesh } of this.detail.values()) mesh.geometry.instanceCount = 0;
+  }
+  push(c: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, len: number, a: number, laden: number, wait: number, sel: number, seed: number, aboard = false, docked = false) {
+    const close = docked || (aboard && sel);
+    if (close && c === 0) {
+      // One subject and at most four berths in the foreground.
+      if (!this.models[5]) this.add(containerShip(), 5);
+      if (this.n[5] < 5) c = 5;
     }
-    const i = this.n[c], [P, D, Q] = this.a[c];
+    const i = this.n[c], [P, D, Q] = this.models[c].attrs;
     if (i >= P.count) return;
     this.n[c]++;
     P.setXYZW(i, x, y, z, len);
     D.setXYZW(i, dx, dy, dz, sel);
-    Q.setXYZW(i, a, laden, wait, seed);
+    Q.setXYZW(i, a, laden, docked ? -1 : wait, seed);
+    if (close && c > 0 && c < 5) {
+      let trim = this.detail.get(c);
+      if (!trim) {
+        const k = new Kit();
+        outfit(k, c);
+        trim = this.batch(k, 5);
+        this.models[c].mesh.add(trim.mesh);
+        this.detail.set(c, trim);
+      }
+      const g = trim.mesh.geometry;
+      if (g.instanceCount >= 5) return;
+      const j = g.instanceCount++;
+      trim.attrs[0].copyAt(j, P, i);
+      trim.attrs[1].copyAt(j, D, i);
+      trim.attrs[2].copyAt(j, Q, i);
+    }
   }
   end() {
-    for (let c = 0; c < this.g.length; c++) {
-      this.g[c].instanceCount = this.n[c];
-      if (this.n[c]) for (const t of this.a[c]) t.needsUpdate = true;
+    for (let c = 0; c < this.models.length; c++) {
+      const { mesh, attrs } = this.models[c];
+      mesh.geometry.instanceCount = this.n[c];
+      mesh.visible = this.n[c] > 0;
+      if (mesh.visible) for (const t of attrs) t.needsUpdate = true;
+    }
+    for (const { mesh, attrs } of this.detail.values()) {
+      mesh.visible = mesh.geometry.instanceCount > 0;
+      if (mesh.visible) for (const t of attrs) t.needsUpdate = true;
     }
     this.group.visible = this.n.some((x) => x > 0);
   }

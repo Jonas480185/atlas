@@ -71,8 +71,8 @@ export const LAND = /* glsl */ `
 // changes the sign or hides an effect on the night side.
 float chartSlope(vec3 n,vec3 N){ return dot(n-N,normalize(vec3(-.6,.8,.45))); }
 vec3 chartLand(float slopeLight,float sun,float high,vec3 tint,float coverage,float emphasis){
-  float light=clamp(1.+slopeLight*2.1,.42,1.75)*(.68+.32*smoothstep(-.4,.65,sun));
-  vec3 rock=mix(vec3(.023,.042,.066),vec3(.087,.132,.179),clamp(high,0.,1.));
+  float light=clamp(1.+slopeLight*2.55,.37,1.85)*(.68+.32*smoothstep(-.4,.65,sun));
+  vec3 rock=mix(vec3(.013,.031,.053),vec3(.093,.155,.194),clamp(high,0.,1.));
   return mix(rock,tint*.42,coverage)*light+vec3(.07,.12,.17)*emphasis;
 }
 float idAt(vec2 c){ return floor(texelFetch(uIds,ivec2(int(mod(c.x,uIdRes.x)),int(clamp(c.y,0.,uIdRes.y-1.))),0).r*255.+.5); }
