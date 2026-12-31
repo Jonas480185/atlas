@@ -175,7 +175,7 @@ export function Tools() {
   const aim = action && over && !(action.id === 'tariff' && first?.i === over.i) ? over : null;
   return <>
     <nav className="tools" aria-label="Interventions" hidden={!!choosing}>
-      <h2 className="input-heading">Scenario inputs</h2>
+      <h2 className="input-heading">Interventions</h2>
       {TOOLS.map((t, i) => <button key={t.id} data-tool={t.id} aria-label={t.name}
         aria-pressed={active === t.id} aria-keyshortcuts={String(i + 1)} aria-describedby={`tool-hint-${t.id}`}
         onPointerDown={e => down(e, t.id)} onPointerMove={move} onPointerUp={up}
@@ -184,8 +184,7 @@ export function Tools() {
         <ToolFace action={t} index={i} />
       </button>)}
       <button className="more" aria-expanded={tray} aria-keyshortcuts="6" onClick={toggleScenarios}>
-        <img className="case-preview" alt="" loading="lazy" decoding="async" src={`${import.meta.env.BASE_URL}textures/close/mandeb.webp`} />
-        <i className="tool-piece"><ActionIcon kind="scenarios" /></i><span>Scenarios</span>
+          <i className="tool-piece"><ActionIcon kind="scenarios" /></i><span>Scenarios</span>
         <kbd>6</kbd><Icon name="arrow" />
       </button>
     </nav>
@@ -210,16 +209,30 @@ export function Tools() {
 }
 
 const THUMB: Record<string, string> = { story: 'good_hope', suez: 'suez', evergiven: 'suez', redsea: 'mandeb', hormuz: 'hormuz', panama: 'panama', malacca: 'malacca', taiwan: 'taiwan', tariff: 'losangeles', lockdown: 'shanghai' };
+const caseQuestion: Record<string, string> = {
+  suez: 'How much longer does the trip to Europe take around the Cape?',
+  evergiven: 'When do imports reach their lowest point after the canal reopens?',
+  redsea: 'How do container rates respond when ships avoid the Red Sea?',
+  hormuz: 'Which importing economies lose access to the most energy?',
+  panama: 'Which vessels wait for a slot and which change course?',
+  malacca: 'Which straits take the diverted traffic?',
+  taiwan: 'How long do electronics inventories cover the supply gap?',
+  tariff: 'What changes if the US lifts its tariff first?',
+  lockdown: 'Which sectors draw down inventories as Chinese output falls?',
+};
 function Tray() {
   const w = useAtlas(s => s.world)!, events = useAtlas(s => s.snap!.events);
   const cargo = useAtlas(s => s.pass0);
   const review = useAtlas(s => s.review), busy = useAtlas(s => s.busy);
   const ref = useRef<HTMLElement>(null);
-  const images = useMemo(() => {
+  const [selected, setSelected] = useState(SCENARIOS[0]);
+  const scenario = useMemo(() => selected.events(w), [w, selected]);
+  const gate = scenario.find(e => e.kind === 'passage')?.passage;
+  const destinations = useAtlas(s => gate == null ? null : s.destinations[gate]);
+  const map = (s: { id: string }) => {
     const base = import.meta.env.BASE_URL;
-    return Object.fromEntries([{ id: 'story' }, ...SCENARIOS].map(s =>
-      [s.id, { backgroundImage: `url(${base}textures/close/${THUMB[s.id]}.webp)` }]));
-  }, []);
+    return { backgroundImage: `url(${base}textures/close/${THUMB[s.id]}.webp)` };
+  };
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
   const close = () => {
     toggleScenarios();
@@ -228,24 +241,21 @@ function Tray() {
   return <section className="tray" aria-label="Scenarios" ref={ref} tabIndex={-1}
     onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
     <div className="tray-heading"><h2>Scenarios</h2>
-      {review == null && <span className="cargo-note">Baseline cargo in million tonnes per day</span>}
+      {review == null && <span className="cargo-note">Select a scenario to apply it to this simulation.</span>}
       {review != null && <p>Applying a scenario rewrites the run from day {Math.floor(review)}.</p>}
       <button aria-label="Close scenarios" className="dismiss" onClick={close}><Icon name="close" /></button>
     </div>
+    <div className="case-library">
     <div className="cases">
-      <button className="card story" disabled={busy} onClick={() => { endStory(); void playStory(); }}>
-        <i className="case-map" style={images.story} />
-        <i className="story-play" aria-hidden="true" />
-        <strong>Guided Suez analysis</strong><span>70 seconds · Starts a new run</span>
-      </button>
       {SCENARIOS.map(s => {
         const shocks = s.events(w);
-        const passage = shocks.find(e => e.kind === 'passage')?.passage;
         const { status, missing } = planScenario(shocks, events);
         const note = status === 'active' ? 'In force' : status === 'custom' ? 'Different settings · View log'
           : status === 'partial' ? 'Partly active · Add the rest' : s.note.replace('; ', ' · ');
         return <button key={s.id} className="card" data-id={s.id} disabled={status === 'active' || busy}
-          data-status={status} onClick={() => {
+          data-status={status} data-preview={selected === s}
+          onPointerEnter={e => { if (e.pointerType === 'mouse') setSelected(s); }} onFocus={() => setSelected(s)}
+          onClick={() => {
             if (status === 'custom') { showOverlay('log'); return; }
             endStory();
             if (s.id === 'suez' && review == null) { closeSuez(); return; }
@@ -253,15 +263,37 @@ function Tray() {
             select(null);
             if (!addEvents(missing)) getGlobe()?.ctl.fly(s.view, 2.6);
           }}>
-          <i className="case-map" style={images[s.id]} />
-          {passage != null && review == null && <span className="case-cargo" title="Baseline cargo in million tonnes per day">
-            <Icon name="ship"/>{cargo[passage].toFixed(2)} Mt/day
-          </span>}
-          <Icon name={status === 'custom' ? 'log' : status === 'active' ? 'history' : 'arrow'} />
+          <i className="case-map" style={map(s)} />
           <strong>{s.name}</strong><span>{note}</span>
+          <Icon name={status === 'custom' ? 'log' : status === 'active' ? 'history' : 'arrow'} />
         </button>;
       })}
     </div>
+    <section className="case-profile" aria-label="Scenario assumptions">
+      <div className="case-image" style={map(selected)}/>
+      <h3>{selected.name}</h3>
+      <dl>
+        {scenario.map((e, i) => <div key={i}>
+          <dt>{e.kind === 'tariff' ? e.label : e.kind === 'output' ? 'Output cut' : e.kind === 'blockade' ? 'Blockade' : 'Traffic restricted'}</dt>
+          <dd>{Math.round(100 * e.severity)}%</dd>
+        </div>)}
+        <div><dt>Duration</dt><dd>{scenario[0].duration ? `${scenario[0].duration} days` : 'Open-ended'}</dd></div>
+        {gate != null && <div><dt>Baseline cargo</dt><dd>{cargo[gate].toFixed(2)} Mt/day</dd></div>}
+      </dl>
+      {gate != null && destinations && <div className="case-receivers">
+        <h4>Top destinations · {w.year} model</h4>
+        {destinations.links.slice(0, 3).map(row => <div key={row.port}>
+          <span>{w.gateways[row.port].name}</span>
+          <b>{(100 * row.tonnes / destinations.total).toFixed(1)}%</b>
+        </div>)}
+      </div>}
+      <p>{caseQuestion[selected.id]}</p>
+    </section>
+    </div>
+    <button className="card story" disabled={busy} onClick={() => { endStory(); void playStory(); }}>
+      <Icon name="view" /><strong>Guided Suez analysis</strong><span>70 seconds · Starts a new run</span>
+      <Icon name="arrow" />
+    </button>
   </section>;
 }
 export function ViewMenu() {
